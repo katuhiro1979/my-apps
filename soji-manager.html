@@ -455,6 +455,7 @@
     border:1px solid var(--line); border-radius:var(--r-s); font-size:calc(15px*var(--fs));
   }
   .history-item .h-date{ font-weight:700; }
+  .history-item .h-gap{ margin-left:10px; font-size:calc(13px*var(--fs)); font-weight:400; color:var(--ink-soft); white-space:nowrap; }
   .history-item .h-delete, .history-item .h-edit, .history-item .h-save, .history-item .h-cancel{
     border:none; background:none; cursor:pointer; font-size:calc(14px*var(--fs)); color:var(--ink-soft);
     min-height:44px; padding:0 10px;
@@ -1560,7 +1561,13 @@
       listBox.innerHTML = `<div class="history-empty">まだ実施記録がありません</div>`;
       return;
     }
-    listBox.innerHTML = sorted.map(dateStr => dateStr === editingHistoryDate ? `
+    // 1つ前の実施日からの経過日数（いちばん古い記録には前回がないので出さない）
+    const gapLabel = (i) => {
+      if(i + 1 >= sorted.length) return '';
+      const days = Math.round((new Date(sorted[i] + 'T00:00:00') - new Date(sorted[i+1] + 'T00:00:00')) / 86400000);
+      return `<span class="h-gap">前回から${days}日</span>`;
+    };
+    listBox.innerHTML = sorted.map((dateStr, i) => dateStr === editingHistoryDate ? `
       <div class="history-item" data-date="${dateStr}">
         <input type="date" class="h-input" value="${dateStr}" aria-label="実施日を修正">
         <span class="h-btns">
@@ -1570,7 +1577,7 @@
       </div>
     ` : `
       <div class="history-item" data-date="${dateStr}">
-        <span class="h-date">${fmtDate(dateStr)}</span>
+        <span class="h-date">${fmtDate(dateStr)}${gapLabel(i)}</span>
         <span class="h-btns">
           <button type="button" class="h-edit">修正</button>
           <button type="button" class="h-delete">削除</button>
