@@ -316,7 +316,11 @@
   .chip.c-teal{background:var(--c-teal-bg);color:var(--c-teal-fg);}
   .chip.c-gray{background:var(--c-gray-bg);color:var(--c-gray-fg);}
   .task-act{display:flex;gap:6px;align-items:center;}
-  li.fold button{appearance:none;width:100%;min-height:44px;border:none;background:var(--surface-2);color:var(--ink-soft);font-size:calc(13px*var(--fs));font-weight:600;cursor:pointer;}
+  .arch-btn{appearance:none;margin-left:auto;min-height:28px;padding:2px 12px;border:1px solid var(--ink-soft);border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:calc(12px*var(--fs));font-weight:700;letter-spacing:0;cursor:pointer;}
+  .arch-btn:hover{color:var(--ink);border-color:var(--ink);}
+  li.fold{display:flex;align-items:stretch;background:var(--surface-2);}
+  li.fold .arch-btn{align-self:center;margin:0 10px;flex:none;}
+  li.fold button[data-fold]{flex:1 1 auto;appearance:none;width:100%;min-height:44px;border:none;background:var(--surface-2);color:var(--ink-soft);font-size:calc(13px*var(--fs));font-weight:600;cursor:pointer;}
   .jump{position:fixed;left:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:30;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);
     background:var(--surface);color:var(--ink);font-size:calc(13px*var(--fs));font-weight:600;box-shadow:var(--shadow-pop);cursor:pointer;}
   .empty{padding:40px 12px;text-align:center;color:var(--ink-soft);font-size:calc(14px*var(--fs));}
@@ -2010,7 +2014,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       const rowsOf = list=>{
         let prev = null;
         return list.map(it=>{
-          const sep = (useSep && it.status!==prev) ? stSepHtml(it.status) : '';
+          const sep = (useSep && it.status!==prev) ? stSepHtml(it.status, list.filter(x=>x.status===it.status && isDone(x)).map(x=>x.id)) : '';
           prev = it.status; return sep+row(it);
         }).join('');
       };
@@ -2021,9 +2025,12 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
         const fk = g.gid!==undefined ? 'g:'+g.gid : (g.key===null ? '_all' : g.key);
         const opened = expandedFolds.has(fk) || doneIt.some(i=>i.id===fId);
         rows = rowsOf(g.items.filter(i=>!isDone(i)))+
-          '<li class="fold"><button type="button" data-fold="'+escapeHtml(fk)+'" aria-expanded="'+opened+'">'+(opened ? '完了を隠す' : '完了 '+doneIt.length+'件を表示')+'</button></li>'+
+          '<li class="fold"><button type="button" data-fold="'+escapeHtml(fk)+'" aria-expanded="'+opened+'">'+(opened ? '完了を隠す' : '完了 '+doneIt.length+'件を表示')+'</button>'+archBtnHtml(doneIt.map(i=>i.id))+'</li>'+
           (opened ? doneIt.map(row).join('') : '');
       } else rows = rowsOf(g.items);
+      // 見出しの状態仕切りも、折りたたみもないときは、日付などの見出しにアーカイブのボタンを付ける
+      const doneAll = plain ? [] : g.items.filter(isDone);
+      if(doneAll.length && !(useSep && doneAll.length) && !(doneIt.length>=3) && head) head = head.replace('</h2>', archBtnHtml(doneAll.map(i=>i.id))+'</h2>');
       return (lines && g.key ? dividerHtml(g.key) : '')+'<section class="'+cls+'"'+dayAttr+'>'+head+'<ul class="task-list">'+rows+'</ul></section>';
     }).join('');
 
@@ -2036,9 +2043,14 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   }
 
   // 状態の仕切り（要・待・完）。読み上げには出さず、見た目だけの区切り
-  function stSepHtml(stId){
+  function stSepHtml(stId, archIds){
     const s = statusById(stId); if(!s) return '';
-    return '<li class="st-sep" aria-hidden="true" style="--sc:var(--c-'+s.color+'-fg);--sb:var(--c-'+s.color+'-bg)"><span>'+escapeHtml(s.name)+'</span></li>';
+    const btn = (s.done && archIds && archIds.length) ? archBtnHtml(archIds) : ''; // 完了の見出しには、アーカイブのボタンを付ける
+    return '<li class="st-sep"'+(btn ? '' : ' aria-hidden="true"')+' style="--sc:var(--c-'+s.color+'-fg);--sb:var(--c-'+s.color+'-bg)"><span>'+escapeHtml(s.name)+'</span>'+btn+'</li>';
+  }
+  // 完了したタスクのアーカイブを促すボタン（押すと、そのまとまりの完了を、元に戻す付きでアーカイブする）
+  function archBtnHtml(ids){
+    return '<button type="button" class="arch-btn" data-arch="'+ids.join(',')+'" aria-label="完了'+ids.length+'件をアーカイブ">アーカイブ（'+ids.length+'件）</button>';
   }
   function taskHtml(it, plain, c){
     const st = statusOf(it);
@@ -2092,6 +2104,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   $id('taskArea').addEventListener('click', function(e){
     if(Date.now() - swipedAt < 350) return;
     if(e.target.closest('[data-drag]')) return;
+    const arch = e.target.closest('[data-arch]');
+    if(arch){ archiveItems(arch.dataset.arch.split(',')); return; }
     const fold = e.target.closest('[data-fold]');
     if(fold){
       const k = fold.dataset.fold;
