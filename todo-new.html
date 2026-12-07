@@ -482,7 +482,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     <button type="button" data-tab="open">未完了</button>
     <button type="button" data-tab="today">今日</button>
     <button type="button" data-tab="tomorrow">明日</button>
-    <button type="button" data-tab="week">1週間以内</button>
+    <button type="button" data-tab="week">1週間以内（明後日〜）</button>
     <button type="button" data-tab="overdue">期限切れ</button>
     <button type="button" data-tab="done">完了</button>
     <button type="button" data-tab="archive">アーカイブ</button>
@@ -1839,7 +1839,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     const todayList = open.filter(i=>spans(i, today, today));
     const overList = live.filter(isOverdue);
     const tomorrow = addDaysISO(1), weekEnd = addDaysISO(7);
-    const inWeek = i=>spans(i, today, weekEnd); // 今日〜7日後
+    const inWeek = i=>spans(i, addDaysISO(2), weekEnd); // 明後日〜7日後（今日・明日は、それぞれのタブへ）
     $id('statToday').textContent = todayList.length;
     $id('statOver').textContent = overList.length;
     $id('statOpen').textContent = open.length;
@@ -1853,7 +1853,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
 
     const counts = { all:live.length, open:open.length, today:live.filter(i=>spans(i, today, today)).length, tomorrow:live.filter(i=>spans(i, tomorrow, tomorrow)).length, week:live.filter(inWeek).length, overdue:overList.length,
       done:live.length-open.length, archive:items.filter(i=>i.archived && !i.deleted).length, trash:items.filter(i=>i.deleted).length };
-    const labels = { all:'すべて', open:'未完了', today:'今日', tomorrow:'明日', week:'1週間以内', overdue:'期限切れ', done:'完了', archive:'アーカイブ', trash:'ごみ箱' };
+    const labels = { all:'すべて', open:'未完了', today:'今日', tomorrow:'明日', week:'1週間以内（明後日〜）', overdue:'期限切れ', done:'完了', archive:'アーカイブ', trash:'ごみ箱' };
     document.querySelectorAll('#tabs button[data-tab]').forEach(b=>{
       b.textContent = labels[b.dataset.tab]+' ('+counts[b.dataset.tab]+')';
       b.hidden = tabHidden.has(b.dataset.tab);
@@ -1873,7 +1873,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       else {
         if(it.archived) return false;
         if(currentTab==='open' && isDone(it)) return false;
-        if(currentTab==='today' && !spans(it, addDaysISO(-1), today)) return false; // 今日・明日・1週間以内は完了済みも出す。今日タブは昨日も出す
+        if(currentTab==='today' && !spans(it, addDaysISO(-1), today)) return false; // 今日・明日・1週間以内（明後日〜7日後）は完了済みも出す。今日タブは昨日も出す
         if(currentTab==='tomorrow' && !spans(it, today, tomorrow)) return false; // 明日タブは今日も出す
         if(currentTab==='week' && !inWeek(it)) return false;
         if(currentTab==='overdue' && !isOverdue(it)) return false;
