@@ -506,6 +506,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     <label class="fld">項目（任意）<input type="text" id="editHead" maxlength="100" autocomplete="off"></label>
     <label class="fld">内容<textarea id="editText" rows="3" maxlength="500"></textarea></label>
     <div class="fld" id="editDpWrap">日付・時刻<div id="editDp" class="dp"></div></div>
+    <div class="fld" id="editMonthlyWrap"><label class="chk-l"><input type="checkbox" id="editMonthly"> 毎月くり返す（完了すると、翌月分を作る）</label><label class="mo-day">毎月 <select id="editMonthlyDay" aria-label="毎月の日"></select> 日</label></div>
     <label class="fld">状態<select id="editStatus"></select></label>
     <div class="fld" id="editGroupWrap">グループ<input type="hidden" id="editGroup"><div class="chips" id="editGroupChips"></div></div>
     <label class="chk-l fld"><input type="checkbox" id="editShukkin"> 出勤簿のToDo欄に表示する</label>
@@ -956,6 +957,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       if(typeof it.group==='string' && gset.has(it.group)) rec.group = it.group;
       if(typeof it.prev==='string' && ids.has(it.prev)) rec.prev = it.prev;
       if(typeof it.ord==='number' && isFinite(it.ord)) rec.ord = it.ord; // 手動の並び順（同じ日付の中）
+      if(rec.date && Number.isInteger(it.monthly) && it.monthly>=1 && it.monthly<=31) rec.monthly = it.monthly; // 毎月くり返す日（完了すると翌月分を作る）
+      if(typeof it.nx==='string' && SAFE_ID.test(it.nx)) rec.nx = it.nx; // 翌月分として作ったタスクのid（二重に作らない）
       if(it.noSk === true) rec.noSk = true; // 出勤簿のToDo欄に出さない（付いていなければ表示する）
       if(it.archived) rec.archived = true;
       if(it.deleted){ rec.deleted = true; rec.deletedAt = isDate(it.deletedAt) ? it.deletedAt : ''; }
@@ -1268,8 +1271,39 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       placeInDay(it);
     } else {
       it.prev = it.status; it.status = firstDoneId(); it.doneAt = todayISO(); popId = id;
+      spawnNext(it);
     }
     commit();
+  }
+  // 毎月くり返すタスクを完了にしたとき、翌月分を1件作る（起動時には作らない）。すでに作ってあれば作らない
+  function monthlyNext(it){
+    const p = n=>String(n).padStart(2,'0'), t = todayISO();
+    const y = Number(it.date.slice(0,4)), m = Number(it.date.slice(5,7));
+    let iso = '';
+    for(let k=1; k<=24; k++){
+      const mm = m-1+k, yy = y+Math.floor(mm/12), mo = mm%12;
+      iso = yy+'-'+p(mo+1)+'-'+p(Math.min(it.monthly, new Date(yy, mo+1, 0).getDate()));
+      if(iso >= t) break; // 長く放置して、過ぎた月ばかりになるときは、今日以降の最初の月にする
+    }
+    return iso;
+  }
+  function spawnNext(it){
+    if(!it.monthly || !it.date || it.deleted) return;
+    if(it.nx && items.some(i=>i.id===it.nx && !i.deleted)) return;
+    const nd = monthlyNext(it);
+    const nw = { id:newId(), text:it.text, date:nd, time:it.time||'', status:firstOpenId(), createdAt:new Date().toISOString(), doneAt:'', monthly:it.monthly };
+    if(it.title) nw.title = it.title;
+    if(it.group && groupById(it.group)) nw.group = it.group;
+    if(it.roll) nw.roll = true;
+    if(it.noSk) nw.noSk = true;
+    if(it.until){ const dd = Math.round((new Date(it.until+'T00:00:00') - new Date(it.date+'T00:00:00')) / 864e5); const u = new Date(nd+'T00:00:00'); u.setDate(u.getDate()+dd); nw.until = localISO(u); }
+    items.push(nw); it.nx = nw.id;
+    placeInDay(nw); moveToTopIfNeed(nw);
+    showToast('毎月のタスク：'+fmtMD(nd)+'分を作りました。', false, ()=>{
+      const k = items.findIndex(i=>i.id===nw.id); if(k>=0) items.splice(k,1);
+      const cur = items.find(i=>i.id===it.id); if(cur) delete cur.nx;
+      commit();
+    });
   }
   function setStatus(id, stId){
     const it = items.find(i=>i.id===id); const st = statusById(stId); if(!it || !st) return;
@@ -1280,6 +1314,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     it.status = stId;
     if(wasDone && !st.done) placeInDay(it);
     moveToTopIfNeed(it);
+    if(st.done && !wasDone) spawnNext(it);
     commit();
   }
   // 状態まわりの変更を元に戻すための控え
@@ -1356,6 +1391,9 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     editOrig = (it.title||'')+'\u0000'+body0; $id('editHead').value = it.title || '';
     $id('editText').value = body0;
     editDp = mountDatePicker($id('editDp'), { date: it.date, time: it.time, until: it.until, roll: it.roll });
+    $id('editMonthly').checked = !!(it.monthly && it.date);
+    $id('editMonthlyDay').value = String(it.monthly || (it.date ? Number(it.date.slice(8,10)) : 1));
+    syncMonthly();
     const sel = $id('editStatus');
     sel.innerHTML = statuses.map(s=>'<option value="'+escapeHtml(s.id)+'">'+escapeHtml(s.name)+(s.done ? '（完了扱い）' : '')+'</option>').join('');
     sel.value = statusOf(it).id;
@@ -1366,6 +1404,17 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     openDlg($id('editDlg'));
     if(finePointer()) $id('editText').focus();
   }
+  // 毎月くり返す欄: 日付があるときだけ使える。日付を変えたら、チェックなしのときは日を合わせる
+  $id('editMonthlyDay').innerHTML = Array.from({ length:31 }, (_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
+  function syncMonthly(followDate){
+    const d = editDp ? editDp.get().date : '';
+    const c = $id('editMonthly');
+    if(!d) c.checked = false;
+    c.disabled = !d; $id('editMonthlyDay').disabled = !d || !c.checked;
+    if(followDate===true && d && !c.checked) $id('editMonthlyDay').value = String(Number(d.slice(8,10)));
+  }
+  $id('editMonthly').addEventListener('change', ()=>syncMonthly(false));
+  ['input','change','click'].forEach(n=>$id('editDp').addEventListener(n, ()=>syncMonthly(true)));
   // グループは、プルダウンではなくチップで1タップ選択にする
   function renderEditGroup(){
     const v = $id('editGroup').value;
@@ -1394,6 +1443,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     if(head) it.title = head; else delete it.title; // 項目（新デザインのみ。text は今までの内容のまま）
     if(dp.until) it.until = dp.until; else delete it.until;
     if(dp.roll) it.roll = true; else delete it.roll;
+    if(dp.date && $id('editMonthly').checked) it.monthly = Number($id('editMonthlyDay').value); else { delete it.monthly; delete it.nx; } // 毎月くり返す日
     const gv = $id('editGroup').value;
     if(groupById(gv)) it.group = gv; else delete it.group;
     if($id('editShukkin').checked) delete it.noSk; else it.noSk = true;
@@ -1403,6 +1453,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       if(!st.done){ it.doneAt = ''; delete it.prev; }
       it.status = st.id;
     }
+    if(!wasDone && isDone(it)) spawnNext(it);
     if(dateChanged || timeChanged || (wasDone && !isDone(it))) placeInDay(it); // 時刻を変えたら、自動の順の正しい位置へ移す
     if(st && st.id !== prevStatus) moveToTopIfNeed(it);
     closeDlg($id('editDlg'));
@@ -2013,7 +2064,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
         meta = '<div class="task-meta"><button type="button" class="chip date'+cls+'" data-act="edit" aria-label="日付を変更">'+escapeHtml((over ? '期限切れ・' : '')+(rel || fmtMD(it.date))+(it.time ? ' '+it.time : ''))+'</button></div>';
       } else meta = '<div class="task-meta"><button type="button" class="chip date" data-act="edit" aria-label="日付を設定">日付なし</button></div>';
     }
-    const gt = (c.hideGroup ? '' : groupTag(it)) + (it.until ? '<span class="chip static c-gray">'+escapeHtml('〜'+fmtMD(it.until))+'</span>' : '') + (it.roll ? '<span class="chip static c-gray">繰越</span>' : '') + linkTag(it);
+    const gt = (c.hideGroup ? '' : groupTag(it)) + (it.until ? '<span class="chip static c-gray">'+escapeHtml('〜'+fmtMD(it.until))+'</span>' : '') + (it.roll ? '<span class="chip static c-gray">繰越</span>' : '') + (it.monthly ? '<span class="chip static c-gray">'+escapeHtml('毎月'+it.monthly+'日')+'</span>' : '') + linkTag(it);
     if(gt) meta = meta ? meta.replace('</div>', gt+'</div>') : '<div class="task-meta">'+gt+'</div>';
     const hasTime = !c.showDate && it.time;
     const time = hasTime ? '<span class="task-time s">'+escapeHtml(it.time)+'</span>' : '';
