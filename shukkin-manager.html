@@ -171,8 +171,11 @@
   .tl-bar .s-ot{ background:var(--t-ot); background:repeating-linear-gradient(90deg,var(--t-ot) 0 6px,color-mix(in srgb,var(--t-ot) 65%,#000) 6px 8px); }
   .tl-night{ position:relative; height:6px; margin-top:3px; }
   .tl-night i{ position:absolute; top:0; bottom:0; background:var(--t-night); border-radius:3px; }
-  .tl-ticks{ position:relative; height:1.6em; margin-top:2px; font-size:.8rem; color:var(--ink-soft); }
-  .tl-ticks span{ position:absolute; transform:translateX(-50%); white-space:nowrap; }
+  .tl-bar u{ position:absolute; top:0; bottom:0; width:1px; background:rgba(128,128,128,.55); } /* 目盛りの位置の縦線 */
+  .tl-ticks{ position:relative; height:2em; margin-top:2px; font-size:.85rem; font-weight:600; color:var(--ink); }
+  .tl-ticks span{ position:absolute; top:0; padding-top:7px; line-height:1.3; transform:translateX(-50%); white-space:nowrap; }
+  .tl-ticks span::before{ content:""; position:absolute; top:0; left:50%; width:1px; height:5px; background:var(--line-strong); }
+  .tl-ticks span.e-l::before{ left:0; } .tl-ticks span.e-r::before{ left:auto; right:0; }
   .tl-ttl{ font-size:.8rem; font-weight:700; color:var(--ink-soft); margin-bottom:4px; }
   .tl-note{ font-size:.8rem; color:var(--ink-soft); margin:2px 0 0; }
   .tl-leg{ display:flex; flex-wrap:wrap; gap:2px 12px; font-size:.85rem; color:var(--ink-soft); margin:4px 0 0; }
@@ -824,8 +827,15 @@
   const hcol = (n) => { const p = st.presets.find((x) => x.name === n); return p && p.color ? p.color : ''; };
   const hcls = (n) => (hcol(n) ? ' hc' : '');
   const hsty = (n) => (hcol(n) ? ' style="--pc:' + hcol(n) + '"' : '');
-  // 泊は、引く60分の「休憩」表示を出さない（計算は同じ）
+  // 泊の休憩は表示だけ45分（計算で引くのは60分のまま）。帯の下の注記には出さない
   const hideBrk = (r) => !!r && r.type === '泊';
+  // 表示だけの休憩: 時間外2時間ごとに15分を足して合計する（勤務・時間外の計算には使わない）
+  const otBrk = (c) => Math.floor(c.ot / 120) * 15;
+  // 明の休憩も表示だけ: 時間外がない日はなし、ある日は60分（さらに2時間ごとの15分を足す）
+  const isAke = (r) => !!r && r.type === '明';
+  const brkBase = (r, c) => (isAke(r) ? (c.ot > 0 ? 60 : 0) : hideBrk(r) && c.brk > 0 ? 45 : c.brk);
+  const brkAll = (r, c) => brkBase(r, c) + otBrk(c);
+  const brkSum = (r, c) => '休憩は合計 ' + brkAll(r, c) + '分（基本' + brkBase(r, c) + '分＋時間外' + otBrk(c) + '分）';
   // 1日の帯。出勤日を基準にした分で並べる（日またぎは b が 1440 を超える）
   function timelineHtml(r, c, hintOk){
     if(!c.has) return hintOk && r && r.kind !== 'leave' ? '<p class="hint">出勤・退勤を入れると、1日の帯が出ます。</p>' : '';
@@ -853,10 +863,10 @@ let nights = '', nrange = [];
     if(nights) leg += '<span class="l-night">深夜 ' + hm(c.night) + '（' + nrange.join('、') + '）</span>';
     let note = '';
     if(manual) note += r.kind === 'work' ? '時間外は手入力のため、帯には出しません。' : '時間外は手入力（' + hm(r.otManual) + '）です。帯は勤務した時間の全体です。';
-    if(c.brk > 0 && !hideBrk(r)) note += '帯は休憩 ' + c.brk + '分を含みます。';
+    if(c.brk > 0 && !hideBrk(r) && !(isAke(r) && c.ot <= 0)) note += '帯は休憩 ' + c.brk + '分を含みます。';
     const step = Math.ceil(span / 420) * 60; // 目盛りは多くても7個ほど
     let ticks = '';
-    for(let t = Math.ceil(lo / step) * step; t <= hi; t += step) { const p = Number(pos(t)); ticks += '<span style="left:' + p + '%' + (p < 3 ? ';transform:none' : (p > 97 ? ';transform:translateX(-100%)' : '')) + '">' + ((((t % 1440) + 1440) % 1440) / 60) + '時</span>'; }
+    for(let t = Math.ceil(lo / step) * step; t <= hi; t += step) { const p = Number(pos(t)); bars += '<u style="left:' + p + '%"></u>'; ticks += '<span' + (p < 3 ? ' class="e-l"' : (p > 97 ? ' class="e-r"' : '')) + ' style="left:' + p + '%' + (p < 3 ? ';transform:none' : (p > 97 ? ';transform:translateX(-100%)' : '')) + '">' + ((((t % 1440) + 1440) % 1440) / 60) + '時</span>'; }
     return '<div class="tl"><div class="tl-ttl">この日の流れ</div><div role="img" aria-label="' + esc((leg.replace(/<[^>]+>/g, ' ') + ' ' + note).replace(/\s+/g, ' ').trim()) + '"><div class="tl-bar">' + bars + '</div>' + (nights ? '<div class="tl-night">' + nights + '</div>' : '') + '</div><div class="tl-ticks" aria-hidden="true">' + ticks + '</div><div class="tl-leg" aria-hidden="true">' + leg + '</div>' + (note ? '<p class="tl-note">' + note + '</p>' : '') + '</div>';
   }
   function badgeHtml(r){
@@ -880,7 +890,7 @@ let nights = '', nrange = [];
         '<div><small>みなし</small><b class="num">' + hm(c.deemed) + '</b></div>' +
         '<div' + (c.ot > 0 ? ' class="hot"' : '') + '><small>時間外' + (r.otManual !== null ? '（手入力）' : '') + '</small><b class="num">' + hm(c.ot) + '</b></div>' +
         '<div><small>深夜</small><b class="num">' + hm(c.night) + '</b></div></div>' +
-        '<p class="hint">' + (hideBrk(r) ? '' : '休憩 ' + c.brk + '分を引いています。') + (c.otFrom ? '時間外は ' + c.otFrom + ' から。' : (r.kind === 'legal' ? '法定休日の勤務は別集計です。' : '休日の勤務は全部が時間外です。')) + '</p>';
+        '<p class="hint">' + (otBrk(c) ? brkSum(r, c) + '。' : hideBrk(r) || isAke(r) ? (brkBase(r, c) ? '休憩 ' + brkBase(r, c) + '分。' : '') : '休憩 ' + c.brk + '分を引いています。') + (c.otFrom ? '時間外は ' + c.otFrom + ' から。' : (r.kind === 'legal' ? '法定休日の勤務は別集計です。' : '休日の勤務は全部が時間外です。')) + '</p>';
     }else if(leave) stats = '<p class="hint">有給休暇です。</p>';
     const tm = calcMonth(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)));
     const yr = Number(ds.slice(0, 4)), left = st.settings.leaveTotal - leaveUsed(yr);
@@ -912,7 +922,7 @@ let nights = '', nrange = [];
     h += '<p class="hint">時間外 <b class="num">' + hm(tm.ot) + '</b>　深夜 <b class="num">' + hm(tm.night) + '</b>　勤務 ' + tm.days + '日</p><ul class="days">';
     for(let d = 1; d <= dim(mv.y, mv.m); d++){
       const ds = mv.y + '-' + pad(mv.m) + '-' + pad(d), r = st.records[ds] || null, c = calc(r), w = toDate(ds).getDay();
-      const right = r ? (c.has ? '<b class="num">' + hm(c.work) + '</b>' + (c.ot > 0 ? '<div class="ot num">残 ' + hm(c.ot) + '</div>' : '') + (c.night > 0 ? '<div class="num">深 ' + hm(c.night) + '</div>' : '') : (r.otManual ? '<div class="ot num">残 ' + hm(r.otManual) + '</div>' : '')) : '';
+      const right = r ? (c.has ? '<b class="num">' + hm(c.work) + '</b>' + (brkAll(r, c) > 0 ? '<div class="num">休憩 ' + brkAll(r, c) + '分</div>' : '') + (c.ot > 0 ? '<div class="ot num">残 ' + hm(c.ot) + '</div>' : '') + (c.night > 0 ? '<div class="num">深 ' + hm(c.night) + '</div>' : '') : (r.otManual ? '<div class="ot num">残 ' + hm(r.otManual) + '</div>' : '')) : '';
       h += '<li><button type="button" class="day' + (r ? ' k-' + r.kind : '') + (w === 6 ? ' sat' : '') + (w === 0 ? ' sun' : '') + (ds === tdy ? ' today' : '') + (ds < tdy ? ' past' : '') + (r ? hcls(r.type) : '') + '"' + (r ? hsty(r.type) : '') + ' data-date="' + ds + '" aria-label="' + dayLabel(ds) + (r ? ' ' + (r.type || KINDS[r.kind]) : ' 未入力') + (r && r.plan ? ' 予定あり' : '') + todoCount(tdMap[ds]) + '">' +
         '<span class="d num">' + d + '<small>' + WD[w] + '</small></span>' +
         '<span class="mid">' + (r ? badgeHtml(r) : '') + (r && c.has ? '<span class="tm num">' + r.clockIn + '–' + r.clockOut + '</span>' : '') + (r && r.locked ? '<span aria-hidden="true">🔒</span>' : '') +
@@ -1044,7 +1054,7 @@ let nights = '', nrange = [];
     const r = readDay(); const ot = r.otManual; r.otManual = Number.isNaN(ot) ? null : ot;
     const c = calc(r);
     $('#dTl').innerHTML = r.brk !== null && !(r.brk >= 0 && r.brk <= 480) ? '' : timelineHtml(r, c); // 休憩が範囲外のときは帯を出さない
-    $('#dPv').textContent = c.has ? '勤務 ' + hm(c.work) + (hideBrk(r) ? '' : '（休憩 ' + c.brk + '分）') + '　みなし ' + hm(c.deemed) + '　時間外 ' + hm(c.ot) + (r.otManual !== null ? '（手入力）' : '') + '　深夜 ' + hm(c.night) + (c.otFrom ? '　時間外は ' + c.otFrom + ' から' : '') + (r.kind === 'work' && r.deem !== null && r.deem > c.deemed ? '\n※みなしは、所定7:30に足りない分までです（入力 ' + r.deem + '分 → ' + hm(c.deemed) + '）。' : '') : '出勤・退勤を入れると、ここに計算結果が出ます。';
+    $('#dPv').textContent = c.has ? '勤務 ' + hm(c.work) + (isAke(r) && !brkAll(r, c) ? '' : '（休憩 ' + (otBrk(c) ? '合計' : '') + brkAll(r, c) + '分）') + '　みなし ' + hm(c.deemed) + '　時間外 ' + hm(c.ot) + (r.otManual !== null ? '（手入力）' : '') + '　深夜 ' + hm(c.night) + (c.otFrom ? '　時間外は ' + c.otFrom + ' から' : '') + (r.kind === 'work' && r.deem !== null && r.deem > c.deemed ? '\n※みなしは、所定7:30に足りない分までです（入力 ' + r.deem + '分 → ' + hm(c.deemed) + '）。' : '') : '出勤・退勤を入れると、ここに計算結果が出ます。';
   }
   function setDayDisabled(on){ ['#dType', '#dIn', '#dOut', '#dBrk', '#dOt', '#dDeem', '#dPlan', '#dClear'].forEach((s) => { $(s).disabled = on; }); }
   function openDay(ds){
