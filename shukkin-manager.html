@@ -121,9 +121,10 @@
   .chip.k-off[aria-pressed="true"]{ background:var(--c-off); color:var(--bg); border-color:var(--c-off); }
   .chip.k-legal[aria-pressed="true"]{ background:var(--c-legal); color:var(--bg); border-color:var(--c-legal); }
   .chip.k-leave[aria-pressed="true"]{ background:var(--c-leave); color:var(--bg); border-color:var(--c-leave); }
-  .times{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .times{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin-bottom:12px; }
+  .times .fld{ min-width:0; } /* iPad(Safari)で、時刻の入力欄が内容の幅に引っぱられてはみ出さないように */
   .fld label{ display:block; font-size:.8rem; color:var(--ink-soft); margin-bottom:2px; }
-  .times input{ font-size:1.4rem; font-weight:700; min-height:56px; text-align:center; }
+  .times input{ font-size:1.4rem; font-weight:700; min-height:56px; text-align:center; min-width:0; max-width:100%; box-sizing:border-box; padding:0 6px; }
   .stats{ display:grid; grid-template-columns:1fr 1fr 1.7fr 1fr; gap:8px; margin-bottom:10px; }
   .stats > div{ background:var(--surface-2); border-radius:12px; padding:10px 6px; text-align:center; }
   .stats small{ display:block; font-size:.75rem; color:var(--ink-soft); line-height:1.3; }
