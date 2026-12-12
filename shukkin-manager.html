@@ -62,6 +62,7 @@
   html{ overflow-x:hidden; overflow-x:clip; touch-action:pan-y pinch-zoom; }
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
   main{ max-width:720px; margin:0 auto; }
+  main.narrow{ max-width:520px; } /* 今日の画面は、1日ぶんの入力だけなので幅を狭くする */
   .hbtns{ display:flex; gap:4px; flex:none; }
   header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
   h1{ font-size:1.25rem; margin:0; }
@@ -476,11 +477,14 @@
     }
     return t;
   }
-  function leaveUsed(y){
-    let n = 0;
-    Object.keys(st.records).forEach((k) => { if(k.slice(0, 4) === String(y) && st.records[k].kind === 'leave') n++; });
-    return n;
+  // 有給の1年間は、4月〜翌年3月（2026年度 = 2026/04〜2027/03）。年度は、4月始まりの年
+  const fiscalYear = (y, m) => (m >= 4 ? y : y - 1);
+  const fiscalOf = (ds) => fiscalYear(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)));
+  const fyLabel = (fy) => fy + '年度（' + fy + '/04〜' + (fy + 1) + '/03）';
+  function leaveDates(fy){
+    return Object.keys(st.records).filter((k) => fiscalOf(k) === fy && st.records[k].kind === 'leave').sort();
   }
+  const leaveUsed = (fy) => leaveDates(fy).length;
 
   // ---------- データの検証（端末・クラウド・ファイルに共通） ----------
   const KIND_KEYS = Object.keys(KINDS);
@@ -893,7 +897,7 @@ let nights = '', nrange = [];
         '<p class="hint">' + (otBrk(c) ? brkSum(r, c) + '。' : hideBrk(r) || isAke(r) ? (brkBase(r, c) ? '休憩 ' + brkBase(r, c) + '分。' : '') : '休憩 ' + c.brk + '分を引いています。') + (c.otFrom ? '時間外は ' + c.otFrom + ' から。' : (r.kind === 'legal' ? '法定休日の勤務は別集計です。' : '休日の勤務は全部が時間外です。')) + '</p>';
     }else if(leave) stats = '<p class="hint">有給休暇です。</p>';
     const tm = calcMonth(Number(ds.slice(0, 4)), Number(ds.slice(5, 7)));
-    const yr = Number(ds.slice(0, 4)), left = st.settings.leaveTotal - leaveUsed(yr);
+    const yr = fiscalOf(ds), left = st.settings.leaveTotal - leaveUsed(yr);
     $('#pgToday').innerHTML =
       '<div class="dnav"><button type="button" data-act="dprev" aria-label="前の日">‹</button>' +
       '<div class="mid"><b>' + dayLabel(ds) + '</b><small>' + (isToday ? '今日' : '') + '</small></div>' +
@@ -910,7 +914,7 @@ let nights = '', nrange = [];
       planSec(r) + todoSec(todoByDate()[ds], 'open') +
       '<div class="row-act"><button type="button" data-act="detail">詳細・予定・ロック</button></div></div>' +
       '<div class="card">' + meterHtml(tm.ot, Number(ds.slice(5, 7)) + '月の時間外') + '</div>' +
-      '<div class="card"><div class="meter-line"><span>' + yr + '年の有給</span><span><b class="num">残 ' + left + '日</b> / ' + st.settings.leaveTotal + '日</span></div></div>';
+      '<div class="card"><div class="meter-line"><span>' + yr + '年度の有給</span><span><b class="num">残 ' + left + '日</b> / ' + st.settings.leaveTotal + '日</span></div></div>';
   }
   function monthNav(){
     return '<div class="mnav"><button type="button" data-act="mprev" aria-label="前の月">‹</button><strong>' + mv.y + '年' + mv.m + '月</strong>' +
@@ -931,21 +935,21 @@ let nights = '', nrange = [];
     }
     $('#pgMonth').innerHTML = h + '</ul>';
   }
-  // その年に有給を取った日の一覧（押すとその日の詳細を開く）
-  function leaveListHtml(y){
-    const ds = Object.keys(st.records).filter((k) => k.slice(0, 4) === String(y) && st.records[k].kind === 'leave').sort();
-    return '<div class="card"><h2>' + y + '年の有給を取った日（' + ds.length + '日）</h2>' +
+  // その年度に有給を取った日の一覧（押すとその日の詳細を開く）
+  function leaveListHtml(fy){
+    const ds = leaveDates(fy);
+    return '<div class="card"><h2>' + fyLabel(fy) + 'の有給を取った日（' + ds.length + '日）</h2>' +
       (ds.length ? '<div class="chips">' + ds.map((k) => '<button type="button" class="chip k-leave" data-date="' + k + '">' + dayLabel(k) + '</button>').join('') + '</div>' : '<p class="hint">まだありません。</p>') + '</div>';
   }
   function renderSum(){
-    const t = calcMonth(mv.y, mv.m), left = st.settings.leaveTotal - leaveUsed(mv.y);
+    const t = calcMonth(mv.y, mv.m), fy = fiscalYear(mv.y, mv.m), left = st.settings.leaveTotal - leaveUsed(fy);
     const cell = (k, v, u, main) => '<div class="' + (main ? 'main ' : '') + (v === 0 || v === '0:00' ? 'zero' : '') + '"><small>' + k + '</small><b class="num">' + v + '</b>' + (u ? '<span class="unit">' + u + '</span>' : '') + '</div>';
     $('#pgSum').innerHTML = monthNav() +
       '<div class="card">' + meterHtml(t.ot, mv.m + '月の時間外') + '</div>' +
       '<div class="grid2">' + cell('時間外', hm(t.ot), '', true) + cell('勤務時間', hm(t.work), '', true) + cell('勤務日数', t.days, '日') + cell('深夜', hm(t.night)) +
       cell('みなし勤務', hm(t.deemed)) + cell('休日', t.off, '日') + cell('法定休日（日数）', t.legalDays, '日') + cell('法定休日の勤務', hm(t.legal)) +
-      cell(mv.m + '月の有給', t.leave, '日') + cell(mv.y + '年の有給 残', left, '日') + '</div>' +
-      leaveListHtml(mv.y) +
+      cell(mv.m + '月の有給', t.leave, '日') + cell(fy + '年度の有給 残', left, '日') + '</div>' +
+      leaveListHtml(fy) +
       '<p class="hint">時間外は「勤務（休憩を引いた時間）− 所定7:30」で自動計算しています。法定休日の勤務は45時間に含めません。</p>';
   }
   function renderSet(){
@@ -955,7 +959,7 @@ let nights = '', nrange = [];
       '<button type="button" data-pedit="' + i + '" aria-label="' + esc(p.name) + 'を編集">編集</button></li>').join('');
     $('#pgSet').innerHTML =
       '<div class="card"><h2>業務内容のプリセット</h2><ul class="presets">' + pl + '</ul><button type="button" data-act="padd">プリセットを追加</button></div>' +
-      '<div class="card"><h2>有給</h2><div class="fld"><label for="sLeave">1年の付与日数</label><input type="number" id="sLeave" min="0" max="99" step="0.5" inputmode="decimal" value="' + st.settings.leaveTotal + '"></div></div>' +
+      '<div class="card"><h2>有給</h2><div class="fld"><label for="sLeave">1年（4月〜翌3月）の付与日数</label><input type="number" id="sLeave" min="0" max="99" step="0.5" inputmode="decimal" value="' + st.settings.leaveTotal + '"></div></div>' +
       '<div class="card"><h2>ToDo</h2><label class="setrow" style="align-items:center;gap:10px"><input type="checkbox" id="sTodo"' + (todoOn() ? ' checked' : '') + '> 今日・月の画面にToDoを表示する</label>' +
       '<p class="hint">この端末だけの設定です。OFFのあいだは、ToDoの読み込み（通信）もしません。</p></div>' +
       '<div class="card"><h2>データ</h2><div class="setrow"><button type="button" data-act="export">書き出す（JSON）</button><button type="button" data-act="import">読み込む</button></div>' +
@@ -965,6 +969,7 @@ let nights = '', nrange = [];
   function render(){
     const ae = document.activeElement; let fsel = null; // 再描画の前に、いまの操作位置を控える
     if(ae && ae.closest && ae.closest('.page')){ if(ae.dataset.preset) fsel = '[data-preset="' + CSS.escape(ae.dataset.preset) + '"]'; else if(ae.dataset.act) fsel = '[data-act="' + ae.dataset.act + '"]'; else if(ae.id) fsel = '#' + CSS.escape(ae.id); }
+    $('main').classList.toggle('narrow', page === 'today');
     ['today', 'month', 'sum', 'set'].forEach((k) => { const el = $('#pg' + k[0].toUpperCase() + k.slice(1)); el.hidden = page !== k; });
     document.querySelectorAll('.nav button').forEach((b) => { if(b.dataset.page === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#ttl').textContent = { today:'今日', month:'月の一覧', sum:'集計', set:'設定' }[page] || '出勤簿';
