@@ -168,6 +168,7 @@
   .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 8px; text-align:left; white-space:nowrap; }
   .prevtable th{ background:var(--bg); }
   .prevtable tr.catrow th{ background:var(--line); font-size:15px; }
+  .prevtable tr.grprow th{ background:var(--bg); font-size:14px; padding-left:20px; color:var(--soft); }
   .grphead{ grid-column:1 / -1; margin:14px 2px 6px; font-size:15px; font-weight:700; color:var(--soft); }
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .mgr .mrow input{ flex:1 1 100%; min-width:0; min-height:44px; padding:4px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
@@ -186,6 +187,7 @@
     .printonly table{ width:100%; border-collapse:collapse; font-size:12pt; }
     .printonly th, .printonly td{ border:1px solid #000; padding:4px 6px; text-align:left; }
     .printonly tr.catrow th{ background:#ddd; }
+    .printonly tr.grprow th{ background:#f2f2f2; padding-left:16px; font-weight:normal; }
     .printonly h2{ padding:0; margin:0 0 6px; }
   }
 </style>
@@ -747,15 +749,23 @@
   // 一覧表（印刷・プレビュー共通）。見出し順に並べる
   function tableHtml(p){
     const secs = layoutOf(p.lines);
-    const headed = !(secs.length === 1 && !secs[0].cat);
-    let body = '', prev = null;
+    // 区切りのある並び（カテゴリ別）では、カテゴリ・グループの行で区切り、その2列は出さない。区切りの無い並びでは、2列を出す
+    const headed = view.sort === 'cat' && !(secs.length === 1 && !secs[0].cat);
+    const cols = headed ? 5 : 7;
+    let body = '', prevCat = null, prevGrp = null;
     secs.forEach((sc) => {
-      // カテゴリが変わるところに、カテゴリの行を入れる（カテゴリの無い機材だけなら入れない）
-      if(headed && sc.cat !== prev) body += '<tr class="catrow"><th colspan="6">' + (sc.cat ? esc(sc.cat) : '未分類') + '</th></tr>';
-      prev = sc.cat;
-      body += sc.lines.map((l) => { const i = lineInfo(state, l); return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td><td>' + esc(i.group) + '</td><td>' + esc(i.place) + '</td><td>' + l.qty + '</td><td>' + (l.loaded ? '☑' : '☐') + '</td><td>' + (l.returned ? '☑' : '☐') + '</td></tr>'; }).join('');
+      if(headed){
+        if(sc.cat !== prevCat) body += '<tr class="catrow"><th colspan="' + cols + '">' + (sc.cat ? esc(sc.cat) : '未分類') + '</th></tr>';
+        // グループのあるカテゴリでは、グループの行も入れる
+        if(sc.cat && groupsOf(sc.cat).length && (sc.cat !== prevCat || sc.grp !== prevGrp)) body += '<tr class="grprow"><th colspan="' + cols + '">' + (sc.grp ? esc(sc.grp) : 'グループなし') + '</th></tr>';
+        prevCat = sc.cat; prevGrp = sc.grp;
+      }
+      body += sc.lines.map((l) => {
+        const i = lineInfo(state, l);
+        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td>' + l.qty + '</td><td>' + (l.loaded ? '☑' : '☐') + '</td><td>' + (l.returned ? '☑' : '☐') + '</td></tr>';
+      }).join('');
     });
-    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th><th>グループ</th><th>保管場所</th><th>数量</th><th>積み込み</th><th>返却</th></tr></thead><tbody>' + body +
+    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th>数量</th><th>積み込み</th><th>返却</th></tr></thead><tbody>' + body +
       '</tbody></table>' + (p.lines.length ? '' : '<p>機材はありません。</p>');
   }
   function renderProjDetail(root, p){
