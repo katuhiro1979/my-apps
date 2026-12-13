@@ -142,8 +142,8 @@
   .stickybar{ position:sticky; top:var(--hdr-h, 64px); z-index:15; display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:0 0 10px; padding:6px 12px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 2px 6px rgba(0,0,0,.08); }
   .stickybar .prog{ margin:0; }
   .chipwrap{ position:relative; }
-  /* 機材を選ぶ画面は幅が狭いので、ボタンは折り返して全部見せる */
-  #pickDlg .chips{ flex-wrap:wrap; overflow-x:visible; }
+  /* 機材を選ぶ画面・機材タブは、ボタンを折り返して全部見せる（横に隠れると読めない） */
+  #pickDlg .chips, #eqBody .chips{ flex-wrap:wrap; overflow-x:visible; }
   .chipwrap.more::after{ content:''; position:absolute; right:0; top:0; bottom:10px; width:36px; pointer-events:none; background:linear-gradient(to right, transparent, var(--bg)); }
   .donetoggle{ display:block; width:100%; margin:4px 0 10px; border-radius:var(--radius-s); }
   /* 下のナビ（部品集 19） */
