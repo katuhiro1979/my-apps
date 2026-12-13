@@ -119,15 +119,20 @@
   @media (min-width:900px){ #equipList{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); column-gap:16px; } #equipList .empty{ grid-column:1 / -1; } }
   .memo{ white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 0; }
   .prog{ margin-top:8px; display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
-  .line .ln-name{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .line .ln-ctl{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .card.line{ padding:6px 10px; margin-bottom:6px; }
+  .line .ln-top{ display:flex; gap:6px; align-items:center; }
+  .line .ln-id{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .line .ln-name{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .line .ln-ctl{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:4px; }
+  .line .chk2{ padding:0 8px; gap:6px; }
+  .jumpwrap{ flex:1 1 100%; min-width:0; }
+  .jumpwrap .chips{ padding-bottom:2px; }
   .line .ln-qty, .setrow .ln-qty{ width:84px; min-height:44px; padding:0 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); text-align:right; }
+  .line .ln-qty{ width:64px; }
   .chk2{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; }
   .chk2 input{ width:22px; height:22px; margin:0; }
   .chk2.dis{ opacity:.6; cursor:default; }
-  .line .ln-del{ margin-left:auto; }
-  .line .mvs{ display:flex; gap:4px; margin-left:auto; }
-  .line .mvs + .ln-del{ margin-left:0; }
+  .line .mvs{ display:flex; gap:4px; }
   .line .mvb{ min-width:44px; padding:0; }
   .sortsel{ display:flex; align-items:center; gap:6px; font-size:14px; color:var(--soft); }
   .sortsel select{ min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
@@ -169,7 +174,7 @@
   .prevtable th{ background:var(--bg); }
   .prevtable tr.catrow th{ background:var(--line); font-size:15px; }
   .prevtable tr.grprow th{ background:var(--bg); font-size:14px; padding-left:20px; color:var(--soft); }
-  .grphead{ grid-column:1 / -1; margin:14px 2px 6px; font-size:15px; font-weight:700; color:var(--soft); }
+  .grphead{ scroll-margin-top:140px; grid-column:1 / -1; margin:14px 2px 6px; font-size:15px; font-weight:700; color:var(--soft); }
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .mgr .mrow input{ flex:1 1 100%; min-width:0; min-height:44px; padding:4px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
   .mgr .mops{ display:flex; gap:4px; margin-left:auto; }
@@ -771,43 +776,54 @@
   function renderProjDetail(root, p){
     const g = progress(p);
     const shown = view.onlyOpen ? p.lines.filter((l) => !l.returned) : p.lines;
+    const secs = layoutOf(shown), movable = view.sort === 'cat' || view.sort === 'manual';
+    const headed = !(secs.length === 1 && !secs[0].cat);
+    const secLabel = (sc) => (sc.cat ? esc(sc.cat) + (sc.grp ? ' ・ ' + esc(sc.grp) : (groupsOf(sc.cat).length ? ' ・ グループなし' : '')) : '未分類');
+    // カテゴリのボタン（押すと、そのカテゴリの最初の区切りへ移動）。カテゴリが2つ以上あるカテゴリ別のときだけ
+    const jumps = [];
+    if(headed) secs.forEach((sc, k) => { if(!jumps.some((x) => x.cat === sc.cat)) jumps.push({ cat: sc.cat, k: k }); });
+    const openBtn = '<button type="button" class="chip" id="prOpenOnly" aria-pressed="' + !!view.onlyOpen + '" data-fk="prOpenOnly">未完了だけ</button>';
+    // 「未完了だけ」は、カテゴリのボタンがあるときは同じ列へ入れる（固定の帯を2段に収める）
+    const jumpHtml = jumps.length >= 2 ? '<div class="chipwrap jumpwrap"><div class="chips" id="prJumpChips" role="group" aria-label="絞り込みとカテゴリへの移動">' + openBtn + jumps.map((x) => '<button type="button" class="chip" data-jump="' + x.k + '" data-fk="j-' + x.k + '">' + (x.cat ? esc(x.cat) : '未分類') + '</button>').join('') + '</div></div>' : '';
     let h = '<div class="pdetail"><div class="bar2"><button type="button" id="prBack" data-fk="prBack">← 案件一覧</button></div>';
     h += '<div class="card screen-head"><h2 class="ttl" tabindex="-1" id="prHead">' + esc(p.name) + '</h2><div class="soft">' + esc(fmtDate(p.date)) + '</div>' +
       (p.memo ? '<p class="memo">' + esc(p.memo) + '</p>' : '') +
       '<div class="acts"><button type="button" class="primary" id="prAddEq" data-fk="prAddEq">＋ 機材を追加</button>' +
-      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div></div>';
+      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div>' + '<label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
     // 進捗と絞り込み。スクロールしても上端に残る（表示だけ。保存しない）
-    h += '<div class="stickybar"><div class="prog">' + progressHtml(p) + '</div><label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><button type="button" class="chip" id="prOpenOnly" aria-pressed="' + !!view.onlyOpen + '" data-fk="prOpenOnly">未完了だけ</button></div>';
+    h += '<div class="stickybar"><div class="prog">' + progressHtml(p) + '</div>' + (jumpHtml ? '' : openBtn) + jumpHtml + '</div>';
     if(!p.lines.length) h += '<div class="empty">この案件には、まだ機材がありません。</div>';
     else if(!shown.length) h += '<div class="empty">未完了の行はありません。すべて返却済みです。</div>';
     const lineHtml = (l, headed, mv) => {
       const i = lineInfo(state, l), over = stockWarn(state, p, l.equipId);
-      const sub = (headed ? [i.place] : [i.cat, i.group, i.place]).filter(Boolean).join(' ・ ');
+      const sub = (headed ? [i.place] : [i.cat, i.group, i.place]).concat(l.loaded ? [] : ['積込後に返却']).filter(Boolean).join(' ・ ');
+      const mvHtml = mv ? '<span class="mvs"><button type="button" class="mvb" data-mv="up" data-fk="mu-' + esc(l.id) + '" aria-label="上へ: ' + esc(i.name) + '"' + (mv[0] ? '' : ' disabled') + '>↑</button><button type="button" class="mvb" data-mv="down" data-fk="md-' + esc(l.id) + '" aria-label="下へ: ' + esc(i.name) + '"' + (mv[1] ? '' : ' disabled') + '>↓</button></span>' : '';
       return '<div class="card line' + (l.returned ? ' done' : '') + '" data-lid="' + esc(l.id) + '">' +
-        '<div class="ln-name"><span class="ttl">' + esc(i.name) + '</span>' + (i.gone ? '<span class="tag gone">削除済みの機材</span>' : '') +
+        '<div class="ln-top"><div class="ln-id"><div class="ln-name"><span class="ttl">' + esc(i.name) + '</span>' + (i.gone ? '<span class="tag gone">削除済みの機材</span>' : '') +
         (over ? '<span class="warn"><span aria-hidden="true">▲</span> 在庫 ' + equipIn(state, l.equipId).qty + ' を超えています</span>' : '') + '</div>' +
-        (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') +
+        (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') + '</div>' + mvHtml +
+        '<button type="button" class="ln-del danger" data-fk="d-' + esc(l.id) + '" aria-label="外す: ' + esc(i.name) + '">外す</button></div>' +
         '<div class="ln-ctl"><label class="soft">数量 <input class="ln-qty" type="number" inputmode="numeric" min="1" max="9999" step="1" value="' + l.qty + '" aria-label="数量: ' + esc(i.name) + '" data-fk="q-' + esc(l.id) + '"></label>' +
         '<label class="chk2' + (l.returned ? ' dis' : '') + '"><input type="checkbox" class="ck-load"' + (l.loaded ? ' checked' : '') + (l.returned ? ' disabled' : '') + ' aria-label="積み込み済み: ' + esc(i.name) + '" data-fk="cl-' + esc(l.id) + '"> 積み込み</label>' +
-        '<label class="chk2' + (l.loaded ? '' : ' dis') + '"><input type="checkbox" class="ck-ret"' + (l.returned ? ' checked' : '') + (l.loaded ? '' : ' disabled') + ' aria-label="返却済み: ' + esc(i.name) + '" data-fk="cr-' + esc(l.id) + '"> 返却' + (l.loaded ? '' : '（先に積み込み）') + '</label>' +
-        (mv ? '<span class="mvs"><button type="button" class="mvb" data-mv="up" data-fk="mu-' + esc(l.id) + '" aria-label="上へ: ' + esc(i.name) + '"' + (mv[0] ? '' : ' disabled') + '>↑</button><button type="button" class="mvb" data-mv="down" data-fk="md-' + esc(l.id) + '" aria-label="下へ: ' + esc(i.name) + '"' + (mv[1] ? '' : ' disabled') + '>↓</button></span>' : '') +
-        '<button type="button" class="ln-del danger" data-fk="d-' + esc(l.id) + '" aria-label="外す: ' + esc(i.name) + '">外す</button></div></div>';
+        '<label class="chk2' + (l.loaded ? '' : ' dis') + '"><input type="checkbox" class="ck-ret"' + (l.returned ? ' checked' : '') + (l.loaded ? '' : ' disabled') + ' aria-label="返却済み: ' + esc(i.name) + '" data-fk="cr-' + esc(l.id) + '"> 返却</label></div></div>';
     };
     // カテゴリ・グループの見出しで区切る（並びはカテゴリ・グループの登録順、未分類は最後。保存されている行の順は変えない）
-    const secs = layoutOf(shown), movable = view.sort === 'cat' || view.sort === 'manual';
-    const headed = !(secs.length === 1 && !secs[0].cat);
-    secs.forEach((sc) => {
-      if(headed) h += '<h3 class="grphead">' + (sc.cat ? esc(sc.cat) + (sc.grp ? ' ・ ' + esc(sc.grp) : (groupsOf(sc.cat).length ? ' ・ グループなし' : '')) : '未分類') + '</h3>';
+    secs.forEach((sc, k) => {
+      if(headed) h += '<h3 class="grphead" id="sec-' + k + '">' + secLabel(sc) + '</h3>';
       h += sc.lines.map((l, k) => lineHtml(l, headed, movable ? [k > 0, k < sc.lines.length - 1] : null)).join('');
     });
     // 印刷用の表（画面には出さない）
     h += '<div class="printonly">' + tableHtml(p) + '</div>';
     root.innerHTML = h + '</div>';
+    const jc = $('#prJumpChips');
+    if(jc){ const upd = () => jc.parentElement.classList.toggle('more', jc.scrollLeft + jc.clientWidth < jc.scrollWidth - 2); upd(); jc.addEventListener('scroll', upd, { passive: true }); }
   }
   function patchProj(id, fn){
     return commit((n) => { n.projects = state.projects.map((p) => (p.id === id ? fn(p) : p)); });
   }
-  $('#pgProj').addEventListener('change', (e) => { if(e.target.id === 'prSort'){ view.sort = e.target.value; render(); } });
+  $('#pgProj').addEventListener('change', (e) => {
+    if(e.target.id === 'prSort'){ view.sort = e.target.value; render(); return; }
+  });
   $('#pgProj').addEventListener('click', (e) => {
     const t = e.target;
     const open = t.closest('[data-open]');
@@ -821,6 +837,15 @@
     if(t.closest('#prOpenOnly')){ view.onlyOpen = !view.onlyOpen; render(); return; }
     if(t.closest('#prAddEq')) return openPick('proj-eq');
     if(t.closest('#prAddSet')) return openPick('proj-set');
+    const jb = t.closest('[data-jump]');
+    if(jb){
+      // 選んだ区切りの見出しを、固定のヘッダーと帯の下に出す
+      const el = document.getElementById('sec-' + jb.dataset.jump), bar = document.querySelector('.stickybar');
+      if(!el) return;
+      const top = $('header').offsetHeight + (bar ? bar.offsetHeight : 0) + 8;
+      window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - top);
+      return;
+    }
     const mvb = t.closest('[data-mv]');
     if(mvb){
       // ↑↓: 同じ区切り（カテゴリ別のとき）の中の隣の行と入れ替える。保存されている行の順を入れ替える
