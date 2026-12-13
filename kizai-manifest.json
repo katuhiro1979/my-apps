@@ -1,0 +1,24 @@
+{
+  "name": "機材リスト",
+  "short_name": "機材",
+  "description": "中継機材のマスタと、案件ごとの持ち出しチェック",
+  "start_url": "kizai-manager.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#1F4E8C",
+  "icons": [
+    {
+      "src": "kizai-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "kizai-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
