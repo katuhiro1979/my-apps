@@ -134,6 +134,16 @@
   .chk2.dis{ opacity:.6; cursor:default; }
   .line .mvs{ display:flex; gap:4px; }
   .line .mvb{ min-width:44px; padding:0; }
+  /* 広い画面では、機材1つを横一列にする（名前｜数量・チェック｜↑↓｜外す） */
+  @media (min-width:760px){
+    main .pdetail{ max-width:880px; }
+    .card.line{ display:flex; align-items:center; gap:10px; }
+    .line .ln-top{ display:contents; }
+    .line .ln-id{ order:0; }
+    .line .ln-ctl{ order:1; margin-top:0; flex-wrap:nowrap; }
+    .line .mvs{ order:2; }
+    .line .ln-del{ order:3; }
+  }
   .sortsel{ display:flex; align-items:center; gap:6px; font-size:14px; color:var(--soft); }
   .sortsel select{ min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
   .line.done{ border-color:var(--ok); }
