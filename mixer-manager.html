@@ -180,7 +180,22 @@
   @media (min-width:900px) and (hover:hover) and (pointer:fine){
     .mt td{ height:32px; } .cellb, .rowopen{ min-height:32px; } .colhead{ min-height:36px; }
   }
+  /* 2段の見出し（グループ見出し＋列）とブロックの見出し行 */
+  .add{ flex-wrap:wrap; }
+  .add select{ min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); max-width:100%; }
+  .mt thead th.gh{ height:30px; font-weight:700; font-size:.875rem; padding:0 4px; }
+  .mt.hasg thead tr + tr th{ top:30px; }
+  .mt tr.sec td.secrow{ height:30px; padding:0; background:var(--surface-2); font-weight:700; border-right:0; }
+  .mt tr.sec .sect{ position:sticky; left:8px; display:inline-block; padding:0 8px; }
+  .colhead.hred{ color:var(--danger); font-weight:700; }
+  /* 交点の色。青の塗り・赤・薄い。印とメモは残し、色だけに頼らない */
+  .mt td.tn-blue{ background:color-mix(in oklch, var(--focus) 24%, var(--paper)); }
+  .mt td.tn-red .cellb .mk, .mt td.tn-red .cellb .mm{ color:var(--danger); font-weight:700; }
+  .mt td.tn-dim .cellb{ opacity:.55; }
   .pre{ white-space:pre-wrap; overflow-wrap:anywhere; }
+  #preList li{ flex-wrap:wrap; }
+  #preList input[type=text]{ flex:1; min-width:140px; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
+  #preList .pname{ flex:1; min-width:120px; font-weight:700; }
   .nitem{ display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
   .nitem .pre{ flex:1; min-width:200px; }
   .grid2{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:0 16px; }
@@ -198,6 +213,16 @@
   .ptab tr.b-blue td{ background:#dbe7f3; }
   .ptab tr.b-orange td{ background:#fbe5d0; }
   .ptab td.shade, .ptab th.shade{ background:#efefef; }
+  .ptab th.hred{ color:#c00; font-weight:700; }
+  .ptab th.gh{ font-weight:700; }
+  .ptab tr.psec td{ background:#d4d4d4; text-align:left; font-weight:700; padding:1px 6px; }
+  .ptab td.tn-blue{ background:#cfe0f2; }
+  .ptab td.tn-red{ color:#c00; font-weight:700; }
+  .ptab td.tn-dim{ color:#888; }
+  /* 列が多い表（16列を超える）は、文字と余白を小さくして1ページの幅に収める */
+  .ptab.dense{ font-size:8pt; }
+  .ptab.dense th, .ptab.dense td{ padding:1px; }
+  .ptab.dense small, .ptab.dense .mm{ font-size:7pt; }
   .ptab th.sep, .ptab td.sep{ border-right:2.5px solid #000; }
   .ptab small{ font-size:10.5pt; }
   .ptab .mm{ font-size:10.5pt; }
@@ -234,9 +259,11 @@
       <button id="exportBtn" type="button">書き出し（JSON）</button>
       <button id="importBtn" type="button">読み込み</button>
       <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <button id="preMgrBtn" type="button">プリセットの管理</button>
     </div>
     <form class="add" id="addForm">
       <input id="addTitle" type="text" placeholder="案件のタイトル（例: 250807 制作SUB）" maxlength="100" autocomplete="off" aria-label="案件のタイトル">
+      <select id="addPreset" aria-label="卓のプリセット"></select>
       <button class="primary" type="submit">案件を追加</button>
     </form>
     <ul id="plist"></ul>
@@ -260,7 +287,7 @@
         <div class="grp" role="group" aria-label="タップしたときの操作">
           <span class="lbl">操作:</span>
           <button type="button" id="modeMark" aria-pressed="true">○× 切替</button>
-          <button type="button" id="modeMemo" aria-pressed="false">メモ入力</button>
+          <button type="button" id="modeMemo" aria-pressed="false">メモ・色入力</button>
         </div>
         <div class="grp" role="group" aria-label="行の絞り込み">
           <button type="button" class="chip" data-f="used" aria-pressed="false">使用中</button>
@@ -269,6 +296,7 @@
         <div class="grp">
           <button type="button" id="addRowBtn">＋行</button>
           <button type="button" id="addColBtn">＋列</button>
+          <button type="button" id="savePreBtn">この表をプリセットとして保存</button>
         </div>
       </div>
       <div class="mwrap" id="mwrap" role="region" aria-label="入力表（横・縦にスクロールできます）"></div>
@@ -318,6 +346,7 @@
       <label class="f">回線<input type="text" id="rLine" maxlength="30" list="dlLines" autocomplete="off"></label>
       <label class="f">備考<input type="text" id="rRemark" maxlength="60" autocomplete="off"></label>
     </div>
+    <label class="f">ブロックの見出し（この行の上に帯で出します。例: A）<input type="text" id="rSection" maxlength="20" autocomplete="off"></label>
     <label class="f">行の色分け<select id="rBand"><option value="none">なし</option><option value="gray">灰色（◇）</option><option value="blue">青（◆）</option><option value="orange">橙（●）</option></select></label>
     <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
     <div class="acts sub" id="rExtra">
@@ -333,6 +362,8 @@
     <div class="err" id="colErr" role="alert"></div>
     <label class="f">列の名前（例: AUX05(Pre)）<input type="text" id="cLabel" maxlength="30" autocomplete="off"></label>
     <label class="f">見出しの上に出す補足（例: Zoom SP）<input type="text" id="cSub" maxlength="30" autocomplete="off"></label>
+    <label class="f">グループ見出し（隣り合う同じ名前の列を1つにまとめて上に出す。例: SUM）<input type="text" id="cGroup" maxlength="20" autocomplete="off"></label>
+    <label class="ck"><input type="checkbox" id="cHue">列の名前を赤い文字にする</label>
     <label class="ck"><input type="checkbox" id="cSep">この列の右に太い線を引く</label>
     <label class="ck"><input type="checkbox" id="cShade">この列の背景を薄く塗る</label>
     <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
@@ -346,9 +377,11 @@
 
 <dialog class="dlg" id="memoDlg" aria-labelledby="memoDlgTtl">
   <form id="memoForm" novalidate>
-    <h2 id="memoDlgTtl">交点のメモ</h2>
+    <h2 id="memoDlgTtl">交点のメモ・色</h2>
     <p class="soft" id="memoWhere"></p>
-    <label class="f">メモ（例: post）<input type="text" id="mMemo" maxlength="20" autocomplete="off"></label>
+    <label class="f">印<select id="mMark"><option value="">空欄</option><option value="o">○</option><option value="x">×</option></select></label>
+    <label class="f">メモ（例: post、Pre）<input type="text" id="mMemo" maxlength="20" autocomplete="off"></label>
+    <label class="f">色<select id="mTone"><option value="">なし</option><option value="blue">青の塗り</option><option value="red">赤</option><option value="dim">薄い（使えない）</option></select></label>
     <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
   </form>
 </dialog>
@@ -360,6 +393,23 @@
     <label class="f">内容<textarea id="nEdit" maxlength="1000" rows="5"></textarea></label>
     <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
   </form>
+</dialog>
+
+<dialog class="dlg" id="preSaveDlg" aria-labelledby="preSaveTtl">
+  <form id="preSaveForm" novalidate>
+    <h2 id="preSaveTtl">この表をプリセットとして保存</h2>
+    <p class="soft">列の構成（名前・補足・グループ・色・太線）と、行の数・ブロックの見出しを保存します。名前・回線・交点は保存しません。</p>
+    <div class="err" id="preSaveErr" role="alert"></div>
+    <label class="f">プリセットの名前（例: NT110）<input type="text" id="preName" maxlength="30" autocomplete="off"></label>
+    <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="preMgrDlg" aria-labelledby="preMgrTtl">
+  <h2 id="preMgrTtl">卓のプリセットの管理</h2>
+  <p class="soft">標準のプリセットは変更できません。登録したものは、名前の変更と削除ができます。</p>
+  <ul id="preList"></ul>
+  <div class="acts"><button type="button" id="preMgrClose" class="primary">閉じる</button></div>
 </dialog>
 
 <dialog class="dlg" id="prevDlg" aria-labelledby="prevTtl">
@@ -416,7 +466,8 @@
 
   // ---------- 保存と読み込み ----------
   // 案件の形（キーの順番は固定。同期で「変更あり」と見なされないため）:
-  //  { id, title, date, console, place, memo, columns:[{id,label,sub,sepAfter,shade}], rows:[{id,no,name,line,remark,band,cells:{列id:{mark,memo}}}], notes:[{id,text}], updatedAt }
+  //  { id, title, date, console, place, memo, columns:[{id,label,sub,sepAfter,shade,group,hue}], rows:[{id,no,name,line,remark,band,cells:{列id:{mark,memo,tone}},section}], notes:[{id,text}], updatedAt }
+  //  後から足した欄（group・hue・tone・section）は、既定値のとき古い保存データに無くても「補正された」とは見なさない（legacyShape）
   let idSeq = 0;
   const newId = (p) => p + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 5);
   // id を検証する。使えない値は作り直し、同じ id が重複したら振り直す（片方の編集でもう片方が消えるのを防ぐ）
@@ -430,9 +481,11 @@
   }
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const TONES = ['', 'blue', 'red', 'dim']; // 交点の色: なし／青の塗り／赤／薄い（使えない列）
+  const HUES = ['none', 'red'];             // 列見出しの文字色
   function sanitizeColumns(a){
     const seen = new Set();
-    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM.cols).map((c) => ({ id: uniqId(c.id, 'c', seen), label: str(c.label, 30), sub: str(c.sub, 30), sepAfter: !!c.sepAfter, shade: !!c.shade }));
+    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM.cols).map((c) => ({ id: uniqId(c.id, 'c', seen), label: str(c.label, 30), sub: str(c.sub, 30), sepAfter: !!c.sepAfter, shade: !!c.shade, group: str(c.group, 20), hue: HUES.indexOf(c.hue) >= 0 ? c.hue : 'none' }));
   }
   function sanitizeRows(a, colIds){
     const seen = new Set();
@@ -440,10 +493,10 @@
       const cells = Object.create(null), src = isObj(r.cells) ? r.cells : {};
       colIds.forEach((cid) => {
         if(!own(src, cid) || !isObj(src[cid])) return;
-        const mark = MARKS.indexOf(src[cid].mark) >= 0 ? src[cid].mark : '', memo = str(src[cid].memo, 20);
-        if(mark || memo) cells[cid] = { mark: mark, memo: memo }; // 空の交点は持たない
+        const mark = MARKS.indexOf(src[cid].mark) >= 0 ? src[cid].mark : '', memo = str(src[cid].memo, 20), tone = TONES.indexOf(src[cid].tone) >= 0 ? src[cid].tone : '';
+        if(mark || memo || tone) cells[cid] = { mark: mark, memo: memo, tone: tone }; // 空の交点は持たない
       });
-      return { id: uniqId(r.id, 'r', seen), no: str(r.no === undefined || r.no === null ? '' : String(r.no), 10), name: str(r.name, 40), line: str(r.line, 30), remark: str(r.remark, 60), band: BANDS.indexOf(r.band) >= 0 ? r.band : 'none', cells: cells };
+      return { id: uniqId(r.id, 'r', seen), no: str(r.no === undefined || r.no === null ? '' : String(r.no), 10), name: str(r.name, 40), line: str(r.line, 30), remark: str(r.remark, 60), band: BANDS.indexOf(r.band) >= 0 ? r.band : 'none', cells: cells, section: str(r.section, 20) };
     });
   }
   function sanitizeNotes(a){
@@ -471,13 +524,81 @@
       return it;
     });
   }
+  // 「補正された」判定用: 後から足した欄が既定値なら取り除いた形（古い保存データと比べるため）
+  function legacyShape(n){
+    const c = JSON.parse(JSON.stringify(n));
+    c.columns.forEach((x) => { if(!x.group) delete x.group; if(x.hue === 'none') delete x.hue; });
+    c.rows.forEach((r) => { if(!r.section) delete r.section; Object.keys(r.cells).forEach((k) => { if(!r.cells[k].tone) delete r.cells[k].tone; }); });
+    return c;
+  }
+
+  // ---------- 卓のプリセット ----------
+  // 標準（Vista5・NT110）はコードに持つ（読み取り専用）。利用者が登録したものは別のキーに保存する
+  const PKEY = STORAGE_KEY + '-presets';
+  const LIM_PRESETS = 30;
+  const sp = (label, o) => Object.assign({ label: label, sub: '', sepAfter: false, shade: false, group: '', hue: 'none' }, o);
+  function stdVista5(){
+    const cols = ['AUX05(Pre)', 'AUX06(Pre)', 'AUX07(Pre)', 'AUX08(Pre)', 'AUX09(Pre)', 'AUX10(Pre)', 'AUX11(Pre)', 'AUX12(Pre)', 'PGM1', 'PGM2'].map((l) => sp(l, { sepAfter: l === 'AUX12(Pre)' || l === 'PGM2' }));
+    cols.push(sp('AUX04(Pre)', { sub: 'Zoom SP', shade: true }), sp('Nx-1', { sub: 'Zoom N-1', shade: true }));
+    return { id: 'std-vista5', name: 'Vista5', console: 'Vista5', columns: cols, blocks: [{ label: '', count: 48 }] };
+  }
+  function stdNt110(){
+    const cols = [];
+    for(let i = 1; i <= 16; i++) cols.push(sp(String(i), { group: 'SUM', hue: i >= 13 ? 'red' : 'none', sepAfter: i === 16 }));
+    for(let i = 1; i <= 8; i++) cols.push(sp(String(i), { group: 'M1', sub: i <= 4 ? 'Post' : 'Pre', sepAfter: i === 4 }));
+    return { id: 'std-nt110', name: 'NT110', console: 'NT110', columns: cols, blocks: [{ label: 'A', count: 16 }, { label: 'A', count: 16 }, { label: 'A', count: 16 }] };
+  }
+  const STD_PRESETS = [stdVista5(), stdNt110()];
+  let userPresets = [];
+  let presetsRaw = null;
+  function sanitizePresets(a){
+    const seen = new Set();
+    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM_PRESETS).map((x) => {
+      let left = LIM.rows;
+      const blocks = (Array.isArray(x.blocks) ? x.blocks : []).filter(isObj).map((b) => { const n = Math.min(num(b.count, LIM.rows), left); left -= n; return { label: str(b.label, 20), count: n }; }).filter((b) => b.count > 0);
+      const id = uniqId(/^u[\w-]{0,39}$/.test(String(x.id)) ? x.id : '', 'u', seen);
+      return { id: id, name: str(x.name, 30), console: str(x.console, 50),
+        columns: (Array.isArray(x.columns) ? x.columns : []).filter(isObj).slice(0, LIM.cols).map((c) => sp(str(c.label, 30), { sub: str(c.sub, 30), sepAfter: !!c.sepAfter, shade: !!c.shade, group: str(c.group, 20), hue: HUES.indexOf(c.hue) >= 0 ? c.hue : 'none' })),
+        blocks: blocks };
+    }).filter((x) => x.name);
+  }
+  const allPresets = () => STD_PRESETS.concat(userPresets);
+  // 保存できたら true
+  function savePresets(){
+    try{
+      const s = JSON.stringify(userPresets);
+      localStorage.setItem(PKEY, s); presetsRaw = s;
+    }catch(e){ notice('プリセットを端末に保存できませんでした。'); return false; }
+    if(cloud) cloud.notifyChanged();
+    return true;
+  }
+  function setPresets(next){
+    const before = userPresets;
+    userPresets = next;
+    if(!savePresets()){ userPresets = before; return false; }
+    return true;
+  }
+  // プリセットから案件を作る。列は新しい id、行はブロックごとに No を 1〜count で振り、先頭の行に見出しを付ける
+  function projectFromPreset(pr, title){
+    const columns = pr.columns.map((c) => Object.assign({ id: newId('c') }, c));
+    const rows = [];
+    pr.blocks.forEach((b) => { for(let i = 1; i <= b.count && rows.length < LIM.rows; i++) rows.push({ id: newId('r'), no: String(i), name: '', line: '', remark: '', band: 'none', cells: {}, section: i === 1 ? b.label : '' }); });
+    return sanitizeItem({ id: newId('p'), title: title, date: todayISO(), console: pr.console, place: '', memo: '', columns: columns, rows: rows, notes: [], updatedAt: Date.now() });
+  }
+  // 案件の列の構成と、見出し付きの行の位置（ブロック）から、プリセットを作る
+  function presetFromProject(p, name){
+    const blocks = [];
+    p.rows.forEach((r, i) => { if(i === 0 || r.section){ blocks.push({ label: r.section, count: 0 }); } blocks[blocks.length - 1].count++; });
+    return sanitizePresets([{ id: newId('u'), name: name, console: p.console, columns: p.columns, blocks: blocks }])[0] || null;
+  }
+
   let lastRaw = null;       // 最後に保存・読み込みした保存データ（古い画面の検出用）
   let loadFailed = false;   // 保存データが壊れていて、空で起動したとき true
   let saveLocked = false;   // 壊れたデータを退避できなかったとき true。次の保存で元データを失わないよう、保存を止める
   // 読み込めなかった元データを別キーへ退避する（次の保存で消えないように）。日時つきで3世代まで
-  function quarantine(raw, msg){
+  function quarantine(raw, msg, base){
     try{
-      const P = STORAGE_KEY + '-corrupt';
+      const P = (base || STORAGE_KEY) + '-corrupt';
       const keys = Object.keys(localStorage).filter((k) => k.indexOf(P) === 0).sort();
       let k = keys.filter((x) => localStorage.getItem(x) === raw)[0]; // 同じ内容なら書き直さない
       if(!k){
@@ -505,12 +626,26 @@
       }else{
         // 件数は同じでも、値が補正された（長い文字の切り詰め・不正な値の除去など）ときも、元データを退避して知らせる。
         // sanitizeItem が返すキーのうち、元データにあって値が変わったものを数える（id の振り直しは数えない）
-        const fixed = d.filter((x) => { const n = sanitizeItem(x); return n && Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(n[k])); }).length;
+        const fixed = d.filter((x) => { const n = sanitizeItem(x), l = n && legacyShape(n); return n && Object.keys(l).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(l[k]) && JSON.stringify(x[k]) !== JSON.stringify(n[k])); }).length; // 新しい形でも、古い形（新しい欄なし）でも、補正なしと見なす
         if(fixed) quarantine(raw, '保存データの一部（' + fixed + '件）の値を補正して読み込みました。');
       }
     }catch(e){
       items = []; loadFailed = true;
       if(raw) quarantine(raw, '保存データを読み込めませんでした。');
+    }
+  }
+  // 利用者のプリセットを読み込む。壊れていたら元データを退避して、空で始める
+  function loadPresets(){
+    let raw = null;
+    try{
+      raw = localStorage.getItem(PKEY); presetsRaw = raw;
+      const d = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(d)) throw new Error('形式が正しくありません');
+      userPresets = sanitizePresets(d);
+      if(userPresets.length < d.length) quarantine(raw, 'プリセットの一部（' + (d.length - userPresets.length) + '件）を読み込めませんでした。', PKEY);
+    }catch(e){
+      userPresets = [];
+      if(raw) quarantine(raw, 'プリセットを読み込めませんでした。', PKEY);
     }
   }
   // 保存できたら true。失敗時は警告を出して false（クラウドへは知らせない）
@@ -543,7 +678,10 @@
       toast('別のタブでデータが更新されたため、最新の内容に更新しました。');
     }catch(err){ /* 壊れた値は無視 */ }
   }
-  window.addEventListener('storage', (e) => { if(e.key === STORAGE_KEY) adoptStored(e.newValue); });
+  window.addEventListener('storage', (e) => {
+    if(e.key === STORAGE_KEY) adoptStored(e.newValue);
+    else if(e.key === PKEY && e.newValue !== null){ try{ userPresets = sanitizePresets(JSON.parse(e.newValue)); presetsRaw = e.newValue; refreshPresetUi(); }catch(err){ /* 壊れた値は無視 */ } }
+  });
   // 凍結・キャッシュ復帰したタブは storage イベントを受け取れないため、戻ったときに見比べる
   function checkStale(){
     let cur = null;
@@ -578,6 +716,28 @@
     const i = items.findIndex((p) => p.id === prev.id);
     const next = i < 0 ? items.concat(prev) : items.slice(0, i).concat(prev, items.slice(i + 1));
     if(setItems(next)) render();
+  }
+
+  // 隣り合う、同じグループ名の列を1つにまとめる（空のグループは、空どうしをまとめる）
+  function groupRuns(cols){
+    const runs = [];
+    cols.forEach((c) => {
+      const last = runs[runs.length - 1];
+      if(last && last.group === c.group){ last.span++; last.sep = c.sepAfter; } else runs.push({ group: c.group, span: 1, sep: c.sepAfter });
+    });
+    return runs;
+  }
+  // 行の並びに、ブロックの見出しを差し込む。絞り込みで隠れた行の見出しは、次に出る行の上に出す
+  // 戻り値: { sec: 見出し } または { r: 行 } の並び。keep は、出す行かどうか
+  function withSections(allRows, keep){
+    const out = []; let pending = null;
+    allRows.forEach((r) => {
+      if(r.section) pending = r.section;
+      if(!keep(r)) return;
+      if(pending !== null){ out.push({ sec: pending }); pending = null; }
+      out.push({ r: r });
+    });
+    return out;
   }
 
   // ---------- 描画 ----------
@@ -617,18 +777,25 @@
     if(view.filter === 'used') rows = rows.filter((r) => !isEmptyRow(r));
     else if(view.filter === 'empty') rows = rows.filter(isEmptyRow);
     const cc = (c) => (c.shade ? ' shade' : '') + (c.sepAfter ? ' sep' : '');
-    const head = '<thead><tr><th class="s s1"><span class="hd">No</span></th><th class="s s2"><span class="hd">名前</span></th><th class="s s3"><span class="hd">回線</span></th><th class="s s4"><span class="hd">備考</span></th>' +
-      cols.map((c) => '<th class="c' + cc(c) + '"><button type="button" class="colhead" data-c="' + esc(c.id) + '" aria-label="列を編集: ' + esc(c.label || '名前なし') + '">' +
+    const colName = (c) => (c.group ? c.group + ' ' : '') + (c.label || '列');
+    const runs = groupRuns(cols), hasG = cols.some((c) => c.group);
+    const grow = hasG ? '<tr class="grow"><th class="s s1"></th><th class="s s2"></th><th class="s s3"></th><th class="s s4"></th>' +
+      runs.map((g) => '<th class="gh' + (g.sep ? ' sep' : '') + '" colspan="' + g.span + '">' + esc(g.group) + '</th>').join('') + '</tr>' : '';
+    const head = '<thead>' + grow + '<tr><th class="s s1"><span class="hd">No</span></th><th class="s s2"><span class="hd">名前</span></th><th class="s s3"><span class="hd">回線</span></th><th class="s s4"><span class="hd">備考</span></th>' +
+      cols.map((c) => '<th class="c' + cc(c) + '"><button type="button" class="colhead' + (c.hue === 'red' ? ' hred' : '') + '" data-c="' + esc(c.id) + '" aria-label="列を編集: ' + esc(colName(c)) + (c.sub ? '（' + esc(c.sub) + '）' : '') + '">' +
         (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '<span>' + esc(c.label || '（名前なし）') + '</span></button></th>').join('') + '</tr></thead>';
     const fc = view.focus; let firstCell = true;
-    const body = '<tbody>' + rows.map((r) => {
-      const bm = BAND_MARK[r.band];
+    const TONE_TXT = { blue: '青の塗り', red: '赤', dim: '薄い（使えない）' };
+    const keepSet = new Set(rows);
+    const body = '<tbody>' + withSections(p.rows, (r) => keepSet.has(r)).map((it) => {
+      if(it.sec !== undefined) return '<tr class="sec"><td class="secrow" colspan="' + (4 + cols.length) + '"><span class="sect">' + esc(it.sec) + '</span></td></tr>';
+      const r = it.r, bm = BAND_MARK[r.band];
       const cells = cols.map((c) => {
-        const x = r.cells[c.id], mk = x ? x.mark : '', mm = x ? x.memo : '';
+        const x = r.cells[c.id], mk = x ? x.mark : '', mm = x ? x.memo : '', tn = x ? x.tone : '';
         const isFocus = fc && fc.r === r.id && fc.c === c.id;
         const tab = isFocus || (!fc && firstCell) ? '0' : '-1'; firstCell = false;
-        return '<td class="c' + cc(c) + '"><button type="button" class="cellb" tabindex="' + tab + '" data-r="' + esc(r.id) + '" data-c="' + esc(c.id) + '" aria-label="' +
-          esc((r.name || ('No.' + r.no)) + '、' + (c.label || '列') + '：' + (markText(mk) || '空欄') + (mm ? '、メモ ' + mm : '')) + '">' +
+        return '<td class="c' + cc(c) + (tn ? ' tn-' + tn : '') + '"><button type="button" class="cellb" tabindex="' + tab + '" data-r="' + esc(r.id) + '" data-c="' + esc(c.id) + '" aria-label="' +
+          esc((r.name || ('No.' + r.no)) + '、' + colName(c) + '：' + (markText(mk) || '空欄') + (mm ? '、メモ ' + mm : '') + (tn ? '、色 ' + TONE_TXT[tn] : '')) + '">' +
           '<span class="mk' + (mk === 'x' ? ' x' : '') + '" aria-hidden="true">' + markText(mk) + '</span>' + (mm ? '<span class="mm" aria-hidden="true">' + esc(mm) + '</span>' : '') + '</button></td>';
       }).join('');
       return '<tr data-r="' + esc(r.id) + '" class="b-' + r.band + (isEmptyRow(r) ? ' dim' : '') + '">' +
@@ -636,7 +803,7 @@
         '<td class="s s2"><button type="button" class="rowopen" data-r="' + esc(r.id) + '" aria-label="行を編集: ' + esc(r.name || ('No.' + r.no)) + '">' + (r.name ? esc(r.name) : '<span>（空き）</span>') + '</button></td>' +
         '<td class="s s3 txt">' + esc(r.line) + '</td><td class="s s4 txt">' + esc(r.remark) + '</td>' + cells + '</tr>';
     }).join('') + '</tbody>';
-    wrap.innerHTML = '<table class="mt">' + head + body + '</table>';
+    wrap.innerHTML = '<table class="mt' + (hasG ? ' hasg' : '') + '">' + head + body + '</table>';
     wrap.scrollLeft = sl; wrap.scrollTop = st;
     const em = $('#mempty');
     em.hidden = rows.length > 0;
@@ -661,14 +828,21 @@
   // ---------- 案件一覧の操作 ----------
   function defaultColumns(){
     const cols = [];
-    for(let i = 1; i <= 8; i++) cols.push({ id: newId('c'), label: 'AUX' + (i < 10 ? '0' : '') + i, sub: '', sepAfter: i === 8, shade: false });
-    cols.push({ id: newId('c'), label: 'PGM1', sub: '', sepAfter: false, shade: false }, { id: newId('c'), label: 'PGM2', sub: '', sepAfter: false, shade: false });
+    for(let i = 1; i <= 8; i++) cols.push({ id: newId('c'), label: 'AUX' + (i < 10 ? '0' : '') + i, sub: '', sepAfter: i === 8, shade: false, group: '', hue: 'none' });
+    cols.push({ id: newId('c'), label: 'PGM1', sub: '', sepAfter: false, shade: false, group: '', hue: 'none' }, { id: newId('c'), label: 'PGM2', sub: '', sepAfter: false, shade: false, group: '', hue: 'none' });
     return cols;
   }
   function newProject(title){
     const rows = [];
-    for(let i = 1; i <= 48; i++) rows.push({ id: newId('r'), no: String(i), name: '', line: '', remark: '', band: 'none', cells: {} });
+    for(let i = 1; i <= 48; i++) rows.push({ id: newId('r'), no: String(i), name: '', line: '', remark: '', band: 'none', cells: {}, section: '' });
     return sanitizeItem({ id: newId('p'), title: title, date: todayISO(), console: '', place: '', memo: '', columns: defaultColumns(), rows: rows, notes: [], updatedAt: Date.now() });
+  }
+  // 案件を追加する欄のプリセット選択と、管理画面の一覧を、いまのプリセットに合わせる
+  function refreshPresetUi(){
+    const sel = $('#addPreset'), keep = sel.value;
+    sel.innerHTML = '<option value="">卓: 標準なし（AUX01〜08, PGM1/2）</option>' + allPresets().map((x) => '<option value="' + esc(x.id) + '">卓: ' + esc(x.name) + (x.id.indexOf('std-') === 0 ? '（標準）' : '') + '</option>').join('');
+    sel.value = allPresets().some((x) => x.id === keep) ? keep : '';
+    if($('#preMgrDlg').open) renderPresetMgr();
   }
   // 案件のコピー: 列・行・交点は引き継ぎ、日付・メモ・注意書きは空にする。id はすべて作り直す
   function cloneProject(p){
@@ -682,7 +856,8 @@
   }
   $('#addForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const np = newProject($('#addTitle').value.trim().slice(0, 100) || '無題');
+    const title = $('#addTitle').value.trim().slice(0, 100) || '無題', pr = allPresets().find((x) => x.id === $('#addPreset').value);
+    const np = pr ? projectFromPreset(pr, title) : newProject(title);
     if(!setItems(items.concat(np))) return;
     $('#addTitle').value = '';
     view.pid = np.id; view.tab = 'matrix'; view.filter = null; view.mode = 'mark'; view.focus = null;
@@ -717,9 +892,9 @@
     const p = curP(); if(!p) return;
     patchProject(p.id, (q) => {
       const r = q.rows.find((x) => x.id === rid); if(!r) return;
-      const cur = (r.cells && r.cells[cid]) || { mark: '', memo: '' };
+      const cur = (r.cells && r.cells[cid]) || { mark: '', memo: '', tone: '' };
       r.cells = r.cells || {};
-      r.cells[cid] = { mark: cur.mark === '' ? 'o' : cur.mark === 'o' ? 'x' : '', memo: cur.memo || '' };
+      r.cells[cid] = { mark: cur.mark === '' ? 'o' : cur.mark === 'o' ? 'x' : '', memo: cur.memo || '', tone: cur.tone || '' }; // 色は変えない
     });
     render();
   }
@@ -745,7 +920,9 @@
     const tr = t.closest('tr'), td = t.closest('td');
     const ci = [...tr.querySelectorAll('.cellb')].indexOf(t);
     let row = tr, c = ci;
-    if(e.key === 'ArrowUp') row = tr.previousElementSibling; else if(e.key === 'ArrowDown') row = tr.nextElementSibling;
+    // 見出しの帯の行（交点が無い行）は飛ばして、次の行へ移る
+    const skip = (r, next) => { while(r && !r.querySelector('.cellb')) r = next ? r.nextElementSibling : r.previousElementSibling; return r; };
+    if(e.key === 'ArrowUp') row = skip(tr.previousElementSibling, false); else if(e.key === 'ArrowDown') row = skip(tr.nextElementSibling, true);
     else if(e.key === 'ArrowLeft') c = ci - 1; else c = ci + 1;
     const tgt = row && row.querySelectorAll('.cellb')[c];
     if(!tgt) return;
@@ -764,7 +941,7 @@
     if(formState(d) === snaps.get(d) || await askConfirm('入力した内容は保存されません。閉じますか？', '閉じる', '編集に戻る')) d.close();
   }
   document.querySelectorAll('dialog.dlg').forEach((d) => {
-    d.addEventListener('cancel', (e) => { e.preventDefault(); if(d.id !== 'prevDlg') tryClose(d); else d.close(); });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); if(d.id !== 'prevDlg' && d.id !== 'preMgrDlg') tryClose(d); else d.close(); });
     d.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => tryClose(d)));
   });
   const showErr = (sel, msg, focusSel) => { $(sel).textContent = msg; if(focusSel) $(focusSel).focus(); };
@@ -785,7 +962,7 @@
     ed.rid = r ? r.id : null;
     $('#rowDlgTtl').textContent = r ? '行を編集' : '行を追加';
     $('#rNo').value = r ? r.no : nextNo(p); $('#rName').value = r ? r.name : ''; $('#rLine').value = r ? r.line : '';
-    $('#rRemark').value = r ? r.remark : ''; $('#rBand').value = r ? r.band : 'none';
+    $('#rRemark').value = r ? r.remark : ''; $('#rBand').value = r ? r.band : 'none'; $('#rSection').value = r ? r.section : '';
     $('#rowErr').textContent = ''; $('#rExtra').hidden = !r;
     refreshDatalists(); openForm($('#rowDlg')); $('#rName').focus();
   }
@@ -794,7 +971,7 @@
     e.preventDefault();
     const p = curP();
     if(!p){ $('#rowDlg').close(); return; }
-    const v = { no: str($('#rNo').value, 10), name: str($('#rName').value, 40), line: str($('#rLine').value, 30), remark: str($('#rRemark').value, 60), band: $('#rBand').value };
+    const v = { no: str($('#rNo').value, 10), name: str($('#rName').value, 40), line: str($('#rLine').value, 30), remark: str($('#rRemark').value, 60), band: $('#rBand').value, section: str($('#rSection').value, 20) };
     if(ed.rid === null && p.rows.length >= LIM.rows){ showErr('#rowErr', '行は ' + LIM.rows + ' 行までです。', '#rNo'); return; }
     let gone = false;
     const ok = patchProject(p.id, (q) => {
@@ -818,7 +995,7 @@
     const p = curP(); if(!p || !ed.rid) return;
     if(p.rows.length >= LIM.rows){ showErr('#rowErr', '行は ' + LIM.rows + ' 行までです。'); return; }
     const prev = p;
-    if(!patchProject(p.id, (q) => { const i = q.rows.findIndex((x) => x.id === ed.rid); if(i < 0) return; q.rows.splice(i + 1, 0, Object.assign({}, q.rows[i], { id: newId('r') })); })) return;
+    if(!patchProject(p.id, (q) => { const i = q.rows.findIndex((x) => x.id === ed.rid); if(i < 0) return; q.rows.splice(i + 1, 0, Object.assign({}, q.rows[i], { id: newId('r'), section: '' })); /* 見出しは複製しない */ })) return;
     $('#rowDlg').close(); render(); toast('行をコピーしました（すぐ下に入っています）', () => restoreProject(prev));
   });
   $('#rDel').addEventListener('click', async () => {
@@ -837,6 +1014,7 @@
     ed.cid = c ? c.id : null;
     $('#colDlgTtl').textContent = c ? '列を編集' : '列を追加';
     $('#cLabel').value = c ? c.label : ''; $('#cSub').value = c ? c.sub : ''; $('#cSep').checked = c ? c.sepAfter : false; $('#cShade').checked = c ? c.shade : false;
+    $('#cGroup').value = c ? c.group : ''; $('#cHue').checked = c ? c.hue === 'red' : false;
     $('#colErr').textContent = ''; $('#cExtra').hidden = !c;
     openForm($('#colDlg')); $('#cLabel').focus();
   }
@@ -845,7 +1023,7 @@
     e.preventDefault();
     const p = curP();
     if(!p){ $('#colDlg').close(); return; }
-    const v = { label: str($('#cLabel').value, 30), sub: str($('#cSub').value, 30), sepAfter: $('#cSep').checked, shade: $('#cShade').checked };
+    const v = { label: str($('#cLabel').value, 30), sub: str($('#cSub').value, 30), sepAfter: $('#cSep').checked, shade: $('#cShade').checked, group: str($('#cGroup').value, 20), hue: $('#cHue').checked ? 'red' : 'none' };
     if(!v.label){ showErr('#colErr', '列の名前を入力してください。', '#cLabel'); return; }
     if(ed.cid === null && p.columns.length >= LIM.cols){ showErr('#colErr', '列は ' + LIM.cols + ' 列までです。', '#cLabel'); return; }
     let gone = false;
@@ -869,8 +1047,8 @@
   async function setColumnMarks(mark){
     const p = curP(); if(!p || !ed.cid) return;
     const prev = p, cid = ed.cid, label = (p.columns.find((x) => x.id === cid) || {}).label || '';
-    if(!(await askConfirm('列「' + label + '」を、全行 ' + (mark === 'o' ? '○' : '空欄') + ' にします。この列の × やメモも置き換わります。', '実行する', '戻る'))) return;
-    if(!patchProject(p.id, (q) => { q.rows.forEach((r) => { r.cells = r.cells || {}; r.cells[cid] = { mark: mark, memo: '' }; }); })) return;
+    if(!(await askConfirm('列「' + label + '」を、全行 ' + (mark === 'o' ? '○' : '空欄') + ' にします。この列の × ・メモ・色も置き換わります。', '実行する', '戻る'))) return;
+    if(!patchProject(p.id, (q) => { q.rows.forEach((r) => { r.cells = r.cells || {}; r.cells[cid] = { mark: mark, memo: '', tone: '' }; }); })) return;
     $('#colDlg').close(); render(); toast('列「' + label + '」を全行 ' + (mark === 'o' ? '○' : '空欄') + ' にしました', () => restoreProject(prev));
   }
   $('#cAllO').addEventListener('click', () => setColumnMarks('o'));
@@ -889,8 +1067,9 @@
     const r = p.rows.find((x) => x.id === rid), c = p.columns.find((x) => x.id === cid);
     if(!r || !c) return;
     ed.mr = rid; ed.mc = cid;
-    $('#memoWhere').textContent = (r.name || ('No.' + r.no)) + ' × ' + (c.label || '列');
-    $('#mMemo').value = (r.cells[cid] && r.cells[cid].memo) || '';
+    const x = r.cells[cid] || { mark: '', memo: '', tone: '' };
+    $('#memoWhere').textContent = (r.name || ('No.' + r.no)) + ' × ' + (c.group ? c.group + ' ' : '') + (c.label || '列');
+    $('#mMark').value = x.mark; $('#mMemo').value = x.memo; $('#mTone').value = x.tone;
     openForm($('#memoDlg')); $('#mMemo').focus();
   }
   $('#memoForm').addEventListener('submit', (e) => {
@@ -901,9 +1080,51 @@
     if(!patchProject(p.id, (q) => {
       const r = q.rows.find((x) => x.id === ed.mr); if(!r) return;
       r.cells = r.cells || {};
-      r.cells[ed.mc] = { mark: (r.cells[ed.mc] && r.cells[ed.mc].mark) || '', memo: memo };
+      r.cells[ed.mc] = { mark: $('#mMark').value, memo: memo, tone: $('#mTone').value };
     })) return;
     $('#memoDlg').close(); render();
+  });
+
+  // ---------- 卓のプリセット（保存・管理） ----------
+  $('#savePreBtn').addEventListener('click', () => {
+    const p = curP(); if(!p) return;
+    $('#preName').value = p.console || ''; $('#preSaveErr').textContent = '';
+    openForm($('#preSaveDlg')); $('#preName').focus();
+  });
+  $('#preSaveForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP(), name = str($('#preName').value, 30);
+    if(!p){ $('#preSaveDlg').close(); return; }
+    if(!name){ showErr('#preSaveErr', 'プリセットの名前を入力してください。', '#preName'); return; }
+    if(userPresets.length >= LIM_PRESETS){ showErr('#preSaveErr', 'プリセットは ' + LIM_PRESETS + ' 件までです。不要なものを削除してください。', '#preName'); return; }
+    const pr = presetFromProject(p, name);
+    if(!pr){ showErr('#preSaveErr', 'プリセットを作れませんでした。', '#preName'); return; }
+    const before = userPresets;
+    if(!setPresets(userPresets.concat(pr))) return;
+    $('#preSaveDlg').close(); refreshPresetUi();
+    toast('プリセット「' + name + '」を保存しました', () => { if(setPresets(before)) refreshPresetUi(); });
+  });
+  function renderPresetMgr(){
+    $('#preList').innerHTML = STD_PRESETS.map((x) => '<li><span class="pname">' + esc(x.name) + '</span><span class="tag">標準</span><span class="soft">列' + x.columns.length + '・行' + x.blocks.reduce((a, b) => a + b.count, 0) + '</span></li>').join('') +
+      userPresets.map((x) => '<li data-id="' + esc(x.id) + '"><input type="text" maxlength="30" value="' + esc(x.name) + '" aria-label="プリセットの名前"><span class="soft">列' + x.columns.length + '・行' + x.blocks.reduce((a, b) => a + b.count, 0) + '</span>' +
+        '<button type="button" data-a="rename">名前を変更</button><button type="button" data-a="del" class="danger" aria-label="削除: ' + esc(x.name) + '">削除</button></li>').join('');
+  }
+  $('#preMgrBtn').addEventListener('click', () => { renderPresetMgr(); $('#preMgrDlg').showModal(); });
+  $('#preMgrClose').addEventListener('click', () => $('#preMgrDlg').close());
+  $('#preList').addEventListener('click', async (e) => {
+    const li = e.target.closest('li[data-id]'), b = e.target.closest('button[data-a]');
+    if(!li || !b) return;
+    const x = userPresets.find((y) => y.id === li.dataset.id); if(!x) return;
+    const before = userPresets;
+    if(b.dataset.a === 'rename'){
+      const name = str(li.querySelector('input').value, 30);
+      if(!name){ toast('プリセットの名前を入力してください。', null, true); return; }
+      if(setPresets(userPresets.map((y) => (y.id === x.id ? Object.assign({}, y, { name: name }) : y)))){ refreshPresetUi(); toast('名前を変更しました'); }
+    }else if(b.dataset.a === 'del'){
+      if(!(await askConfirm('プリセット「' + x.name + '」を削除します。この卓で作った案件は変わりません。', '削除する', '戻る'))) return;
+      // 開いたままの画面（モーダル）の中からは「元に戻す」を押せないので、閉じてから知らせる
+      if(setPresets(userPresets.filter((y) => y.id !== x.id))){ $('#preMgrDlg').close(); refreshPresetUi(); toast('プリセットを削除しました', () => { if(setPresets(before)) refreshPresetUi(); }); }
+    }
   });
 
   // ---------- 注意書き ----------
@@ -958,15 +1179,21 @@
   function buildPrintHtml(p, skipEmpty){
     const cols = p.columns, cc = (c) => (c.shade ? ' shade' : '') + (c.sepAfter ? ' sep' : '');
     const meta = [p.date, p.console, p.place].filter(Boolean).join('　／　');
-    const head = '<thead><tr><th class="nw">No</th><th class="l">名前</th><th class="l">回線</th><th class="l">備考</th>' +
-      cols.map((c) => '<th class="' + cc(c).trim() + '">' + (c.sub ? '<small>' + esc(c.sub) + '</small><br>' : '') + esc(c.label).replace(/\(/g, '<wbr>(') + '</th>').join('') + '</tr></thead>'; // ( の前で折り返せるようにする
-    // 左の4列は幅を決め、残りを送り先の列で分ける（名前が細く折り返されないように）
-    const cg = '<colgroup><col style="width:9mm"><col style="width:34mm"><col style="width:28mm"><col style="width:26mm">' + cols.map(() => '<col>').join('') + '</colgroup>';
-    const rows = skipEmpty ? p.rows.filter((r) => !isEmptyRow(r)) : p.rows;
-    const body = rows.map((r) => '<tr class="b-' + r.band + '"><td class="nw">' + esc(r.no) + '</td><td class="l">' + esc(r.name) + '</td><td class="l">' + esc(r.line) + '</td><td class="l">' + esc(r.remark) + '</td>' +
-      cols.map((c) => { const x = r.cells[c.id]; return '<td class="' + cc(c).trim() + '">' + (x ? markText(x.mark) + (x.memo ? ' <span class="mm">' + esc(x.memo) + '</span>' : '') : '') + '</td>'; }).join('') + '</tr>').join('');
+    const dense = cols.length > 16, hasG = cols.some((c) => c.group);
+    const grow = hasG ? '<tr><th class="gh" colspan="4"></th>' + groupRuns(cols).map((g) => '<th class="gh' + (g.sep ? ' sep' : '') + '" colspan="' + g.span + '">' + esc(g.group) + '</th>').join('') + '</tr>' : '';
+    const head = '<thead>' + grow + '<tr><th class="nw">No</th><th class="l">名前</th><th class="l">回線</th><th class="l">備考</th>' +
+      cols.map((c) => '<th class="' + (cc(c) + (c.hue === 'red' ? ' hred' : '')).trim() + '">' + (c.sub ? '<small>' + esc(c.sub) + '</small><br>' : '') + esc(c.label).replace(/\(/g, '<wbr>(') + '</th>').join('') + '</tr></thead>'; // ( の前で折り返せるようにする
+    // 左の4列は幅を決め、残りを送り先の列で分ける（名前が細く折り返されないように）。列が多い表は左を詰める
+    const cg = '<colgroup>' + (dense ? '<col style="width:8mm"><col style="width:30mm"><col style="width:22mm"><col style="width:18mm">' : '<col style="width:9mm"><col style="width:34mm"><col style="width:28mm"><col style="width:26mm">') + cols.map(() => '<col>').join('') + '</colgroup>';
+    const keepSet = new Set(skipEmpty ? p.rows.filter((r) => !isEmptyRow(r)) : p.rows);
+    const body = withSections(p.rows, (r) => keepSet.has(r)).map((it) => {
+      if(it.sec !== undefined) return '<tr class="psec"><td colspan="' + (4 + cols.length) + '">' + esc(it.sec) + '</td></tr>';
+      const r = it.r;
+      return '<tr class="b-' + r.band + '"><td class="nw">' + esc(r.no) + '</td><td class="l">' + esc(r.name) + '</td><td class="l">' + esc(r.line) + '</td><td class="l">' + esc(r.remark) + '</td>' +
+        cols.map((c) => { const x = r.cells[c.id]; return '<td class="' + (cc(c) + (x && x.tone ? ' tn-' + x.tone : '')).trim() + '">' + (x ? markText(x.mark) + (x.memo ? ' <span class="mm">' + esc(x.memo) + '</span>' : '') : '') + '</td>'; }).join('') + '</tr>';
+    }).join('');
     const notes = p.notes.length ? '<div class="pnotes"><h3>注意書き</h3><ul>' + p.notes.map((n) => '<li>' + esc(n.text) + '</li>').join('') + '</ul></div>' : '';
-    return '<div class="ph"><h2>' + esc(p.title || '（無題）') + '</h2>' + (meta ? '<p class="pmeta">' + esc(meta) + '</p>' : '') + '</div><table class="ptab">' + cg + head + '<tbody>' + body + '</tbody></table>' + notes;
+    return '<div class="ph"><h2>' + esc(p.title || '（無題）') + '</h2>' + (meta ? '<p class="pmeta">' + esc(meta) + '</p>' : '') + '</div><table class="ptab' + (dense ? ' dense' : '') + '">' + cg + head + '<tbody>' + body + '</tbody></table>' + notes;
   }
   function buildPrintArea(){ const p = curP(); $('#printArea').innerHTML = p ? buildPrintHtml(p, view.skipEmpty) : ''; }
   window.addEventListener('beforeprint', buildPrintArea);
@@ -981,14 +1208,19 @@
     const pages = [[]]; let used = topH + headH;
     rows.forEach((r, i) => {
       let cur = pages[pages.length - 1];
-      if(used + hs[i] > avail && cur.length){ pages.push([]); cur = pages[pages.length - 1]; used = headH; }
+      if(used + hs[i] > avail && cur.length){
+        // 見出しの帯だけがページの最後に残らないよう、次のページへ移す
+        const tail = cur[cur.length - 1], moveSec = tail.classList.contains('psec') && cur.length > 1 && !r.classList.contains('psec');
+        if(moveSec){ cur.pop(); used -= hs[i - 1]; }
+        pages.push(moveSec ? [tail] : []); cur = pages[pages.length - 1]; used = headH + (moveSec ? hs[i - 1] : 0);
+      }
       cur.push(r); used += hs[i];
     });
     const notesAlone = notes && used + noteH > avail;
     const n = pages.length + (notesAlone ? 1 : 0), h = Math.round(210 * mm);
     const sec = (inner) => '<section class="prevtable prevpage" style="min-height:' + h + 'px">' + inner + '</section>';
     box.innerHTML = pages.map((rs, i) => '<div class="pgcap">' + (i + 1) + ' / ' + n + ' ページ</div>' + sec((i === 0 && ph ? ph.outerHTML : '') +
-      '<table class="ptab">' + cg + head.outerHTML + '<tbody>' + rs.map((r) => r.outerHTML).join('') + '</tbody></table>' + (i === pages.length - 1 && notes && !notesAlone ? notes.outerHTML : ''))).join('') +
+      '<table class="' + tbl.className + '">' + cg + head.outerHTML + '<tbody>' + rs.map((r) => r.outerHTML).join('') + '</tbody></table>' + (i === pages.length - 1 && notes && !notesAlone ? notes.outerHTML : ''))).join('') +
       (notesAlone ? '<div class="pgcap">' + n + ' / ' + n + ' ページ</div>' + sec(notes.outerHTML) : '');
   }
   function openPreview(){
@@ -1054,7 +1286,7 @@
 
   // ---------- 書き出し・読み込み（バックアップ用） ----------
   function exportJson(prefix){
-    const blob = new Blob([JSON.stringify({ app: APP_NAME, items: items })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: APP_NAME, items: items, presets: userPresets })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'mixer-app-' + (prefix || '') + todayISO() + '.json'; // ★ファイル名の頭を変える
@@ -1074,7 +1306,13 @@
       if(d.app !== undefined && d.app !== APP_NAME) throw new Error('このアプリのバックアップではありません');
       if(d.items.length && !d.items.some((x) => x && Array.isArray(x.rows))) throw new Error('形式が違います');
       const next = sanitizeList(d.items);
-      let msg = '現在のデータ（' + items.length + '件）を、読み込んだ ' + next.length + ' 件に置き換えます。よろしいですか？';
+      // プリセット: id が同じものは置き換え、無いものは追加する
+      let nextP = null;
+      if(Array.isArray(d.presets)){
+        const inP = sanitizePresets(d.presets), ids = new Set(inP.map((x) => x.id));
+        nextP = userPresets.filter((x) => !ids.has(x.id)).concat(inP).slice(0, LIM_PRESETS);
+      }
+      let msg = '現在のデータ（' + items.length + '件）を、読み込んだ ' + next.length + ' 件に置き換えます。' + (nextP ? 'プリセット' + d.presets.length + '件を含みます（同じものは置き換え、無いものは追加）。' : '') + 'よろしいですか？';
       if(!next.length && items.length) msg = '【注意】ファイルは0件です。現在の' + items.length + '件がすべて消えます。 ' + msg;
       else if(items.length >= 5 && next.length < items.length / 2) msg = '【注意】ファイルの件数が現在の半分未満です。 ' + msg;
       if(!(await askConfirm(msg, '置き換える', 'やめる'))) return;
@@ -1087,10 +1325,11 @@
         }
       }catch(e2){ /* 退避できなくても、JSONの自動保存で守る */ }
       exportJson('取り込み前-');
-      const before = items;
+      const before = items, beforeP = userPresets;
       if(!setItems(next)) return;
-      render();
-      toast('読み込みました', () => { if(setItems(before)) render(); });
+      if(nextP && !setPresets(nextP)){ setItems(before); return; }
+      render(); refreshPresetUi();
+      toast('読み込みました', () => { if(setItems(before)){ if(nextP) setPresets(beforeP); render(); refreshPresetUi(); } });
     }catch(err){
       toast('読み込めませんでした: ' + err.message);
     }
@@ -1126,7 +1365,8 @@
   }
 
   load();
-  render();
+  loadPresets();
+  render(); refreshPresetUi();
 
   // ---------- クラウド同期（cloud-sync.js） ----------
   function startCloud(){
@@ -1134,19 +1374,25 @@
     cloud = CloudSync.init({
       appName: APP_NAME,
       key: SYNC_KEY,
-      getData: function(){ return { items: items }; },
+      getData: function(){ return { items: items, presets: userPresets }; },
       trustEmpty: function(){ return !loadFailed; }, // 破損で空になっただけなら、空をクラウドへ送らない
-      hasData: function(){ return items.length > 0; },
+      hasData: function(){ return items.length > 0 || userPresets.length > 0; },
       applyData: function(d){
         if(!d || !Array.isArray(d.items)) throw new Error('データ形式が違います');
         const next = sanitizeList(d.items);
+        // クラウドに presets が無い古いデータのときは、端末のプリセットを残す
+        const nextP = Array.isArray(d.presets) ? sanitizePresets(d.presets) : null;
         // 先に端末へ保存する。失敗したら画面も古いままにして、次回の同期でやり直す
-        try{ const s = JSON.stringify(next); localStorage.setItem(STORAGE_KEY, s); lastRaw = s; }
+        try{
+          const s = JSON.stringify(next); localStorage.setItem(STORAGE_KEY, s); lastRaw = s;
+          if(nextP){ const ps = JSON.stringify(nextP); localStorage.setItem(PKEY, ps); presetsRaw = ps; }
+        }
         catch(e){ notice('クラウドのデータを端末に保存できませんでした。'); throw e; }
+        if(nextP) userPresets = nextP;
         items = next;
         loadFailed = false;
         clearUndo();
-        render();
+        render(); refreshPresetUi();
       }
     });
   }
