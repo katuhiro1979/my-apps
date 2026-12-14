@@ -121,7 +121,21 @@
   .cardbtn .qty{ flex:none; font-weight:700; white-space:nowrap; }
   .cardbtn .tags{ display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
   #equipList{ display:block; }
-  @media (min-width:900px){ #equipList{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); column-gap:16px; } #equipList .empty{ grid-column:1 / -1; } }
+  /* 機材カードは縦を詰める。スマホは2行（名前と数量／メーカー型番とタグ）、広い画面は1行 */
+  #equipList .cardbtn{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:10px; row-gap:2px; min-height:0; padding:7px 12px; margin-bottom:6px; }
+  #equipList .cardbtn .row1{ display:contents; }
+  #equipList .cardbtn .ttl{ grid-column:1; grid-row:1; overflow-wrap:anywhere; }
+  #equipList .cardbtn .qty{ grid-column:2; grid-row:1; }
+  #equipList .cardbtn .soft{ grid-column:1; grid-row:2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; }
+  #equipList .cardbtn .tags{ grid-column:2; grid-row:2; margin-top:0; flex-wrap:nowrap; justify-content:flex-end; }
+  #equipList .cardbtn .tag{ font-size:.75rem; padding:0 8px; white-space:nowrap; }
+  @media (min-width:700px){
+    #equipList .cardbtn{ grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto 3em; padding:6px 14px; }
+    #equipList .cardbtn .ttl{ grid-column:1; grid-row:1; }
+    #equipList .cardbtn .soft{ grid-column:2; grid-row:1; font-size:.875rem; }
+    #equipList .cardbtn .tags{ grid-column:3; grid-row:1; }
+    #equipList .cardbtn .qty{ grid-column:4; grid-row:1; text-align:right; }
+  }
   .memo{ white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 0; }
   .prog{ margin-top:8px; display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
   .card.line{ padding:6px 10px; margin-bottom:6px; }
