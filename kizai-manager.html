@@ -206,6 +206,7 @@
   .pickrow .nm, .setrow .nm, .trashrow .nm{ flex:1; min-width:0; word-break:break-word; }
   /* 一覧表のプレビュー: A4の用紙に印刷したときと同じ体裁（白い用紙・黒い罫線・10pt）。狭い画面では用紙幅を画面に合わせる */
   .prevtable{ background:#fff; color:#000; width:min(210mm,100%); margin:0 auto; padding:min(12mm,3vw); box-sizing:border-box; box-shadow:0 1px 6px rgba(0,0,0,.3); overflow-x:auto; }
+  .eqstat{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; } .eqstat p{ margin:0; }
   .prevpages{ display:flex; flex-direction:column; align-items:center; }
   .prevpages .pgcap{ font-size:.8rem; color:var(--ink-soft); margin:12px 0 4px; }
   .prevpages .pgcap:first-child{ margin-top:0; }
@@ -415,7 +416,7 @@
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
-  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null, noteLid: null };
+  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null, noteLid: null, eqSort: 'reg' };
 
   function emptyState(){ return { v: 1, equipment: [], projects: [], sets: [], categories: [], places: [], groups: [] }; }
 
@@ -1071,6 +1072,11 @@
     const gl = view.cat ? state.groups.filter((g) => g.category === view.cat).map((g) => g.name) : [];
     if(view.group && !gl.includes(view.group)) view.group = '';
     const list = all.filter((e) => matches(e, view.q) && (!view.cat || e.category === view.cat) && (!view.group || e.group === view.group));
+    // 並び順（登録順は元の並びのまま。空の値は最後。同じ値は元の並びを保つ）
+    const jc = (a, b) => String(a).localeCompare(String(b), 'ja', { numeric: true });
+    const emptyLast = (f) => (a, b) => (!f(a) - !f(b)) || jc(f(a), f(b));
+    const sorters = { name: (a, b) => jc(a.name, b.name), place: emptyLast((e) => e.place), maker: emptyLast((e) => e.maker), qty: (a, b) => b.qty - a.qty };
+    if(sorters[view.eqSort]) list.sort(sorters[view.eqSort]);
     // 検索欄と追加ボタンは一度だけ作る。一覧の部分（#eqBody）だけを作り直す
     if(!$('#eqBody')) root.innerHTML = '<div class="bar2"><div class="grow"><input class="search" id="eqQ" type="search" placeholder="機材を探す（名前・メーカー・型番）" aria-label="機材を探す" value="' + esc(view.q) + '" autocomplete="off" data-fk="eqQ"></div>' +
       '<button type="button" class="primary" id="eqAdd" data-fk="eqAdd">＋ 機材を追加</button></div><div id="eqBody"></div>';
@@ -1083,7 +1089,8 @@
       h += '<div class="chipwrap"><div class="chips" role="group" aria-label="グループで絞り込む"><button type="button" class="chip" data-grp="" aria-pressed="' + (!view.group) + '" data-fk="g-all">すべて</button>' +
         gl.map((g, i) => '<button type="button" class="chip" data-grp="' + esc(g) + '" aria-pressed="' + (view.group === g) + '" data-fk="g-' + i + '">' + esc(g) + '</button>').join('') + '</div></div>';
     }
-    h += '<p class="soft" role="status">全' + all.length + '件' + ((view.q || view.cat) ? '・表示' + list.length + '件' : '') + '</p>';
+    h += '<div class="eqstat"><p class="soft" role="status">全' + all.length + '件' + ((view.q || view.cat) ? '・表示' + list.length + '件' : '') + '</p>' +
+      '<label class="sortsel">並び順 <select id="eqSort" data-fk="eqSort">' + [['reg', '登録順'], ['name', '名前順'], ['place', '保管場所順'], ['maker', 'メーカー順'], ['qty', '数量の多い順']].map((o) => '<option value="' + o[0] + '"' + (view.eqSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
     h += '<div id="equipList">';
     if(!all.length) h += '<div class="empty">まだ機材がありません。「＋ 機材を追加」から登録します。</div>';
     else if(!list.length) h += '<div class="empty">条件に合う機材がありません。</div>';
@@ -1105,6 +1112,7 @@
     if(cs){ const upd = () => cs.parentElement.classList.toggle('more', cs.scrollLeft + cs.clientWidth < cs.scrollWidth - 2); upd(); cs.addEventListener('scroll', upd, { passive: true }); }
   }
   $('#pgEquip').addEventListener('input', (e) => { if(e.target.id === 'eqQ'){ view.q = e.target.value; render(); } });
+  $('#pgEquip').addEventListener('change', (e) => { if(e.target.id === 'eqSort'){ view.eqSort = e.target.value; render(); } });
   $('#pgEquip').addEventListener('keydown', (e) => { if(e.target.id === 'eqQ' && e.key === 'Escape' && view.q){ view.q = ''; render(); } });
   $('#pgEquip').addEventListener('click', (e) => {
     const t = e.target;
