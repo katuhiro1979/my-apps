@@ -145,6 +145,12 @@
   .line .chk2:has(.ck-load:checked){ background:var(--tint); border-color:var(--accent); font-weight:700; }
   .line .chk2:has(.ck-ret:checked){ background:var(--ok); border-color:var(--ok); color:var(--on-accent); font-weight:700; }
   .line .chk2.dis{ opacity:.7; }
+  .line .ln-sub{ display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
+  .line .ln-eqnote{ font-size:.8rem; }
+  .line .ln-noteinp{ flex:1 1 100%; }
+  .line .ln-notebtn{ min-height:0; padding:1px 4px; margin-top:2px; border:0; background:transparent; box-shadow:none; color:var(--ink-soft); font-size:.8rem; text-align:left; max-width:100%; overflow-wrap:anywhere; }
+  .line .ln-notebtn.has{ color:var(--ink); }
+  .line .ln-noteinp{ margin-top:2px; min-height:36px; padding:0 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
   .line .ln-qty{ background:var(--paper); color:var(--ink); font-weight:700; font-size:1.05rem; }
   /* 広い画面では、機材1つを横一列にする（名前｜数量・チェック｜↑↓｜外す） */
   @media (min-width:900px){
@@ -398,7 +404,7 @@
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
-  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null };
+  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null, noteLid: null };
 
   function emptyState(){ return { v: 1, equipment: [], projects: [], sets: [], categories: [], places: [], groups: [] }; }
 
@@ -427,7 +433,7 @@
   function sanLine(x){
     if(!x || typeof x !== 'object' || typeof x.equipId !== 'string' || !x.equipId) return null;
     const returned = !!x.returned;
-    return { id: cleanId(x.id), equipId: x.equipId, nameSnap: str(x.nameSnap, 100) || '（名前不明）', qty: qtyOf(x.qty), loaded: !!x.loaded || returned, returned: returned };
+    return { id: cleanId(x.id), equipId: x.equipId, nameSnap: str(x.nameSnap, 100) || '（名前不明）', qty: qtyOf(x.qty), loaded: !!x.loaded || returned, returned: returned, note: str(x.note, 200) };
   }
   // id の重複を振り直す（重複すると、片方の操作でもう片方が消える）
   function dedupeIds(list){
@@ -464,12 +470,14 @@
     if(!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v !== 1) throw new Error('形式が正しくありません');
     let dropped = 0, fixed = 0;
     const arr = (k) => { if(raw[k] === undefined) return []; if(!Array.isArray(raw[k])) throw new Error('形式が正しくありません'); return raw[k]; };
+    // 備考が空のときは比べない（備考の無い古いデータを、補正した扱いにしない）
+    const J = (v) => JSON.stringify(v, (k, val) => (k === 'note' && val === '' ? undefined : val));
     const run = (rawList, fn) => {
       const out = [];
       rawList.forEach((x) => {
         const n = fn(x);
         if(!n){ dropped++; return; }
-        if(Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(n[k]))) fixed++;
+        if(Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && J(x[k]) !== J(n[k]))) fixed++;
         out.push(n);
       });
       return dedupeIds(out);
@@ -532,7 +540,7 @@
   function copyProject(project){
     const nm = /（コピー）$/.test(project.name) ? project.name : project.name + '（コピー）';
     return { id: uid(), name: nm.slice(0, 100), date: '', memo: project.memo,
-      lines: project.lines.map((l) => ({ id: uid(), equipId: l.equipId, nameSnap: l.nameSnap, qty: l.qty, loaded: false, returned: false })), deleted: false };
+      lines: project.lines.map((l) => ({ id: uid(), equipId: l.equipId, nameSnap: l.nameSnap, qty: l.qty, loaded: false, returned: false, note: l.note || '' })), deleted: false };
   }
   // CSV のセル。Excel で式として動かないよう、= + - @ で始まる文字は先頭に ' を付ける
   function csvCell(v){
@@ -546,8 +554,8 @@
     return { name: l.nameSnap, gone: true, cat: e ? e.category : '', group: e ? e.group : '', place: e ? e.place : '' };
   }
   function csvOf(s, project){
-    const rows = [['機材名', 'カテゴリ', 'グループ', '数量', '積み込み', '返却']];
-    project.lines.forEach((l) => { const i = lineInfo(s, l); rows.push([(i.gone ? '（削除済み）' : '') + i.name, i.cat, i.group, l.qty, l.loaded ? '○' : '', l.returned ? '○' : '']); });
+    const rows = [['機材名', 'カテゴリ', 'グループ', '数量', '積み込み', '返却', '備考']];
+    project.lines.forEach((l) => { const i = lineInfo(s, l); rows.push([(i.gone ? '（削除済み）' : '') + i.name, i.cat, i.group, l.qty, l.loaded ? '○' : '', l.returned ? '○' : '', l.note || '']); });
     return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
   }
 
@@ -787,7 +795,7 @@
     const secs = layoutOf(p.lines);
     // 区切りのある並び（カテゴリ別）では、カテゴリ・グループの行で区切り、その2列は出さない。区切りの無い並びでは、2列を出す
     const headed = view.sort === 'cat' && !(secs.length === 1 && !secs[0].cat);
-    const cols = headed ? 5 : 7;
+    const cols = headed ? 6 : 8;
     let body = '', prevCat = null, prevGrp = null;
     secs.forEach((sc) => {
       if(headed){
@@ -798,10 +806,10 @@
       }
       body += sc.lines.map((l) => {
         const i = lineInfo(state, l);
-        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td>' + l.qty + '</td><td>' + (l.loaded ? '☑' : '☐') + '</td><td>' + (l.returned ? '☑' : '☐') + '</td></tr>';
+        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td>' + l.qty + '</td><td>' + (l.loaded ? '☑' : '☐') + '</td><td>' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
       }).join('');
     });
-    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th>数量</th><th>積み込み</th><th>返却</th></tr></thead><tbody>' + body +
+    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th>数量</th><th>積み込み</th><th>返却</th><th>備考</th></tr></thead><tbody>' + body +
       '</tbody></table>' + (p.lines.length ? '' : '<p>機材はありません。</p>');
   }
   function renderProjDetail(root, p){
@@ -832,10 +840,15 @@
       const i = lineInfo(state, l), over = stockWarn(state, p, l.equipId);
       const sub = (headed ? [i.place] : [i.cat, i.group, i.place]).concat(l.loaded ? [] : ['積込後に返却']).filter(Boolean).join(' ・ ');
       const mvHtml = mv ? '<span class="mvs"><button type="button" class="mvb" data-mv="up" data-fk="mu-' + esc(l.id) + '" aria-label="上へ: ' + esc(i.name) + '"' + (mv[0] ? '' : ' disabled') + '>↑</button><button type="button" class="mvb" data-mv="down" data-fk="md-' + esc(l.id) + '" aria-label="下へ: ' + esc(i.name) + '"' + (mv[1] ? '' : ' disabled') + '>↓</button></span>' : '';
+      const eqNote = (equipIn(state, l.equipId) || {}).note || '';
+      const noteHtml = (eqNote ? '<span class="soft ln-eqnote">' + esc(eqNote) + '</span>' : '') +
+        (view.noteLid === l.id
+          ? '<input class="ln-noteinp" type="text" maxlength="200" value="' + esc(l.note || '') + '" placeholder="この案件での備考" aria-label="備考: ' + esc(i.name) + '" data-fk="nin-' + esc(l.id) + '">'
+          : '<button type="button" class="ln-notebtn' + (l.note ? ' has' : '') + '" data-fk="nb-' + esc(l.id) + '" aria-label="' + (l.note ? '備考を編集' : '備考を書く') + ': ' + esc(i.name) + '">' + (l.note ? '✎ ' + esc(l.note) : '＋ 備考') + '</button>');
       return '<div class="card line' + (l.returned ? ' done' : '') + '" data-lid="' + esc(l.id) + '">' +
         '<div class="ln-top"><div class="ln-id"><div class="ln-name"><span class="ttl">' + esc(i.name) + '</span>' + (i.gone ? '<span class="tag gone">削除済みの機材</span>' : '') +
         (over ? '<span class="warn"><span aria-hidden="true">▲</span> 在庫 ' + equipIn(state, l.equipId).qty + ' を超えています</span>' : '') + '</div>' +
-        (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') + '</div>' + mvHtml +
+        '<div class="ln-sub">' + (sub ? '<span class="soft">' + esc(sub) + '</span>' : '') + noteHtml + '</div></div>' + mvHtml +
         '<button type="button" class="ln-del danger" data-fk="d-' + esc(l.id) + '" aria-label="外す: ' + esc(i.name) + '">外す</button></div>' +
         '<div class="ln-ctl"><label class="soft">数量 <input class="ln-qty" type="number" inputmode="numeric" min="1" max="9999" step="1" value="' + l.qty + '" aria-label="数量: ' + esc(i.name) + '" data-fk="q-' + esc(l.id) + '"></label>' +
         '<label class="chk2' + (l.returned ? ' dis' : '') + '"><input type="checkbox" class="ck-load"' + (l.loaded ? ' checked' : '') + (l.returned ? ' disabled' : '') + ' aria-label="積み込み済み: ' + esc(i.name) + '" data-fk="cl-' + esc(l.id) + '"> 積み込み</label>' +
@@ -871,6 +884,8 @@
     if(t.closest('#prOpenOnly')){ view.onlyOpen = !view.onlyOpen; render(); return; }
     if(t.closest('#prAddEq')) return openPick('proj-eq');
     if(t.closest('#prAddSet')) return openPick('proj-set');
+    const nb = t.closest('.ln-notebtn');
+    if(nb){ view.noteLid = nb.closest('[data-lid]').dataset.lid; render(); const ni = document.querySelector('[data-lid="' + CSS.escape(view.noteLid) + '"] .ln-noteinp'); if(ni){ ni.focus(); ni.select(); } return; }
     const jb = t.closest('[data-cat]');
     if(jb){ view.catSel = view.catSel === jb.dataset.cat ? null : jb.dataset.cat; render(); return; }
     const mvb = t.closest('[data-mv]');
@@ -915,6 +930,21 @@
       if(!patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((x) => (x.id === l.id ? Object.assign({}, x, { returned: on && x.loaded }) : x)) }))){ render(); return; }
       render();
     }
+  });
+  // 行の備考: Enter か欄の外へ出ると保存、Esc で取り消し
+  $('#pgProj').addEventListener('keydown', (e) => {
+    if(!e.target.matches('.ln-noteinp')) return;
+    if(e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+    else if(e.key === 'Escape'){ e.preventDefault(); view.noteLid = null; render(); }
+  });
+  $('#pgProj').addEventListener('focusout', (e) => {
+    if(!e.target.matches('.ln-noteinp') || view.noteLid === null) return;
+    const p = projById(view.projId), card = e.target.closest('[data-lid]');
+    view.noteLid = null;
+    if(!p || !card){ render(); return; }
+    const v = e.target.value.trim().slice(0, 200);
+    patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((x) => (x.id === card.dataset.lid ? Object.assign({}, x, { note: v }) : x)) }));
+    render();
   });
   $('#pgProj').addEventListener('change', (e) => {
     if(!e.target.matches('.ln-qty')) return;
