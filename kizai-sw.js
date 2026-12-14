@@ -37,6 +37,10 @@ self.addEventListener('fetch',function(e){
       e.waitUntil(caches.open(CACHE).then(function(c){return c.put(e.request,copy);}));
     }
     return res;
+  }).then(function(res){
+    // 404/500などの異常な応答は、保存済みの版があればそちらを出す
+    if(res.ok)return res;
+    return cached().then(function(r){return r||res;});
   });
   // 応答が遅いときだけ、保存済みの版を先に出す（保存済みがなければ待ち続ける）。ネットワークの結果は裏で保存する
   var slow=new Promise(function(resolve){

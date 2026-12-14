@@ -29,6 +29,7 @@
     --ok-bg:color-mix(in oklch, var(--ok) 14%, var(--paper));
     --warn-bg:color-mix(in oklch, var(--warn) 16%, var(--paper));
     --maxw:640px;
+    --fs:1; /* 文字サイズの倍率（メニューの「文字サイズ」で変更。この端末だけ） */
     --shadow-lg:0 8px 28px rgba(27,35,51,.22);
     --radius:14px; --radius-s:10px;
     --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
@@ -58,12 +59,15 @@
     :root[data-theme="dark"]{ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; }
   }
 
+  html{ font-size:calc(100% * var(--fs)); -webkit-text-size-adjust:100%; }
   *{ box-sizing:border-box; }
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
   main{ max-width:var(--maxw); margin:0 auto; }
   @media (min-width:900px){ :root{ --maxw:960px; } }
   header{ position:sticky; top:0; z-index:25; background:var(--bg); display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
   h1{ font-size:1.25rem; margin:0; }
+  .hdr-r{ display:flex; align-items:center; gap:6px; }
+  #fsBtn{ border-color:transparent; background:var(--tint,transparent); color:var(--ink-soft); font-size:.875rem; padding:0 10px; white-space:nowrap; }
   h2{ font-size:1.1rem; margin:0; }
   button, input, select, textarea{ font:inherit; color:inherit; }
   button{ min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; transition:background-color .15s, transform .1s; }
@@ -135,7 +139,7 @@
   .line .mvs{ display:flex; gap:4px; }
   .line .mvb{ min-width:44px; padding:0; }
   /* 広い画面では、機材1つを横一列にする（名前｜数量・チェック｜↑↓｜外す） */
-  @media (min-width:760px){
+  @media (min-width:900px){
     main .pdetail{ max-width:880px; }
     .card.line{ display:flex; align-items:center; gap:10px; }
     .line .ln-top{ display:contents; }
@@ -144,7 +148,7 @@
     .line .mvs{ order:2; }
     .line .ln-del{ order:3; }
   }
-  .sortsel{ display:flex; align-items:center; gap:6px; font-size:14px; color:var(--soft); }
+  .sortsel{ display:flex; align-items:center; gap:6px; font-size:.875rem; color:var(--soft); }
   .sortsel select{ min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
   .line.done{ border-color:var(--ok); }
   .printonly{ display:none; }
@@ -161,7 +165,7 @@
   .nav button{ flex:1; min-height:0; padding:0; border:0; border-radius:99px; background:none; color:var(--ink-soft); font-size:.9rem; }
   .nav button[aria-current="page"]{ background:var(--tint); color:var(--ink); font-weight:700; }
   /* ☁の同期ボタンは、上のバーへ移す（cloud-sync.js は書き換えない） */
-  body #cs-btn{ top:calc(16px + env(safe-area-inset-top, 0px)); bottom:auto; right:calc(max(16px, (100% - var(--maxw)) / 2) + 52px); z-index:26; }
+  body #cs-btn{ top:calc(16px + env(safe-area-inset-top, 0px)); bottom:auto; right:calc(max(16px, (100% - var(--maxw)) / 2) + 52px + var(--fsw, 0px) + 6px); z-index:26; }
   body #cs-panel{ top:calc(68px + env(safe-area-inset-top, 0px)); bottom:auto; right:max(16px, calc((100% - var(--maxw)) / 2)); }
   /* ダイアログ（シート） */
   dialog.sheet{ margin:auto; width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:0; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); }
@@ -178,13 +182,13 @@
   .pickrow, .setrow, .trashrow{ display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
   .pickrow .nm, .setrow .nm, .trashrow .nm{ flex:1; min-width:0; word-break:break-word; }
   .prevtable{ overflow-x:auto; }
-  .prevtable h2{ padding:0; margin:0 0 8px; font-size:17px; }
-  .prevtable table{ border-collapse:collapse; font-size:14px; min-width:100%; }
+  .prevtable h2{ padding:0; margin:0 0 8px; font-size:1.06rem; }
+  .prevtable table{ border-collapse:collapse; font-size:.875rem; min-width:100%; }
   .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 8px; text-align:left; white-space:nowrap; }
   .prevtable th{ background:var(--bg); }
-  .prevtable tr.catrow th{ background:var(--line); font-size:15px; }
-  .prevtable tr.grprow th{ background:var(--bg); font-size:14px; padding-left:20px; color:var(--soft); }
-  .grphead{ scroll-margin-top:140px; grid-column:1 / -1; margin:14px 2px 6px; font-size:15px; font-weight:700; color:var(--soft); }
+  .prevtable tr.catrow th{ background:var(--line); font-size:.94rem; }
+  .prevtable tr.grprow th{ background:var(--bg); font-size:.875rem; padding-left:20px; color:var(--soft); }
+  .grphead{ scroll-margin-top:140px; grid-column:1 / -1; margin:14px 2px 6px; font-size:.94rem; font-weight:700; color:var(--soft); }
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .mgr .mrow input{ flex:1 1 100%; min-width:0; min-height:44px; padding:4px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
   .mgr .mops{ display:flex; gap:4px; margin-left:auto; }
@@ -211,7 +215,7 @@
 <main>
   <header>
     <h1>機材リスト</h1>
-    <button id="menuBtn" type="button" aria-label="メニュー">⋯</button>
+    <span class="hdr-r"><button id="fsBtn" type="button"></button><button id="menuBtn" type="button" aria-label="メニュー">⋯</button></span>
   </header>
 
   <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
@@ -369,6 +373,7 @@
 
   const STORAGE_KEY = 'kizai-data-v1';
   const THEME_KEY = 'kizai-theme';
+  const FS_KEY = 'kizai-font-size';
   const APP_NAME = '機材リスト'; // クラウドの app_name。他のアプリと重複させない
   const SYNC_KEY = 'data-v1';
   // 件数・文字数の上限。画面で作れる上限であり、読み込みでは切り捨てない（他の端末のデータを壊さない）
@@ -866,6 +871,9 @@
       if(!nb) return;
       patchProj(p.id, (pp) => { const a = pp.lines.slice(), i = a.findIndex((x) => x.id === lid), j = a.findIndex((x) => x.id === nb.id); if(i < 0 || j < 0) return pp; const tmp = a[i]; a[i] = a[j]; a[j] = tmp; return Object.assign({}, pp, { lines: a }); });
       render();
+      // 押したボタンが無効（先頭の↑・最後の↓）になったときは、反対側のボタンへ。フォーカスを落とさない
+      const cur = document.querySelector('[data-lid="' + CSS.escape(lid) + '"] [data-mv="' + mvb.dataset.mv + '"]');
+      if(cur && cur.disabled){ const o = document.querySelector('[data-lid="' + CSS.escape(lid) + '"] [data-mv]:not([disabled])'); if(o) o.focus({ preventScroll: true }); }
       return;
     }
     const card = t.closest('[data-lid]');
@@ -875,8 +883,12 @@
     if(t.closest('.ln-del')){
       const at = p.lines.findIndex((x) => x.id === l.id);
       if(!patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.filter((x) => x.id !== l.id) }))) return;
+      // 次の行（なければ前の行）の「外す」へ。続けて外せるように、画面の先頭へは飛ばさない
+      const nbc = card.nextElementSibling && card.nextElementSibling.matches('[data-lid]') ? card.nextElementSibling : (card.previousElementSibling && card.previousElementSibling.matches('[data-lid]') ? card.previousElementSibling : null);
+      const nbid = nbc ? nbc.dataset.lid : null;
       render();
-      const b = $('#prAddEq'); if(b) b.focus();
+      const nbb = nbid ? document.querySelector('[data-lid="' + CSS.escape(nbid) + '"] .ln-del') : null;
+      const b = nbb || $('#prAddEq'); if(b) b.focus({ preventScroll: !!nbb });
       toast('「' + lineInfo(state, l).name + '」を外しました', () => {
         const cur = projById(p.id);
         if(!cur || cur.lines.some((x) => x.id === l.id)) return;
@@ -1384,6 +1396,22 @@
       m.setAttribute('content', t === 'light' ? '#F4F5F7' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#F4F5F7')));
     });
   }
+  // 文字サイズ（この端末だけ。データには入れない）。標準は今までの大きさ
+  const FS_LIST = ['m', 'l', 'xl', 's'];
+  const FS_LABEL = { s:'小', m:'標準', l:'大', xl:'特大' };
+  const FS_SCALE = { s:0.875, m:1, l:1.15, xl:1.3 };
+  function getFontSize(){
+    try{ const t = localStorage.getItem(FS_KEY); if(FS_LIST.indexOf(t) >= 0) return t; }catch(e){}
+    return 'm';
+  }
+  function applyFontSize(t){
+    document.documentElement.style.setProperty('--fs', String(FS_SCALE[t] || 1));
+    const b = $('#fsBtn');
+    b.textContent = '文字 ' + FS_LABEL[t];
+    b.setAttribute('aria-label', '文字サイズの切り替え（現在: ' + FS_LABEL[t] + '。押すと' + FS_LABEL[FS_LIST[(FS_LIST.indexOf(t) + 1) % FS_LIST.length]] + '）');
+    document.documentElement.style.setProperty('--fsw', b.offsetWidth + 'px'); // クラウド同期のボタンを、この幅の分だけ左へずらす
+    const hh = $('header'); if(hh) document.documentElement.style.setProperty('--hdr-h', hh.offsetHeight + 'px');
+  }
   function renderMenu(){ $('#menuTrash').textContent = 'ゴミ箱（' + (state.equipment.filter((e) => e.deleted).length + state.projects.filter((p) => p.deleted).length) + '件）'; }
   $('#menuBtn').addEventListener('click', () => { renderMenu(); $('#menuDlg').showModal(); $('#menuTitle').focus(); });
   $('#menuClose').addEventListener('click', () => $('#menuDlg').close());
@@ -1456,6 +1484,8 @@
   setInterval(refreshIfNewDay, 60000);
 
   applyTheme(getTheme());
+  applyFontSize(getFontSize());
+  $('#fsBtn').addEventListener('click', () => { const next = FS_LIST[(FS_LIST.indexOf(getFontSize()) + 1) % FS_LIST.length]; try{ localStorage.setItem(FS_KEY, next); }catch(e2){} applyFontSize(next); });
   if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
     navigator.serviceWorker.register('kizai-sw.js').catch(() => {});
   }
