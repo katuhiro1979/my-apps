@@ -190,7 +190,8 @@
   /* ダイアログ（シート） */
   dialog.sheet{ margin:auto; width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:0; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); }
   dialog.sheet[open]{ display:flex; flex-direction:column; }
-  dialog#prevDlg{ width:min(960px,calc(100% - 24px)); } /* 一覧表は列が多いので、広い画面では大きく */
+  dialog#prevDlg{ width:min(880px,calc(100% - 24px)); } /* A4の用紙幅(210mm≒794px)が収まる大きさ */
+  #prevDlg .dbody{ background:var(--line); }
   dialog.sheet h2{ padding:14px 16px 0; }
   .dbody{ padding:12px 16px; overflow-y:auto; flex:1 1 auto; }
   .dfoot{ display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-top:1px solid var(--line); }
@@ -203,14 +204,18 @@
   .fld input[aria-invalid="true"], .fld select[aria-invalid="true"]{ border-color:var(--danger); }
   .pickrow, .setrow, .trashrow{ display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
   .pickrow .nm, .setrow .nm, .trashrow .nm{ flex:1; min-width:0; word-break:break-word; }
-  .prevtable{ overflow-x:auto; }
-  .prevtable h2{ padding:0; margin:0 0 8px; font-size:1.06rem; }
-  .prevtable table{ border-collapse:collapse; font-size:.875rem; min-width:100%; }
-  .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 6px; text-align:left; overflow-wrap:anywhere; } /* 長い名前・備考は折り返す（スマホ幅でも全部の列が見える） */
+  /* 一覧表のプレビュー: A4の用紙に印刷したときと同じ体裁（白い用紙・黒い罫線・10pt）。狭い画面では用紙幅を画面に合わせる */
+  .prevtable{ background:#fff; color:#000; width:min(210mm,100%); margin:0 auto; padding:min(12mm,3vw); box-sizing:border-box; box-shadow:0 1px 6px rgba(0,0,0,.3); overflow-x:auto; }
+  .prevpages{ display:flex; flex-direction:column; align-items:center; }
+  .prevpages .pgcap{ font-size:.8rem; color:var(--ink-soft); margin:12px 0 4px; }
+  .prevpages .pgcap:first-child{ margin-top:0; }
+  .prevtable h2{ padding:0; margin:0 0 6px; font-size:12pt; }
+  .prevtable table{ border-collapse:collapse; font-size:10pt; width:100%; }
+  .prevtable th, .prevtable td{ border:1px solid #000; padding:3px 5px; text-align:left; overflow-wrap:anywhere; } /* 長い名前・備考は折り返す（スマホ幅でも全部の列が見える） */
   .prevtable .nw{ white-space:nowrap; }
-  .prevtable th{ background:var(--bg); }
-  .prevtable tr.catrow th{ background:var(--line); font-size:.94rem; }
-  .prevtable tr.grprow th{ background:var(--bg); font-size:.875rem; padding-left:20px; color:var(--ink-soft); }
+  .prevtable th{ background:#fff; }
+  .prevtable tr.catrow th{ background:#ddd; }
+  .prevtable tr.grprow th{ background:#f2f2f2; padding-left:14px; font-weight:normal; }
   .grphead{ scroll-margin-top:140px; grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin:16px 2px 6px; font-size:.875rem; font-weight:600; color:var(--ink-soft); }
   .grphead::after{ content:""; flex:1; height:1px; background:var(--line); } /* ToDoの区切りと同じ。右へ伸びる細い線 */
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
@@ -222,13 +227,16 @@
   .menulist{ display:flex; flex-direction:column; gap:8px; }
   .menulist button{ text-align:left; }
   @media (max-width:640px){ .chip{ min-height:44px; } }
+  @page{ size:A4; margin:12mm; }
   @media print{
     body{ background:#fff; color:#000; padding:0; }
     header, .nav, .toast, #notice, .bar2, .acts, .screen, .stickybar, .chipwrap, #cs-btn, #cs-panel, dialog{ display:none !important; }
     .pdetail > *:not(.printonly){ display:none !important; }
     .printonly{ display:block; }
-    .printonly table{ width:100%; border-collapse:collapse; font-size:12pt; }
-    .printonly th, .printonly td{ border:1px solid #000; padding:4px 6px; text-align:left; }
+    .printonly table{ width:100%; border-collapse:collapse; font-size:10pt; }
+    .printonly thead{ display:table-header-group; } /* 次のページにも見出し行を出す */
+    .printonly tr{ break-inside:avoid; }
+    .printonly th, .printonly td{ border:1px solid #000; padding:3px 5px; text-align:left; overflow-wrap:anywhere; }
     .printonly tr.catrow th{ background:#ddd; }
     .printonly tr.grprow th{ background:#f2f2f2; padding-left:16px; font-weight:normal; }
     .printonly h2{ padding:0; margin:0 0 6px; }
@@ -311,7 +319,7 @@
 <!-- 一覧表のプレビュー -->
 <dialog class="sheet" id="prevDlg" aria-labelledby="prevTitle">
   <h2 id="prevTitle" tabindex="-1">一覧表のプレビュー</h2>
-  <div class="dbody"><div class="prevtable" id="prevBody"></div></div>
+  <div class="dbody"><div class="prevpages" id="prevBody"></div></div>
   <div class="dfoot"><button type="button" id="prevClose">閉じる</button><button type="button" class="primary" id="prevPrint">印刷</button></div>
 </dialog>
 
@@ -833,7 +841,7 @@
     h += '<div class="card screen-head"><h2 class="ttl" tabindex="-1" id="prHead">' + esc(p.name) + '</h2><div class="soft">' + esc(fmtDate(p.date)) + '</div>' +
       (p.memo ? '<p class="memo">' + esc(p.memo) + '</p>' : '') +
       '<div class="acts"><button type="button" class="primary" id="prAddEq" data-fk="prAddEq">＋ 機材を追加</button>' +
-      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div>' + '<label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
+      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prPrev" data-fk="prPrev">一覧表</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div>' + '<label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
     // 進捗と絞り込み。スクロールしても上端に残る（表示だけ。保存しない）
     h += '<div class="stickybar"><div class="prog">' + progressHtml(p) + '</div>' + (jumpHtml ? '' : openBtn) + jumpHtml + '</div>';
     if(!p.lines.length) h += '<div class="empty">この案件には、まだ機材がありません。</div>';
@@ -882,6 +890,7 @@
     if(t.closest('#prBack')){ const id = view.projId; view.projId = null; render(); const b = document.querySelector('[data-fk="p-' + id + '"]'); if(b) b.focus(); return; }
     const p = projById(view.projId);
     if(!p) return;
+    if(t.closest('#prPrev')){ const p = projById(view.projId); if(p) openPreview(p); return; }
     if(t.closest('#prMore')){ $('#prMenuDlg').showModal(); $('#prMenuTitle').focus(); return; }
     if(t.closest('#prOpenOnly')){ view.onlyOpen = !view.onlyOpen; render(); return; }
     if(t.closest('#prAddEq')) return openPick('proj-eq');
@@ -982,8 +991,30 @@
     if(k === 'edit') openProj(p.id); else if(k === 'copy') copyProj(p); else if(k === 'csv') downloadCsv(p); else if(k === 'preview') openPreview(p); else if(k === 'print') setTimeout(() => window.print(), 0);
   });
   function openPreview(p){
-    $('#prevBody').innerHTML = tableHtml(p);
+    $('#prevBody').innerHTML = '<section class="prevtable prevpage">' + tableHtml(p) + '</section>';
     $('#prevDlg').showModal(); $('#prevTitle').focus();
+    paginatePreview();
+  }
+  // プレビューをA4のページごとの用紙に分ける（1ページの中身は用紙の高さ297mm − 余白24mm。見出し行は各ページに繰り返す）
+  function paginatePreview(){
+    const box = $('#prevBody'), page = box.querySelector('.prevpage'), tbl = page && page.querySelector('table');
+    if(!tbl || !tbl.tBodies[0] || !tbl.tBodies[0].rows.length) return;
+    const mm = page.getBoundingClientRect().width / 210, avail = 273 * mm;
+    const h2 = page.querySelector('h2'), head = tbl.tHead, headH = head.getBoundingClientRect().height;
+    const rows = [...tbl.tBodies[0].rows], hs = rows.map((r) => r.getBoundingClientRect().height);
+    const pages = [[]]; let used = (h2 ? h2.getBoundingClientRect().height + 6 : 0) + headH;
+    rows.forEach((r, i) => {
+      let cur = pages[pages.length - 1];
+      if(used + hs[i] > avail && cur.length){
+        const mv = []; // ページの終わりに残った カテゴリ・グループの見出し行は、次のページへ送る
+        while(cur.length > 1 && /catrow|grprow/.test(cur[cur.length - 1].className)) mv.unshift(cur.pop());
+        pages.push(mv); cur = pages[pages.length - 1];
+        used = headH + mv.reduce((a, m) => a + hs[rows.indexOf(m)], 0);
+      }
+      cur.push(r); used += hs[i];
+    });
+    const n = pages.length, w = page.getBoundingClientRect().width;
+    box.innerHTML = pages.map((rs, i) => '<div class="pgcap">' + (i + 1) + ' / ' + n + ' ページ</div><section class="prevtable prevpage" style="min-height:' + Math.round(297 * mm) + 'px">' + (i === 0 && h2 ? h2.outerHTML : '') + '<table>' + head.outerHTML + '<tbody>' + rs.map((r) => r.outerHTML).join('') + '</tbody></table></section>').join('');
   }
   $('#prevClose').addEventListener('click', () => $('#prevDlg').close());
   // 印刷: プレビューを閉じてから、印刷用の表を印刷する
