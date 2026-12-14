@@ -114,6 +114,7 @@
   .chips::-webkit-scrollbar{ display:none; }
   .chip{ flex:none; min-height:44px; padding:0 14px; border-radius:var(--radius-s); white-space:nowrap; }
   .chip[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  @media (hover:hover){ button.chip[aria-pressed="true"]:not([disabled]):hover{ background:var(--accent); } } /* 押した状態は、マウスを乗せても文字が読める */
   .cardbtn{ display:block; width:100%; text-align:left; min-height:60px; padding:12px 14px; margin-bottom:10px; border-radius:var(--radius); }
   .cardbtn .row1 > *{ min-width:0; }
   .cardbtn .row1{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
@@ -136,8 +137,15 @@
   .chk2{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; }
   .chk2 input{ width:22px; height:22px; margin:0; }
   .chk2.dis{ opacity:.6; cursor:default; }
-  .line .mvs{ display:flex; gap:4px; }
-  .line .mvb{ min-width:44px; padding:0; }
+  .line .mvs{ display:flex; gap:2px; }
+  .line .mvb{ min-width:40px; padding:0; border:0; background:transparent; box-shadow:none; color:var(--ink-soft); }
+  .line .mvb:disabled{ opacity:.35; }
+  .line .ln-del{ border:0; background:transparent; box-shadow:none; padding:0 8px; min-width:44px; font-size:.875rem; }
+  /* 状態チップ: オンのとき色が付く（積み込み=青、返却=緑） */
+  .line .chk2:has(.ck-load:checked){ background:var(--tint); border-color:var(--accent); font-weight:700; }
+  .line .chk2:has(.ck-ret:checked){ background:var(--ok); border-color:var(--ok); color:var(--on-accent); font-weight:700; }
+  .line .chk2.dis{ opacity:.7; }
+  .line .ln-qty{ background:var(--paper); color:var(--ink); font-weight:700; font-size:1.05rem; }
   /* 広い画面では、機材1つを横一列にする（名前｜数量・チェック｜↑↓｜外す） */
   @media (min-width:900px){
     main .pdetail{ max-width:880px; }
@@ -151,6 +159,11 @@
   .sortsel{ display:flex; align-items:center; gap:6px; font-size:.875rem; color:var(--ink-soft); }
   .sortsel select{ min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
   .line.done{ border-color:var(--ok); }
+  /* 行の左の帯で進み具合が分かる（未=灰／積み込み済み=青／返却済み=緑）。返却まで済んだ行は名前を薄くする */
+  .card.line{ border-left:4px solid var(--field-line); }
+  .card.line:has(.ck-load:checked){ border-left-color:var(--accent); }
+  .card.line:has(.ck-ret:checked){ border-left-color:var(--ok); }
+  .card.line:has(.ck-ret:checked) .ln-id{ opacity:.55; }
   .printonly{ display:none; }
   .pdetail{ max-width:720px; margin:0 auto; }
   .stickybar{ position:sticky; top:var(--hdr-h, 64px); z-index:15; display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:0 0 10px; padding:6px 12px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 2px 6px rgba(0,0,0,.08); }
@@ -385,7 +398,7 @@
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
-  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false };
+  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null };
 
   function emptyState(){ return { v: 1, equipment: [], projects: [], sets: [], categories: [], places: [], groups: [] }; }
 
@@ -794,15 +807,18 @@
   function renderProjDetail(root, p){
     const g = progress(p);
     const shown = view.onlyOpen ? p.lines.filter((l) => !l.returned) : p.lines;
-    const secs = layoutOf(shown), movable = view.sort === 'cat' || view.sort === 'manual';
-    const headed = !(secs.length === 1 && !secs[0].cat);
+    const allSecs = layoutOf(shown), movable = view.sort === 'cat' || view.sort === 'manual';
+    const headed = !(allSecs.length === 1 && !allSecs[0].cat);
+    // カテゴリのボタンで絞り込む（選んだカテゴリだけ表示。もう一度押すと全部）。そのカテゴリが無くなったら解除
+    if(view.catSel != null && !allSecs.some((sc) => sc.cat === view.catSel)) view.catSel = null;
+    const secs = view.catSel == null ? allSecs : allSecs.filter((sc) => sc.cat === view.catSel);
     const secLabel = (sc) => (sc.cat ? esc(sc.cat) + (sc.grp ? ' ・ ' + esc(sc.grp) : (groupsOf(sc.cat).length ? ' ・ グループなし' : '')) : '未分類');
-    // カテゴリのボタン（押すと、そのカテゴリの最初の区切りへ移動）。カテゴリが2つ以上あるカテゴリ別のときだけ
+    // カテゴリのボタン（押すと、そのカテゴリだけ表示）。カテゴリが2つ以上あるカテゴリ別のときだけ
     const jumps = [];
-    if(headed) secs.forEach((sc, k) => { if(!jumps.some((x) => x.cat === sc.cat)) jumps.push({ cat: sc.cat, k: k }); });
+    if(headed) allSecs.forEach((sc) => { if(!jumps.some((x) => x.cat === sc.cat)) jumps.push({ cat: sc.cat }); });
     const openBtn = '<button type="button" class="chip" id="prOpenOnly" aria-pressed="' + !!view.onlyOpen + '" data-fk="prOpenOnly">未完了だけ</button>';
     // 「未完了だけ」は、カテゴリのボタンがあるときは同じ列へ入れる（固定の帯を2段に収める）
-    const jumpHtml = jumps.length >= 2 ? '<div class="chipwrap jumpwrap"><div class="chips" id="prJumpChips" role="group" aria-label="絞り込みとカテゴリへの移動">' + openBtn + jumps.map((x) => '<button type="button" class="chip" data-jump="' + x.k + '" data-fk="j-' + x.k + '">' + (x.cat ? esc(x.cat) : '未分類') + '</button>').join('') + '</div></div>' : '';
+    const jumpHtml = jumps.length >= 2 ? '<div class="chipwrap jumpwrap"><div class="chips" id="prJumpChips" role="group" aria-label="絞り込みとカテゴリへの移動">' + openBtn + jumps.map((x) => '<button type="button" class="chip" data-cat="' + esc(x.cat) + '" aria-pressed="' + (view.catSel === x.cat) + '" data-fk="j-' + esc(x.cat) + '">' + (x.cat ? esc(x.cat) : '未分類') + '</button>').join('') + '</div></div>' : '';
     let h = '<div class="pdetail"><div class="bar2"><button type="button" id="prBack" data-fk="prBack">← 案件一覧</button></div>';
     h += '<div class="card screen-head"><h2 class="ttl" tabindex="-1" id="prHead">' + esc(p.name) + '</h2><div class="soft">' + esc(fmtDate(p.date)) + '</div>' +
       (p.memo ? '<p class="memo">' + esc(p.memo) + '</p>' : '') +
@@ -846,7 +862,7 @@
     const t = e.target;
     const open = t.closest('[data-open]');
     if(t.closest('#doneToggle')){ view.doneOpen = !view.doneOpen; render(); return; }
-    if(open){ view.projId = open.dataset.open; view.onlyOpen = false; view.sort = 'cat'; render(); const hd = $('#prHead'); if(hd) hd.focus(); window.scrollTo(0, 0); return; }
+    if(open){ view.projId = open.dataset.open; view.onlyOpen = false; view.catSel = null; view.sort = 'cat'; render(); const hd = $('#prHead'); if(hd) hd.focus(); window.scrollTo(0, 0); return; }
     if(t.closest('#prAdd')) return openProj(null);
     if(t.closest('#prBack')){ const id = view.projId; view.projId = null; render(); const b = document.querySelector('[data-fk="p-' + id + '"]'); if(b) b.focus(); return; }
     const p = projById(view.projId);
@@ -855,15 +871,8 @@
     if(t.closest('#prOpenOnly')){ view.onlyOpen = !view.onlyOpen; render(); return; }
     if(t.closest('#prAddEq')) return openPick('proj-eq');
     if(t.closest('#prAddSet')) return openPick('proj-set');
-    const jb = t.closest('[data-jump]');
-    if(jb){
-      // 選んだ区切りの見出しを、固定のヘッダーと帯の下に出す
-      const el = document.getElementById('sec-' + jb.dataset.jump), bar = document.querySelector('.stickybar');
-      if(!el) return;
-      const top = $('header').offsetHeight + (bar ? bar.offsetHeight : 0) + 8;
-      window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - top);
-      return;
-    }
+    const jb = t.closest('[data-cat]');
+    if(jb){ view.catSel = view.catSel === jb.dataset.cat ? null : jb.dataset.cat; render(); return; }
     const mvb = t.closest('[data-mv]');
     if(mvb){
       // ↑↓: 同じ区切り（カテゴリ別のとき）の中の隣の行と入れ替える。保存されている行の順を入れ替える
