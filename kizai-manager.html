@@ -190,6 +190,7 @@
   /* ダイアログ（シート） */
   dialog.sheet{ margin:auto; width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 24px); padding:0; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); }
   dialog.sheet[open]{ display:flex; flex-direction:column; }
+  dialog#prevDlg{ width:min(960px,calc(100% - 24px)); } /* 一覧表は列が多いので、広い画面では大きく */
   dialog.sheet h2{ padding:14px 16px 0; }
   .dbody{ padding:12px 16px; overflow-y:auto; flex:1 1 auto; }
   .dfoot{ display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-top:1px solid var(--line); }
@@ -205,7 +206,8 @@
   .prevtable{ overflow-x:auto; }
   .prevtable h2{ padding:0; margin:0 0 8px; font-size:1.06rem; }
   .prevtable table{ border-collapse:collapse; font-size:.875rem; min-width:100%; }
-  .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 8px; text-align:left; white-space:nowrap; }
+  .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 6px; text-align:left; overflow-wrap:anywhere; } /* 長い名前・備考は折り返す（スマホ幅でも全部の列が見える） */
+  .prevtable .nw{ white-space:nowrap; }
   .prevtable th{ background:var(--bg); }
   .prevtable tr.catrow th{ background:var(--line); font-size:.94rem; }
   .prevtable tr.grprow th{ background:var(--bg); font-size:.875rem; padding-left:20px; color:var(--ink-soft); }
@@ -806,10 +808,10 @@
       }
       body += sc.lines.map((l) => {
         const i = lineInfo(state, l);
-        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td>' + l.qty + '</td><td>' + (l.loaded ? '☑' : '☐') + '</td><td>' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
+        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
       }).join('');
     });
-    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th>数量</th><th>積み込み</th><th>返却</th><th>備考</th></tr></thead><tbody>' + body +
+    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th class="nw">数量</th><th class="nw">積み込み</th><th class="nw">返却</th><th>備考</th></tr></thead><tbody>' + body +
       '</tbody></table>' + (p.lines.length ? '' : '<p>機材はありません。</p>');
   }
   function renderProjDetail(root, p){
