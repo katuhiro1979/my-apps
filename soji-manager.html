@@ -324,7 +324,9 @@
   }
   .ticket .stripe{ background:var(--member-color, var(--ink)); border-radius:var(--radius) 0 0 var(--radius); }
   .ticket-body{ padding:14px 16px; min-width:0; }
-  .ticket-top{ display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:10px; }
+  .ticket-top{ display:flex; align-items:center; gap:8px 10px; flex-wrap:wrap; margin-bottom:8px; }
+  /* 状態（期限切れ・あと○日）は、タイトルの下に大きめの1行で出す */
+  .ticket-state{ margin-bottom:10px; }
   /* 担当者名は ink 文字のタグ。色は先頭の丸で示す */
   .member-tag{
     display:inline-flex; align-items:center; gap:6px;
@@ -337,34 +339,40 @@
   }
   .route{ font-size:calc(17px*var(--fs)); font-weight:800; letter-spacing:.01em; }
   .status-tag{
-    margin-left:auto; font-size:calc(13px*var(--fs)); font-weight:700;
-    padding:3px 10px; border-radius:999px; white-space:nowrap;
+    display:inline-block; font-size:calc(15px*var(--fs)); font-weight:800;
+    padding:4px 12px; border-radius:999px; white-space:nowrap;
   }
   .status-ok{ background:var(--ok-bg); color:var(--ok); }
   .status-warn{ background:var(--warn-bg); color:var(--warn); }
   .status-today{ background:var(--warn); color:var(--bg); } /* 本日：塗りつぶしで強調 */
   .status-danger{ background:var(--danger-bg); color:var(--danger); }
 
-  .timeline{ display:flex; align-items:center; gap:10px; font-size:calc(13px*var(--fs)); color:var(--ink-soft); margin-bottom:4px; }
-  .timeline .start-date{ flex-shrink:0; }
-  .timeline .track{ flex:1; height:8px; background:var(--surface-2); border-radius:999px; position:relative; min-width:90px; }
+  .timeline{ display:flex; align-items:center; gap:10px; font-size:calc(12px*var(--fs)); color:var(--ink-soft); margin-bottom:4px; }
+  /* 前回・次回の日付は、ラベルつきで読みやすくする */
+  .timeline .start-date, .timeline .end-date{ flex-shrink:0; display:inline-flex; align-items:baseline; gap:6px; font-size:calc(14px*var(--fs)); font-weight:700; color:var(--ink); white-space:nowrap; }
+  .timeline .start-date i, .timeline .end-date i{ font-style:normal; font-size:calc(11.5px*var(--fs)); font-weight:400; color:var(--ink-soft); }
+  /* 期限切れのバーは担当者の色ではなく赤にする（担当者の色は左の線と名前の丸で分かる） */
+  .ticket.st-danger .timeline .track .fill{ background:var(--danger); }
+  .ticket.st-danger .timeline .track .marker{ border-color:var(--danger); }
+  .timeline .track{ flex:1; height:4px; background:var(--line); border-radius:999px; position:relative; min-width:90px; }
   .timeline .track .fill{
     position:absolute; left:0; top:0; bottom:0;
-    background:var(--member-color, var(--ink)); border-radius:999px; transition:width .2s ease;
+    background:var(--member-color, var(--ink)); opacity:.75; border-radius:999px; transition:width .2s ease;
   }
   .timeline .track .marker{
-    position:absolute; top:50%; width:14px; height:14px;
-    background:var(--paper); border:3px solid var(--member-color, var(--ink));
+    position:absolute; top:50%; width:10px; height:10px;
+    background:var(--paper); border:2px solid var(--member-color, var(--ink));
     border-radius:50%; transform:translate(-50%,-50%);
   }
-  .timeline .end-date{ color:var(--ink); font-weight:700; flex-shrink:0; }
   .timeline .pct-label{
-    font-size:calc(13px*var(--fs)); font-weight:800; color:var(--ink);
-    background:var(--surface-2); flex-shrink:0;
-    padding:2px 10px; border-radius:999px; text-align:center; white-space:nowrap;
+    font-size:calc(12px*var(--fs)); font-weight:600; color:var(--ink-soft);
+    background:none; flex-shrink:0;
+    padding:0 2px; border-radius:999px; text-align:center; white-space:nowrap;
   }
-  .meta-row{ display:flex; gap:4px 16px; flex-wrap:wrap; font-size:calc(13px*var(--fs)); color:var(--ink-soft); margin-top:8px; }
-  .meta-row b{ color:var(--ink); font-weight:700; }
+  /* 頻度・所要時間・実施回数は、薄い1行にまとめる */
+  .meta-row{ display:flex; gap:2px 0; flex-wrap:wrap; font-size:calc(12px*var(--fs)); color:var(--ink-soft); margin-top:8px; }
+  .meta-row b{ color:inherit; font-weight:400; }
+  .meta-row span + span::before{ content:"・"; margin:0 6px; }
 
   .ticket-actions{
     display:flex; flex-direction:column; justify-content:center; gap:8px;
@@ -425,7 +433,10 @@
   }
   .field textarea:focus{ background:var(--paper); border-color:var(--ink); outline:none; }
   /* 備考は一覧のカードに短く出す（改行はそのまま、長い文は折り返す） */
-  .ticket-note{ margin-top:8px; font-size:calc(13px*var(--fs)); line-height:1.5; color:var(--ink-soft); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ticket-note{
+    margin-top:10px; padding:8px 12px; border-radius:var(--r-s); background:var(--surface-2);
+    font-size:calc(13.5px*var(--fs)); line-height:1.5; color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere;
+  }
   .check-row{ display:flex; align-items:center; gap:10px; min-height:44px; margin-bottom:14px; font-size:calc(14px*var(--fs)); font-weight:700; color:var(--ink-soft); cursor:pointer; }
   .check-row input{ width:22px; height:22px; flex:none; margin:0; cursor:pointer; }
   .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -1173,21 +1184,21 @@
       const statusClass = 'status-' + st;
       const pct = pctOf(t);
       return `
-      <div class="ticket" style="--member-color:${t.color}" data-id="${t.id}">
+      <div class="ticket ${finished ? '' : 'st-' + st}" style="--member-color:${t.color}" data-id="${t.id}">
         <div class="stripe"></div>
         <div class="ticket-body">
           <div class="ticket-top">
             <span class="member-tag">${escapeHtml(t.member)}</span>
             <span class="route">${escapeHtml(t.title)}</span>
-            <span class="status-tag ${statusClass}">${label}</span>
           </div>
+          <div class="ticket-state"><span class="status-tag ${statusClass}">${label}</span></div>
           <div class="timeline">
-            <span class="start-date">${fmtDate(t.last)}</span>
+            <span class="start-date"><i>前回</i>${fmtDate(t.last)}</span>
             <span class="track">
-              <span class="fill" style="width:${pct}%"></span>
-              <span class="marker" style="left:${pct}%"></span>
+              <span class="fill" style="width:calc(5px + (100% - 10px) * ${pct / 100})"></span>
+              <span class="marker" style="left:calc(5px + (100% - 10px) * ${pct / 100})"></span>
             </span>
-            <span class="end-date">${fmtDate(t.next)}</span>
+            <span class="end-date"><i>次回</i>${fmtDate(t.next)}</span>
             <span class="pct-label">${pct}%</span>
           </div>
           <div class="meta-row">
