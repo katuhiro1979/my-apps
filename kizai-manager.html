@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>機材リスト</title>
-<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FAFAFB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,19 +21,19 @@
   /* ===== デザイントークン（ダークの値は2か所。変えるときは両方を同じに直す） ===== */
   :root{
     color-scheme:light dark;
-    --bg:#F4F5F7; --paper:#FFFFFF; --surface-2:#EEF0F4;
-    --ink:#1B2333; --ink-soft:#505A6E; --line:#D7DBE3; --field-line:#8A93A5;
-    --accent:#1F4E8C; --on-accent:#FFFFFF; --tint:#DCE8F7; --focus:#1D6FD8;
+    --bg:#FAFAFB; --paper:#FFFFFF; --surface-2:#F1F2F5; /* ライトはToDoアプリ（新デザイン）の配色に合わせている */
+    --ink:#16171A; --ink-soft:#62656F; --line:#E6E7EB; --field-line:#8A93A5;
+    --accent:#5E6AD2; --on-accent:#FFFFFF; --tint:#E6E8FA; --focus:#4B57C0;
     --danger:#B3281C; --ok:#1A6E49; --warn:#8A5209;
     --danger-bg:color-mix(in oklch, var(--danger) 14%, var(--paper));
     --ok-bg:color-mix(in oklch, var(--ok) 14%, var(--paper));
     --warn-bg:color-mix(in oklch, var(--warn) 16%, var(--paper));
     --maxw:640px;
     --fs:1; /* 文字サイズの倍率（メニューの「文字サイズ」で変更。この端末だけ） */
-    --shadow-lg:0 8px 28px rgba(27,35,51,.22);
-    --radius:14px; --radius-s:10px;
+    --shadow-lg:0 8px 28px rgba(27,35,51,.22); --shadow:0 1px 2px rgba(16,24,40,.06);
+    --radius:10px; --radius-s:8px;
     --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
-    --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
+    --font:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
   }
   @media (prefers-color-scheme:dark){
     :root:not([data-theme="light"]){
@@ -61,11 +61,11 @@
 
   html{ font-size:calc(100% * var(--fs)); -webkit-text-size-adjust:100%; }
   *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); font-weight:500; line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
   main{ max-width:var(--maxw); margin:0 auto; }
   @media (min-width:900px){ :root{ --maxw:960px; } }
   header{ position:sticky; top:0; z-index:25; background:var(--bg); display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
-  h1{ font-size:1.25rem; margin:0; }
+  h1{ font-size:1.25rem; font-weight:600; letter-spacing:0; margin:0; }
   .hdr-r{ display:flex; align-items:center; gap:6px; }
   #fsBtn{ border-color:transparent; background:var(--tint,transparent); color:var(--ink-soft); font-size:.875rem; padding:0 10px; white-space:nowrap; }
   h2{ font-size:1.1rem; margin:0; }
@@ -98,7 +98,7 @@
   .tag.caution{ background:var(--warn-bg); color:var(--warn); }
   .tag.gone{ background:var(--surface-2); color:var(--ink-soft); }
   .num{ font-size:1.4rem; font-weight:700; }
-  .card{ padding:12px 14px; margin-bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
+  .card{ padding:12px 14px; margin-bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
   .card .acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-2); padding-top:var(--sp-2); border-top:1px solid var(--line); }
   .soft{ color:var(--ink-soft); font-size:.9rem; overflow-wrap:anywhere; }
   .ttl{ font-size:1rem; font-weight:700; overflow-wrap:anywhere; min-width:0; }
@@ -112,7 +112,7 @@
   .search{ width:100%; min-height:44px; padding:0 12px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); }
   .chips{ display:flex; gap:6px; overflow-x:auto; padding:2px 0 10px; scrollbar-width:none; }
   .chips::-webkit-scrollbar{ display:none; }
-  .chip{ flex:none; min-height:44px; padding:0 14px; border-radius:99px; white-space:nowrap; }
+  .chip{ flex:none; min-height:44px; padding:0 14px; border-radius:var(--radius-s); white-space:nowrap; }
   .chip[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
   .cardbtn{ display:block; width:100%; text-align:left; min-height:60px; padding:12px 14px; margin-bottom:10px; border-radius:var(--radius); }
   .cardbtn .row1 > *{ min-width:0; }
@@ -148,7 +148,7 @@
     .line .mvs{ order:2; }
     .line .ln-del{ order:3; }
   }
-  .sortsel{ display:flex; align-items:center; gap:6px; font-size:.875rem; color:var(--soft); }
+  .sortsel{ display:flex; align-items:center; gap:6px; font-size:.875rem; color:var(--ink-soft); }
   .sortsel select{ min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
   .line.done{ border-color:var(--ok); }
   .printonly{ display:none; }
@@ -158,6 +158,7 @@
   .chipwrap{ position:relative; }
   /* 機材を選ぶ画面・機材タブは、ボタンを折り返して全部見せる（横に隠れると読めない） */
   #pickDlg .chips, #eqBody .chips{ flex-wrap:wrap; overflow-x:visible; }
+  #pickDlg .chip, #eqBody .chip{ max-width:100%; white-space:normal; overflow-wrap:anywhere; } /* 長い名前でも画面の幅を超えない */
   .chipwrap.more::after{ content:''; position:absolute; right:0; top:0; bottom:10px; width:36px; pointer-events:none; background:linear-gradient(to right, transparent, var(--bg)); }
   .donetoggle{ display:block; width:100%; margin:4px 0 10px; border-radius:var(--radius-s); }
   /* 下のナビ（部品集 19） */
@@ -174,6 +175,7 @@
   .dbody{ padding:12px 16px; overflow-y:auto; flex:1 1 auto; }
   .dfoot{ display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-top:1px solid var(--line); }
   .dfoot .grow{ flex:1 1 auto; }
+  .dfoot button{ padding:0 10px; }
   .fld{ display:block; margin-bottom:12px; }
   .fld > span{ display:block; font-size:.9rem; color:var(--ink-soft); margin-bottom:2px; }
   .fld input, .fld select, .fld textarea{ width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
@@ -187,8 +189,9 @@
   .prevtable th, .prevtable td{ border:1px solid var(--line); padding:6px 8px; text-align:left; white-space:nowrap; }
   .prevtable th{ background:var(--bg); }
   .prevtable tr.catrow th{ background:var(--line); font-size:.94rem; }
-  .prevtable tr.grprow th{ background:var(--bg); font-size:.875rem; padding-left:20px; color:var(--soft); }
-  .grphead{ scroll-margin-top:140px; grid-column:1 / -1; margin:14px 2px 6px; font-size:.94rem; font-weight:700; color:var(--soft); }
+  .prevtable tr.grprow th{ background:var(--bg); font-size:.875rem; padding-left:20px; color:var(--ink-soft); }
+  .grphead{ scroll-margin-top:140px; grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin:16px 2px 6px; font-size:.875rem; font-weight:600; color:var(--ink-soft); }
+  .grphead::after{ content:""; flex:1; height:1px; background:var(--line); } /* ToDoの区切りと同じ。右へ伸びる細い線 */
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .mgr .mrow input{ flex:1 1 100%; min-width:0; min-height:44px; padding:4px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
   .mgr .mops{ display:flex; gap:4px; margin-left:auto; }
@@ -1393,7 +1396,7 @@
     $('#themeBtn').setAttribute('aria-label', '表示の切り替え（現在: ' + THEME_LABEL[t].slice(2) + '。押すと' + THEME_LABEL[THEME_NEXT[t]].slice(2) + '）');
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       const dark = (m.getAttribute('media') || '').indexOf('dark') >= 0;
-      m.setAttribute('content', t === 'light' ? '#F4F5F7' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#F4F5F7')));
+      m.setAttribute('content', t === 'light' ? '#FAFAFB' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#FAFAFB')));
     });
   }
   // 文字サイズ（この端末だけ。データには入れない）。標準は今までの大きさ
