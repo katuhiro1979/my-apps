@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- ★ここを変える: アプリ名 -->
+<title>ミキサーアサイン表</title>
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<!-- ★ここを変える: ホーム画面に出す短い名前、manifest・アイコンのファイル名 -->
+<meta name="apple-mobile-web-app-title" content="ミキサー表">
+<link rel="manifest" href="mixer-manifest.json">
+<link rel="icon" href="mixer-icon-192.png">
+<link rel="apple-touch-icon" href="mixer-icon-192.png">
+<script>
+  /* 保存済みの表示設定を、画面が描かれる前に反映（ちらつき防止）。★キー名はアプリごとに変える */
+  try{ var t=localStorage.getItem('mixer-app-theme'); if(t==='light'||t==='dark') document.documentElement.setAttribute('data-theme',t); }catch(e){}
+</script>
+<style>
+  /* ===== デザイントークン（ライト／ダーク。ダークは端末の設定に自動で従う） =====
+     ★ダークの値は2か所（prefers-color-scheme の中と :root[data-theme="dark"]）にある。値を変えるときは、必ず両方を同じに直す */
+  :root{
+    color-scheme:light dark;
+    --bg:#F4F5F7; --paper:#FFFFFF; --surface-2:#EEF0F4;
+    --ink:#1B2333; --ink-soft:#505A6E; --line:#D7DBE3;
+    /* ★主色（--accent と --tint）は、アプリごとに決める。雛形は中立の墨色 */
+    --accent:#1B2333; --on-accent:#FFFFFF; --tint:#E4E8EF; --focus:#1D6FD8;
+    /* 状態色: 文字色は、背景の上でコントラスト比4.5以上。背景（-bg）は、色と --paper を混ぜて自動で作る（ダークでも同じ式で追従する） */
+    --danger:#B3281C; --ok:#1A6E49; --warn:#8A5209;
+    --danger-bg:color-mix(in oklch, var(--danger) 14%, var(--paper));
+    --ok-bg:color-mix(in oklch, var(--ok) 14%, var(--paper));
+    --warn-bg:color-mix(in oklch, var(--warn) 16%, var(--paper));
+    --maxw:640px; /* 画面の幅の上限。固定ボタン・下のナビを足すときも、この値に合わせる */
+    --shadow-lg:0 8px 28px rgba(27,35,51,.22);
+    --radius:14px; --radius-s:10px;
+    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; /* 余白の刻み */
+    --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
+      --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440;
+      --accent:#E8ECF2; --on-accent:#0E1116; --tint:#252B36; --focus:#6FA8FF;
+      --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+      --shadow-lg:0 8px 28px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="light"]{ color-scheme:light; }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
+    --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440;
+    --accent:#E8ECF2; --on-accent:#0E1116; --tint:#252B36; --focus:#6FA8FF;
+    --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+    --shadow-lg:0 8px 28px rgba(0,0,0,.6);
+  }
+  /* color-mix に対応していない古いブラウザ用の固定色（-bg の3色。ライト／ダークの3か所） */
+  @supports not (background:color-mix(in oklch, red, blue)){
+    :root{ --danger-bg:#FCEBEB; --ok-bg:#E3F3EA; --warn-bg:#F8EBD6; }
+    @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; } }
+    :root[data-theme="dark"]{ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; }
+  }
+
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
+  main{ max-width:var(--maxw); margin:0 auto; }
+  @media (min-width:900px){ :root{ --maxw:960px; } } /* PCでは広げる。1列のままでよいアプリは、この行を消す */
+  header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
+  h1{ font-size:1.25rem; margin:0; }
+  button, input, select, textarea{ font:inherit; color:inherit; }
+  button{ min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; transition:background-color .15s, transform .1s; }
+  button.primary{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+  button:active{ transform:scale(.98); }
+  @media (hover:hover){ button:not(.primary):hover{ background:var(--surface-2); } button.primary:hover{ filter:brightness(1.08); } }
+  .bar{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px; }
+  .add{ display:flex; gap:8px; margin-bottom:16px; }
+  .add input{ flex:1; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
+  .add input:focus-visible{ border-color:var(--accent); }
+  ul{ list-style:none; margin:0; padding:0; }
+  li{ display:flex; align-items:center; gap:10px; padding:8px 12px; margin-bottom:8px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
+  li .text{ flex:1; word-break:break-word; }
+  li.done .text{ color:var(--ink-soft); text-decoration:line-through; }
+  /* チェックは、見た目は22pxでも、押せる範囲を横44px×縦44pxにする（label で包む）。スマホで押し間違えない */
+  li label.chk{ display:flex; align-items:center; justify-content:center; flex:none; width:44px; min-height:44px; margin:-8px 0 -8px -12px; cursor:pointer; }
+  li input[type=checkbox]{ width:22px; height:22px; margin:0; }
+  /* ★2行以上並ぶ小さな押せる部品（チップなど）を作るときは、スマホ（640px以下）で min-height:32px にする */
+  li button.del{ color:var(--danger); }
+  .empty{ color:var(--ink-soft); text-align:center; padding:20px 16px; border:1px dashed var(--line); border-radius:var(--radius); background:var(--paper); }
+  .vh{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; } /* 読み上げだけに出す文字 */
+  /* 消えない通知（警告など。閉じるまで残る） */
+  .notice{ display:flex; align-items:flex-start; gap:8px; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--danger); border-radius:10px; background:var(--danger-bg); color:var(--danger); font-size:.9rem; }
+  .notice[hidden]{ display:none; }
+  .notice span{ flex:1; padding-top:10px; }
+  .notice button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; }
+  /* 確認画面（標準の confirm の代わり） */
+  #cfm{ margin:auto; width:min(420px,calc(100% - 32px)); max-height:none; padding:16px; border-radius:16px; }
+  #cfm p{ margin:0 0 14px; line-height:1.6; white-space:pre-line; }
+  #cfm .acts{ display:flex; gap:8px; }
+  #cfm .acts button{ flex:1; }
+  .err{ color:var(--danger); font-size:.875rem; min-height:1.2em; margin-bottom:4px; } /* 入力エラーの表示欄（部品集の showErr 用） */
+  .toast{ position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; align-items:center; gap:12px; padding:10px 14px; background:var(--ink); color:var(--bg); border-radius:12px; box-shadow:var(--shadow-lg); z-index:50; max-width:calc(100vw - 32px); }
+  .toast{ top:auto; right:auto; margin:0; border:0; overflow:visible; } /* popover（最前面の層）の既定の見た目を打ち消す */
+  .toast.show{ display:flex; }
+  .toast button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; }
+  /* ===== 共通部品（医療管理で整えたもの。必要なものだけ使う） ===== */
+  /* 警告は、色だけに頼らない: ▲（<span aria-hidden="true">▲</span>）＋文字＋色の面 */
+  .warn{ display:inline-block; color:var(--danger); background:var(--danger-bg); font-weight:700; font-size:.9rem; line-height:1.4; padding:2px 10px; border-radius:8px; }
+  /* 状態の札。予定の注意（今日・明日）は赤い .warn にせず .tag.today。赤は異常・期限切れ専用 */
+  .tag{ display:inline-block; font-size:.875rem; line-height:1.4; padding:1px 10px; border-radius:99px; background:var(--tint); color:var(--ink); }
+  .tag.today{ background:var(--accent); color:var(--on-accent); font-weight:700; }
+  .tag.ok{ background:var(--ok-bg); color:var(--ok); }
+  .tag.caution{ background:var(--warn-bg); color:var(--warn); } /* 注意（黄）。赤の .warn より弱い */
+  /* 大きな数字は専用クラス。<b> や <strong> そのものには大きさを付けない（全部が巨大化する） */
+  .num{ font-size:1.4rem; font-weight:700; }
+  /* カードの下の操作行（情報と操作を分ける） */
+  .card{ padding:12px 14px; margin-bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
+  .card .acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-2); padding-top:var(--sp-2); border-top:1px solid var(--line); }
+  .soft{ color:var(--ink-soft); font-size:.9rem; }
+  /* 文字は、本文16px・補足でも14px（0.875rem）を下回らせない。タブなど幅が足りない所だけ360px以上で14px */
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } button:active{ transform:none; } }
+  /* ===== ミキサーアサイン表の画面 ===== */
+  [hidden]{ display:none !important; }
+  main.wide{ max-width:none; }
+  dialog.dlg{ margin:auto; width:min(480px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); }
+  dialog.dlg::backdrop{ background:rgba(0,0,0,.45); }
+  dialog.dlg h2{ font-size:1.1rem; margin:0 0 8px; }
+  label.f{ display:block; margin-bottom:10px; font-size:.9rem; color:var(--ink-soft); }
+  label.f input[type=text], label.f input[type=date], label.f select, label.f textarea{ display:block; width:100%; min-height:44px; margin-top:4px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
+  label.f textarea{ min-height:88px; resize:vertical; }
+  label.ck{ display:flex; align-items:center; gap:8px; min-height:44px; margin-bottom:2px; }
+  label.ck input{ width:22px; height:22px; margin:0; }
+  dialog .acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  dialog .acts button{ flex:1; min-width:96px; }
+  dialog .acts.sub{ padding-top:10px; border-top:1px solid var(--line); }
+  button.danger{ color:var(--danger); }
+  .pcard .open{ flex:1; min-width:0; display:block; text-align:left; border:0; background:transparent; padding:6px 0; }
+  .pcard .ttl{ display:block; font-weight:700; overflow-wrap:anywhere; }
+  .ptop{ position:sticky; top:0; z-index:6; background:var(--bg); padding:8px 0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .ptop .pt{ flex:1; min-width:140px; font-weight:700; overflow-wrap:anywhere; }
+  .tabs{ display:flex; gap:6px; margin:4px 0 10px; }
+  .tools{ display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-bottom:10px; }
+  .tools .grp{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .tools .lbl{ font-size:.875rem; color:var(--ink-soft); }
+  button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  @media (hover:hover){ button[aria-pressed="true"]:hover{ background:var(--accent); } }
+  .mwrap{ overflow:auto; max-height:calc(100dvh - 270px); min-height:300px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
+  table.mt{ border-collapse:separate; border-spacing:0; font-size:.9375rem; }
+  .mt th, .mt td{ border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0; background:var(--paper); white-space:nowrap; }
+  .mt td{ height:44px; }
+  .mt thead th{ position:sticky; top:0; z-index:3; background:var(--surface-2); font-weight:400; }
+  .mt .s{ position:sticky; z-index:2; }
+  .mt thead th.s{ z-index:4; }
+  .mt .s1{ left:0; width:48px; min-width:48px; max-width:48px; text-align:center; }
+  .mt .s2{ left:48px; width:112px; min-width:112px; max-width:112px; }
+  .mt .s3{ left:160px; width:88px; min-width:88px; max-width:88px; }
+  .mt .s4{ left:248px; width:88px; min-width:88px; max-width:88px; border-right:2px solid var(--ink-soft); }
+  .mt td.no{ text-align:center; font-weight:700; }
+  .mt td.txt{ padding:0 6px; overflow:hidden; text-overflow:ellipsis; font-size:.875rem; }
+  .mt .c{ min-width:84px; width:84px; text-align:center; }
+  .mt .sep{ border-right:2px solid var(--ink-soft); }
+  .mt td.shade, .mt th.shade{ background:color-mix(in oklch, var(--ink) 6%, var(--paper)); }
+  .mt tr.b-gray td{ background:color-mix(in oklch, var(--ink) 10%, var(--paper)); }
+  .mt tr.b-blue td{ background:color-mix(in oklch, var(--focus) 16%, var(--paper)); }
+  .mt tr.b-orange td{ background:color-mix(in oklch, var(--warn) 20%, var(--paper)); }
+  .mt tr.dim td{ color:var(--ink-soft); }
+  .bm{ margin-right:2px; }
+  .cellb{ display:flex; align-items:center; justify-content:center; gap:3px; width:100%; min-height:44px; border:0; border-radius:0; background:transparent; padding:0 2px; }
+  .cellb .mk{ font-size:1.1rem; }
+  .cellb .mk.x{ color:var(--danger); font-weight:700; }
+  .cellb .mm{ font-size:.875rem; color:var(--ink-soft); max-width:60px; overflow:hidden; text-overflow:ellipsis; }
+  .rowopen{ width:100%; min-height:44px; border:0; border-radius:0; background:transparent; text-align:left; padding:0 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .colhead{ width:100%; min-height:44px; border:0; border-radius:0; background:transparent; padding:2px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.25; font-size:.875rem; }
+  .colhead small{ font-size:.875rem; color:var(--ink-soft); }
+  .mt .s .hd{ display:block; padding:0 6px; font-size:.875rem; }
+  /* マウスの広い画面だけ、行を詰める（タッチの端末は44px以上のまま） */
+  @media (min-width:900px) and (hover:hover) and (pointer:fine){
+    .mt td{ height:32px; } .cellb, .rowopen{ min-height:32px; } .colhead{ min-height:36px; }
+  }
+  .pre{ white-space:pre-wrap; overflow-wrap:anywhere; }
+  .nitem{ display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .nitem .pre{ flex:1; min-width:200px; }
+  .grid2{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:0 16px; }
+  /* ===== 印刷とプレビュー（A4横。部品集31） ===== */
+  .printonly{ display:none; }
+  @page{ size:A4 landscape; margin:12mm; }
+  .ptab{ table-layout:fixed; border-collapse:collapse; width:100%; font-size:10.5pt; color:#000; }
+  .ptab th, .ptab td{ border:1px solid #000; padding:2px 4px; text-align:center; vertical-align:middle; overflow-wrap:anywhere; background:#fff; color:#000; }
+  .ptab th.l, .ptab td.l{ text-align:left; }
+  .ptab .nw{ white-space:nowrap; }
+  .ptab th{ background:#ddd; font-weight:400; }
+  .ptab thead{ display:table-header-group; }
+  .ptab tr{ break-inside:avoid; }
+  .ptab tr.b-gray td{ background:#e3e3e3; }
+  .ptab tr.b-blue td{ background:#dbe7f3; }
+  .ptab tr.b-orange td{ background:#fbe5d0; }
+  .ptab td.shade, .ptab th.shade{ background:#efefef; }
+  .ptab th.sep, .ptab td.sep{ border-right:2.5px solid #000; }
+  .ptab small{ font-size:10.5pt; }
+  .ptab .mm{ font-size:10.5pt; }
+  .ph h2{ font-size:14pt; margin:0 0 2px; color:#000; }
+  .pmeta{ margin:0 0 6px; font-size:10.5pt; color:#000; }
+  .pnotes{ margin-top:8px; font-size:10.5pt; color:#000; }
+  .pnotes h3{ font-size:11pt; margin:0 0 2px; }
+  .pnotes ul{ margin:0; padding-left:1.4em; list-style:disc; }
+  .pnotes li{ display:list-item; border:0; background:none; padding:0; margin:0; white-space:pre-wrap; }
+  .printonly, .printonly *, .prevtable, .prevtable *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  @media print{
+    body{ background:#fff; color:#000; padding:0; }
+    body > *:not(.printonly){ display:none !important; }
+    .printonly{ display:block !important; }
+  }
+  dialog#prevDlg{ width:min(1200px,calc(100% - 24px)); }
+  #prevDlg .dbody{ background:var(--line); padding:12px; overflow:auto; max-height:calc(100dvh - 190px); }
+  .prevtable{ background:#fff; color:#000; width:297mm; margin:0 auto 12px; padding:12mm; box-sizing:border-box; box-shadow:0 1px 6px rgba(0,0,0,.3); }
+  .pgcap{ width:297mm; margin:0 auto 4px; font-size:.875rem; color:var(--ink-soft); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ミキサーアサイン表</h1>
+    <button id="themeBtn" type="button" aria-label="表示の切り替え"></button>
+  </header>
+
+  <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
+
+  <!-- 案件一覧 -->
+  <section id="home">
+    <div class="bar">
+      <button id="exportBtn" type="button">書き出し（JSON）</button>
+      <button id="importBtn" type="button">読み込み</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
+    <form class="add" id="addForm">
+      <input id="addTitle" type="text" placeholder="案件のタイトル（例: 250807 制作SUB）" maxlength="100" autocomplete="off" aria-label="案件のタイトル">
+      <button class="primary" type="submit">案件を追加</button>
+    </form>
+    <ul id="plist"></ul>
+  </section>
+
+  <!-- 案件画面 -->
+  <section id="proj" hidden>
+    <div class="ptop">
+      <button id="backBtn" type="button">‹ 案件一覧</button>
+      <span class="pt" id="ptitle"></span>
+      <button id="prevBtn" type="button">印刷プレビュー</button>
+    </div>
+    <div class="tabs" role="group" aria-label="表示の切り替え">
+      <button type="button" class="tabb" data-tab="matrix" aria-pressed="true">入力表</button>
+      <button type="button" class="tabb" data-tab="notes" aria-pressed="false">注意書き</button>
+      <button type="button" class="tabb" data-tab="info" aria-pressed="false">情報</button>
+    </div>
+
+    <div id="tab-matrix">
+      <div class="tools">
+        <div class="grp" role="group" aria-label="タップしたときの操作">
+          <span class="lbl">操作:</span>
+          <button type="button" id="modeMark" aria-pressed="true">○× 切替</button>
+          <button type="button" id="modeMemo" aria-pressed="false">メモ入力</button>
+        </div>
+        <div class="grp" role="group" aria-label="行の絞り込み">
+          <button type="button" class="chip" data-f="used" aria-pressed="false">使用中</button>
+          <button type="button" class="chip" data-f="empty" aria-pressed="false">空き</button>
+        </div>
+        <div class="grp">
+          <button type="button" id="addRowBtn">＋行</button>
+          <button type="button" id="addColBtn">＋列</button>
+        </div>
+      </div>
+      <div class="mwrap" id="mwrap" role="region" aria-label="入力表（横・縦にスクロールできます）"></div>
+      <p class="soft" id="mempty" hidden></p>
+    </div>
+
+    <div id="tab-notes" hidden>
+      <form class="card" id="noteForm">
+        <label class="f">注意書きを追加（複数行OK）<textarea id="noteText" maxlength="1000" rows="3"></textarea></label>
+        <button class="primary" type="submit">追加</button>
+      </form>
+      <ul id="nlist"></ul>
+    </div>
+
+    <div id="tab-info" hidden>
+      <div class="card">
+        <div class="err" id="infoErr" role="alert"></div>
+        <div class="grid2">
+          <label class="f">タイトル<input type="text" id="iTitle" maxlength="100"></label>
+          <label class="f">中継日<input type="date" id="iDate"></label>
+          <label class="f">卓名（例: Vista5）<input type="text" id="iConsole" maxlength="50"></label>
+          <label class="f">場所<input type="text" id="iPlace" maxlength="100"></label>
+        </div>
+        <label class="f">メモ<textarea id="iMemo" maxlength="1000"></textarea></label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<datalist id="dlNames"></datalist>
+<datalist id="dlLines"></datalist>
+
+<dialog id="cfm" aria-labelledby="cfmMsg">
+  <form method="dialog">
+    <p id="cfmMsg"></p>
+    <div class="acts"><button class="primary" id="cfmNo" value="no"></button><button id="cfmOk" value="ok"></button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="rowDlg" aria-labelledby="rowDlgTtl">
+  <form id="rowForm" novalidate>
+    <h2 id="rowDlgTtl">行を編集</h2>
+    <div class="err" id="rowErr" role="alert"></div>
+    <div class="grid2">
+      <label class="f">No<input type="text" id="rNo" maxlength="10" autocomplete="off"></label>
+      <label class="f">名前<input type="text" id="rName" maxlength="40" list="dlNames" autocomplete="off"></label>
+      <label class="f">回線<input type="text" id="rLine" maxlength="30" list="dlLines" autocomplete="off"></label>
+      <label class="f">備考<input type="text" id="rRemark" maxlength="60" autocomplete="off"></label>
+    </div>
+    <label class="f">行の色分け<select id="rBand"><option value="none">なし</option><option value="gray">灰色（◇）</option><option value="blue">青（◆）</option><option value="orange">橙（●）</option></select></label>
+    <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
+    <div class="acts sub" id="rExtra">
+      <button type="button" id="rUp">↑ 上へ</button><button type="button" id="rDown">↓ 下へ</button>
+      <button type="button" id="rCopy">この行をコピー</button><button type="button" id="rDel" class="danger">削除</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="colDlg" aria-labelledby="colDlgTtl">
+  <form id="colForm" novalidate>
+    <h2 id="colDlgTtl">列を編集</h2>
+    <div class="err" id="colErr" role="alert"></div>
+    <label class="f">列の名前（例: AUX05(Pre)）<input type="text" id="cLabel" maxlength="30" autocomplete="off"></label>
+    <label class="f">見出しの上に出す補足（例: Zoom SP）<input type="text" id="cSub" maxlength="30" autocomplete="off"></label>
+    <label class="ck"><input type="checkbox" id="cSep">この列の右に太い線を引く</label>
+    <label class="ck"><input type="checkbox" id="cShade">この列の背景を薄く塗る</label>
+    <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
+    <div class="acts sub" id="cExtra">
+      <button type="button" id="cLeft">← 左へ</button><button type="button" id="cRight">→ 右へ</button>
+      <button type="button" id="cAllO">全行 ○ にする</button><button type="button" id="cAllClr">全行 空欄にする</button>
+      <button type="button" id="cDel" class="danger">この列を削除</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="memoDlg" aria-labelledby="memoDlgTtl">
+  <form id="memoForm" novalidate>
+    <h2 id="memoDlgTtl">交点のメモ</h2>
+    <p class="soft" id="memoWhere"></p>
+    <label class="f">メモ（例: post）<input type="text" id="mMemo" maxlength="20" autocomplete="off"></label>
+    <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="noteDlg" aria-labelledby="noteDlgTtl">
+  <form id="noteEditForm" novalidate>
+    <h2 id="noteDlgTtl">注意書きを編集</h2>
+    <div class="err" id="noteErr" role="alert"></div>
+    <label class="f">内容<textarea id="nEdit" maxlength="1000" rows="5"></textarea></label>
+    <div class="acts"><button type="submit" class="primary">保存</button><button type="button" data-cancel>キャンセル</button></div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="prevDlg" aria-labelledby="prevTtl">
+  <h2 id="prevTtl">印刷プレビュー（A4横）</h2>
+  <div class="acts" style="margin:0 0 8px">
+    <label class="ck" style="flex:1"><input type="checkbox" id="prevSkip" checked>空き行は印刷しない</label>
+    <button type="button" class="primary" id="prevPrint">印刷する</button><button type="button" id="prevClose">閉じる</button>
+  </div>
+  <p class="soft" style="margin:0 0 8px">ページの区切りは目安です。印刷の用紙は「A4・横」を選んでください。</p>
+  <div class="dbody" id="prevBody"></div>
+</dialog>
+
+<div class="printonly" id="printArea" aria-hidden="true"></div>
+
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" type="button">元に戻す</button><button id="toastClose" type="button" aria-label="閉じる">×</button></div>
+
+<!-- クラウド同期（右下の☁ボタンは、このスクリプトが作る）。読み込めなくても端末内だけで動く -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous" defer></script>
+<script src="cloud-sync.js" defer></script>
+<script>
+(function(){
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+
+  // ★アプリごとに変える: 保存キー、クラウド上のアプリ名、テーマのキー
+  const STORAGE_KEY = 'mixer-app-data-v1';
+  const THEME_KEY = 'mixer-app-theme';
+  const APP_NAME = 'ミキサーアサイン表'; // クラウドの app_name。他のアプリと重複させない（重複すると上書きされる）
+  const SYNC_KEY = 'data-v1';
+
+  let items = [];       // 案件の配列（1件＝1回の中継。列・行・交点・注意書きを持つ）
+  let cloud = null;     // クラウド同期。読み込めない環境では null のまま
+  let undoFn = null;    // 直前の操作を元に戻す関数
+  // 画面の状態（保存しない。開き直すと初期に戻る）
+  const view = { pid: null, tab: 'matrix', mode: 'mark', filter: null, focus: null, skipEmpty: true };
+  const MARKS = ['', 'o', 'x'];
+  const BANDS = ['none', 'gray', 'blue', 'orange'];
+  const LIM = { cols: 60, rows: 200, notes: 100 };
+
+  // ---------- 日付の部品 ----------
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // 年月・日付の検証（13月や2月30日、5桁の年を通さない）。日付の欄を作るときに使う
+  const isYM = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s || '');
+  function isDate(s){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if(!m) return false;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+  }
+  // 数値・文字列の検証（範囲外は0／空に）。sanitizeItem で使う
+  const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), max) : 0; };
+  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+  // ---------- 保存と読み込み ----------
+  // 案件の形（キーの順番は固定。同期で「変更あり」と見なされないため）:
+  //  { id, title, date, console, place, memo, columns:[{id,label,sub,sepAfter,shade}], rows:[{id,no,name,line,remark,band,cells:{列id:{mark,memo}}}], notes:[{id,text}], updatedAt }
+  let idSeq = 0;
+  const newId = (p) => p + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 5);
+  // id を検証する。使えない値は作り直し、同じ id が重複したら振り直す（片方の編集でもう片方が消えるのを防ぐ）
+  function uniqId(raw, prefix, seen){
+    const s = raw === undefined || raw === null ? '' : String(raw);
+    let v = /^[\w-]{1,40}$/.test(s) ? s : newId(prefix);
+    const base = v; let n = 2;
+    while(seen.has(v)) v = base + '_' + (n++);
+    seen.add(v);
+    return v;
+  }
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  function sanitizeColumns(a){
+    const seen = new Set();
+    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM.cols).map((c) => ({ id: uniqId(c.id, 'c', seen), label: str(c.label, 30), sub: str(c.sub, 30), sepAfter: !!c.sepAfter, shade: !!c.shade }));
+  }
+  function sanitizeRows(a, colIds){
+    const seen = new Set();
+    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM.rows).map((r) => {
+      const cells = Object.create(null), src = isObj(r.cells) ? r.cells : {};
+      colIds.forEach((cid) => {
+        if(!own(src, cid) || !isObj(src[cid])) return;
+        const mark = MARKS.indexOf(src[cid].mark) >= 0 ? src[cid].mark : '', memo = str(src[cid].memo, 20);
+        if(mark || memo) cells[cid] = { mark: mark, memo: memo }; // 空の交点は持たない
+      });
+      return { id: uniqId(r.id, 'r', seen), no: str(r.no === undefined || r.no === null ? '' : String(r.no), 10), name: str(r.name, 40), line: str(r.line, 30), remark: str(r.remark, 60), band: BANDS.indexOf(r.band) >= 0 ? r.band : 'none', cells: cells };
+    });
+  }
+  function sanitizeNotes(a){
+    const seen = new Set();
+    return (Array.isArray(a) ? a : []).filter(isObj).slice(0, LIM.notes).map((n) => ({ id: uniqId(n.id, 'n', seen), text: str(n.text, 1000) })).filter((n) => n.text);
+  }
+  // 読み込んだ値を検証して、壊れた項目や不正な値を取り除く（端末・クラウド・ファイルに共通）
+  function sanitizeItem(x){
+    if(!isObj(x)) return null;
+    const columns = sanitizeColumns(x.columns);
+    return {
+      id: String(x.id === undefined || x.id === null || !/^[\w-]{1,40}$/.test(String(x.id)) ? newId('p') : x.id),
+      title: str(x.title, 100), date: isDate(x.date) ? x.date : '', console: str(x.console, 50), place: str(x.place, 100), memo: str(x.memo, 1000),
+      columns: columns, rows: sanitizeRows(x.rows, columns.map((c) => c.id)), notes: sanitizeNotes(x.notes),
+      updatedAt: Number.isFinite(x.updatedAt) ? Math.round(x.updatedAt) : 0
+    };
+  }
+  // 検証して、id の重複を振り直す。端末・クラウド・ファイルの読み込みはすべてこれを通す
+  function sanitizeList(arr){
+    const seen = new Set();
+    return arr.map(sanitizeItem).filter(Boolean).map((it) => {
+      let n = 2, v = it.id;
+      while(seen.has(v)) v = it.id + '_' + (n++);
+      it.id = v; seen.add(v);
+      return it;
+    });
+  }
+  let lastRaw = null;       // 最後に保存・読み込みした保存データ（古い画面の検出用）
+  let loadFailed = false;   // 保存データが壊れていて、空で起動したとき true
+  let saveLocked = false;   // 壊れたデータを退避できなかったとき true。次の保存で元データを失わないよう、保存を止める
+  // 読み込めなかった元データを別キーへ退避する（次の保存で消えないように）。日時つきで3世代まで
+  function quarantine(raw, msg){
+    try{
+      const P = STORAGE_KEY + '-corrupt';
+      const keys = Object.keys(localStorage).filter((k) => k.indexOf(P) === 0).sort();
+      let k = keys.filter((x) => localStorage.getItem(x) === raw)[0]; // 同じ内容なら書き直さない
+      if(!k){
+        k = P + '-' + Date.now();
+        localStorage.setItem(k, raw);
+        keys.concat(k).sort().slice(0, -3).forEach((x) => localStorage.removeItem(x));
+      }
+      notice(msg + '元データは「' + k + '」に退避しました。');
+    }catch(e2){
+      saveLocked = true; // 退避できないまま保存すると、元データを上書きして失う
+      notice(msg + '元データを退避できなかったため、保存を止めています。ブラウザのデータを消さず、書き出し（JSON）で控えてください。');
+    }
+  }
+  function load(){
+    let raw = null;
+    try{
+      raw = localStorage.getItem(STORAGE_KEY); lastRaw = raw;
+      const d = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(d)) throw new Error('形式が正しくありません');
+      items = sanitizeList(d);
+      // 配列は読めたが、中身が検証で落ちたとき（黙って消えて、次の保存で確定するのを防ぐ）
+      if(d.length && items.length < d.length){
+        if(!items.length) loadFailed = true;
+        quarantine(raw, '保存データの一部（' + (d.length - items.length) + '件）を読み込めませんでした。');
+      }else{
+        // 件数は同じでも、値が補正された（長い文字の切り詰め・不正な値の除去など）ときも、元データを退避して知らせる。
+        // sanitizeItem が返すキーのうち、元データにあって値が変わったものを数える（id の振り直しは数えない）
+        const fixed = d.filter((x) => { const n = sanitizeItem(x); return n && Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(n[k])); }).length;
+        if(fixed) quarantine(raw, '保存データの一部（' + fixed + '件）の値を補正して読み込みました。');
+      }
+    }catch(e){
+      items = []; loadFailed = true;
+      if(raw) quarantine(raw, '保存データを読み込めませんでした。');
+    }
+  }
+  // 保存できたら true。失敗時は警告を出して false（クラウドへは知らせない）
+  function save(){
+    if(saveLocked){ notice('元データを退避できていないため、保存を止めています。書き出し（JSON）で控えてください。'); return false; }
+    try{
+      // 別のタブが先に保存していたら、上書きせずに最新を取り込む（storage イベントが届く前の短い間の上書きを防ぐ）
+      const cur = localStorage.getItem(STORAGE_KEY);
+      if(cur !== null && lastRaw !== null && cur !== lastRaw){ adoptStored(cur); return false; }
+      const s = JSON.stringify(items);
+      localStorage.setItem(STORAGE_KEY, s); lastRaw = s;
+    }catch(e){
+      notice('端末に保存できませんでした。このまま閉じると変更が失われます。書き出し（JSON）で保存してください。');
+      return false;
+    }
+    if(cloud) cloud.notifyChanged(); // 端末へ保存した直後に必ず呼ぶ
+    return true;
+  }
+
+  // 別のタブで保存されたら最新の内容に更新する（古い画面のまま上書きして消すのを防ぐ）
+  function adoptStored(raw){
+    if(raw === null) return; // 別のタブがデータを消した場合は、空のまま取り込まない
+    try{
+      const d = JSON.parse(raw);
+      if(!Array.isArray(d)) return;
+      lastRaw = raw;
+      items = sanitizeList(d);
+      clearUndo();
+      render();
+      toast('別のタブでデータが更新されたため、最新の内容に更新しました。');
+    }catch(err){ /* 壊れた値は無視 */ }
+  }
+  window.addEventListener('storage', (e) => { if(e.key === STORAGE_KEY) adoptStored(e.newValue); });
+  // 凍結・キャッシュ復帰したタブは storage イベントを受け取れないため、戻ったときに見比べる
+  function checkStale(){
+    let cur = null;
+    try{ cur = localStorage.getItem(STORAGE_KEY); }catch(e){ return; }
+    if(cur && lastRaw !== null && cur !== lastRaw) adoptStored(cur);
+  }
+  window.addEventListener('pageshow', (e) => { if(e.persisted) checkStale(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) checkStale(); });
+
+  // ---------- 画面 ----------
+  // 消えない通知（警告など。閉じるまで残る）
+  function notice(msg){ $('#noticeMsg').textContent = msg; $('#notice').hidden = false; }
+  $('#noticeClose').addEventListener('click', () => { $('#notice').hidden = true; });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const curP = () => items.find((p) => p.id === view.pid) || null;
+  const markText = (m) => (m === 'o' ? '○' : m === 'x' ? '×' : '');
+  const isEmptyRow = (r) => !r.name && !r.line && !r.remark && !Object.keys(r.cells).length;
+  const BAND_MARK = { gray: ['◇', '灰色の行'], blue: ['◆', '青の行'], orange: ['●', '橙の行'] };
+
+  // 案件の一部を直して保存する。直したあとは必ず sanitizeItem を通し、保存する形を1通りにそろえる
+  function patchProject(pid, fn){
+    const i = items.findIndex((p) => p.id === pid);
+    if(i < 0) return false;
+    clearUndo(); // 新しい操作をしたら、古い「元に戻す」は使えなくする
+    const copy = JSON.parse(JSON.stringify(items[i]));
+    fn(copy);
+    copy.updatedAt = Date.now();
+    return setItems(items.slice(0, i).concat(sanitizeItem(copy), items.slice(i + 1)));
+  }
+  // 「元に戻す」: その案件だけを直前の状態へ戻す
+  function restoreProject(prev){
+    const i = items.findIndex((p) => p.id === prev.id);
+    const next = i < 0 ? items.concat(prev) : items.slice(0, i).concat(prev, items.slice(i + 1));
+    if(setItems(next)) render();
+  }
+
+  // ---------- 描画 ----------
+  function render(){
+    if(view.pid && !curP()) view.pid = null; // 別の端末で消された案件を開いたままにしない
+    const p = curP();
+    $('#home').hidden = !!p; $('#proj').hidden = !p;
+    document.querySelector('main').classList.toggle('wide', !!p);
+    if(!p){ renderHome(); return; }
+    $('#ptitle').textContent = p.title || '（無題）';
+    document.querySelectorAll('.tabb').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.tab === view.tab)); });
+    ['matrix', 'notes', 'info'].forEach((t) => { $('#tab-' + t).hidden = view.tab !== t; });
+    if(view.tab === 'matrix') renderMatrix(p); else if(view.tab === 'notes') renderNotes(p); else renderInfo(p);
+  }
+  function renderHome(){
+    const ul = $('#plist');
+    if(!items.length){ ul.innerHTML = '<li class="empty" style="justify-content:center">まだ案件がありません。上の欄にタイトルを入れて追加してください。</li>'; return; }
+    const list = items.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt - a.updatedAt));
+    ul.innerHTML = list.map((p) =>
+      '<li class="pcard" data-id="' + esc(p.id) + '"><button type="button" class="open"><span class="ttl">' + esc(p.title || '（無題）') + '</span>' +
+      '<span class="soft">' + esc([p.date, p.console, p.place].filter(Boolean).join('　／　') || '日付・卓名は未入力') + '　行' + p.rows.length + '・列' + p.columns.length + '</span></button>' +
+      '<button type="button" class="dup" aria-label="コピー: ' + esc(p.title || '無題') + '">コピー</button>' +
+      '<button class="del" type="button" aria-label="削除: ' + esc(p.title || '無題') + '">削除</button></li>'
+    ).join('');
+  }
+  function renderMatrix(p){
+    const wrap = $('#mwrap'), sl = wrap.scrollLeft, st = wrap.scrollTop;
+    const cols = p.columns;
+    const used = p.rows.filter((r) => !isEmptyRow(r)).length;
+    document.querySelectorAll('.chip').forEach((b) => {
+      b.setAttribute('aria-pressed', String(view.filter === b.dataset.f));
+      b.textContent = (b.dataset.f === 'used' ? '使用中 ' + used : '空き ' + (p.rows.length - used));
+    });
+    $('#modeMark').setAttribute('aria-pressed', String(view.mode === 'mark'));
+    $('#modeMemo').setAttribute('aria-pressed', String(view.mode === 'memo'));
+    let rows = p.rows;
+    if(view.filter === 'used') rows = rows.filter((r) => !isEmptyRow(r));
+    else if(view.filter === 'empty') rows = rows.filter(isEmptyRow);
+    const cc = (c) => (c.shade ? ' shade' : '') + (c.sepAfter ? ' sep' : '');
+    const head = '<thead><tr><th class="s s1"><span class="hd">No</span></th><th class="s s2"><span class="hd">名前</span></th><th class="s s3"><span class="hd">回線</span></th><th class="s s4"><span class="hd">備考</span></th>' +
+      cols.map((c) => '<th class="c' + cc(c) + '"><button type="button" class="colhead" data-c="' + esc(c.id) + '" aria-label="列を編集: ' + esc(c.label || '名前なし') + '">' +
+        (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '<span>' + esc(c.label || '（名前なし）') + '</span></button></th>').join('') + '</tr></thead>';
+    const fc = view.focus; let firstCell = true;
+    const body = '<tbody>' + rows.map((r) => {
+      const bm = BAND_MARK[r.band];
+      const cells = cols.map((c) => {
+        const x = r.cells[c.id], mk = x ? x.mark : '', mm = x ? x.memo : '';
+        const isFocus = fc && fc.r === r.id && fc.c === c.id;
+        const tab = isFocus || (!fc && firstCell) ? '0' : '-1'; firstCell = false;
+        return '<td class="c' + cc(c) + '"><button type="button" class="cellb" tabindex="' + tab + '" data-r="' + esc(r.id) + '" data-c="' + esc(c.id) + '" aria-label="' +
+          esc((r.name || ('No.' + r.no)) + '、' + (c.label || '列') + '：' + (markText(mk) || '空欄') + (mm ? '、メモ ' + mm : '')) + '">' +
+          '<span class="mk' + (mk === 'x' ? ' x' : '') + '" aria-hidden="true">' + markText(mk) + '</span>' + (mm ? '<span class="mm" aria-hidden="true">' + esc(mm) + '</span>' : '') + '</button></td>';
+      }).join('');
+      return '<tr data-r="' + esc(r.id) + '" class="b-' + r.band + (isEmptyRow(r) ? ' dim' : '') + '">' +
+        '<td class="s s1 no">' + (bm ? '<span class="bm" aria-hidden="true">' + bm[0] + '</span><span class="vh">' + bm[1] + '</span>' : '') + esc(r.no) + '</td>' +
+        '<td class="s s2"><button type="button" class="rowopen" data-r="' + esc(r.id) + '" aria-label="行を編集: ' + esc(r.name || ('No.' + r.no)) + '">' + (r.name ? esc(r.name) : '<span>（空き）</span>') + '</button></td>' +
+        '<td class="s s3 txt">' + esc(r.line) + '</td><td class="s s4 txt">' + esc(r.remark) + '</td>' + cells + '</tr>';
+    }).join('') + '</tbody>';
+    wrap.innerHTML = '<table class="mt">' + head + body + '</table>';
+    wrap.scrollLeft = sl; wrap.scrollTop = st;
+    const em = $('#mempty');
+    em.hidden = rows.length > 0;
+    em.textContent = p.rows.length ? '条件に合う行がありません。' : '行がありません。「＋行」で追加してください。';
+    if(fc){ const t = wrap.querySelector('.cellb[data-r="' + CSS.escape(fc.r) + '"][data-c="' + CSS.escape(fc.c) + '"]'); if(t) t.focus({ preventScroll: true }); }
+  }
+  function renderNotes(p){
+    const ul = $('#nlist');
+    if(!p.notes.length){ ul.innerHTML = '<li class="empty" style="justify-content:center">注意書きはまだありません</li>'; return; }
+    ul.innerHTML = p.notes.map((n, i) =>
+      '<li class="nitem" data-id="' + esc(n.id) + '"><div class="pre">' + esc(n.text) + '</div><div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button type="button" data-a="edit">編集</button>' +
+      '<button type="button" data-a="up" aria-label="上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button type="button" data-a="down" aria-label="下へ"' + (i === p.notes.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button type="button" data-a="del" class="danger">削除</button></div></li>').join('');
+  }
+  function renderInfo(p){
+    $('#iTitle').value = p.title; $('#iDate').value = p.date; $('#iConsole').value = p.console; $('#iPlace').value = p.place; $('#iMemo').value = p.memo;
+    $('#infoErr').textContent = '';
+  }
+
+  // ---------- 案件一覧の操作 ----------
+  function defaultColumns(){
+    const cols = [];
+    for(let i = 1; i <= 8; i++) cols.push({ id: newId('c'), label: 'AUX' + (i < 10 ? '0' : '') + i, sub: '', sepAfter: i === 8, shade: false });
+    cols.push({ id: newId('c'), label: 'PGM1', sub: '', sepAfter: false, shade: false }, { id: newId('c'), label: 'PGM2', sub: '', sepAfter: false, shade: false });
+    return cols;
+  }
+  function newProject(title){
+    const rows = [];
+    for(let i = 1; i <= 48; i++) rows.push({ id: newId('r'), no: String(i), name: '', line: '', remark: '', band: 'none', cells: {} });
+    return sanitizeItem({ id: newId('p'), title: title, date: todayISO(), console: '', place: '', memo: '', columns: defaultColumns(), rows: rows, notes: [], updatedAt: Date.now() });
+  }
+  // 案件のコピー: 列・行・交点は引き継ぎ、日付・メモ・注意書きは空にする。id はすべて作り直す
+  function cloneProject(p){
+    const cmap = {}; p.columns.forEach((c) => { cmap[c.id] = newId('c'); });
+    const cols = p.columns.map((c) => Object.assign({}, c, { id: cmap[c.id] }));
+    const rows = p.rows.map((r) => {
+      const cells = {}; Object.keys(r.cells).forEach((k) => { cells[cmap[k]] = r.cells[k]; });
+      return Object.assign({}, r, { id: newId('r'), cells: cells });
+    });
+    return sanitizeItem({ id: newId('p'), title: ((p.title || '無題') + '（コピー）').slice(0, 100), date: '', console: p.console, place: p.place, memo: '', columns: cols, rows: rows, notes: [], updatedAt: Date.now() });
+  }
+  $('#addForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const np = newProject($('#addTitle').value.trim().slice(0, 100) || '無題');
+    if(!setItems(items.concat(np))) return;
+    $('#addTitle').value = '';
+    view.pid = np.id; view.tab = 'matrix'; view.filter = null; view.mode = 'mark'; view.focus = null;
+    render(); window.scrollTo(0, 0);
+  });
+  $('#plist').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-id]');
+    if(!li) return;
+    const p = items.find((x) => x.id === li.dataset.id);
+    if(!p) return;
+    if(e.target.closest('.open')){
+      view.pid = p.id; view.tab = 'matrix'; view.filter = null; view.mode = 'mark'; view.focus = null;
+      render(); window.scrollTo(0, 0);
+    }else if(e.target.closest('.dup')){
+      if(!setItems(items.concat(cloneProject(p)))) return;
+      render(); toast('コピーしました（日付・メモ・注意書きは空です）');
+    }else if(e.target.closest('.del')){
+      askConfirm('案件「' + (p.title || '無題') + '」を削除します。よろしいですか？', '削除する', '戻る').then((ok) => {
+        if(!ok) return;
+        const i = items.findIndex((x) => x.id === p.id);
+        if(i < 0 || !setItems(items.filter((x) => x.id !== p.id))) return;
+        render();
+        toast('削除しました', () => { if(!items.some((x) => x.id === p.id)){ const at = Math.min(i, items.length); if(setItems(items.slice(0, at).concat(p, items.slice(at)))) render(); } });
+      });
+    }
+  });
+  $('#backBtn').addEventListener('click', () => { view.pid = null; view.focus = null; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('.tabb').forEach((b) => b.addEventListener('click', () => { view.tab = b.dataset.tab; render(); }));
+
+  // ---------- 入力表の操作 ----------
+  function cycleMark(rid, cid){
+    const p = curP(); if(!p) return;
+    patchProject(p.id, (q) => {
+      const r = q.rows.find((x) => x.id === rid); if(!r) return;
+      const cur = (r.cells && r.cells[cid]) || { mark: '', memo: '' };
+      r.cells = r.cells || {};
+      r.cells[cid] = { mark: cur.mark === '' ? 'o' : cur.mark === 'o' ? 'x' : '', memo: cur.memo || '' };
+    });
+    render();
+  }
+  $('#modeMark').addEventListener('click', () => { view.mode = 'mark'; render(); });
+  $('#modeMemo').addEventListener('click', () => { view.mode = 'memo'; render(); });
+  document.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { view.filter = view.filter === b.dataset.f ? null : b.dataset.f; render(); }));
+  $('#mwrap').addEventListener('click', (e) => {
+    const cell = e.target.closest('.cellb');
+    if(cell){
+      view.focus = { r: cell.dataset.r, c: cell.dataset.c };
+      if(view.mode === 'memo') openMemoDlg(cell.dataset.r, cell.dataset.c); else cycleMark(cell.dataset.r, cell.dataset.c);
+      return;
+    }
+    const ch = e.target.closest('.colhead');
+    if(ch){ openColDlg(ch.dataset.c); return; }
+    const td = e.target.closest('td.s');
+    if(td){ const tr = td.closest('tr[data-r]'); if(tr) openRowDlg(tr.dataset.r); }
+  });
+  // 矢印キーで交点の間を移動する（交点が多いので、Tab は先頭の1つだけ止まる）
+  $('#mwrap').addEventListener('keydown', (e) => {
+    const t = e.target.closest && e.target.closest('.cellb');
+    if(!t || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) < 0) return;
+    const tr = t.closest('tr'), td = t.closest('td');
+    const ci = [...tr.querySelectorAll('.cellb')].indexOf(t);
+    let row = tr, c = ci;
+    if(e.key === 'ArrowUp') row = tr.previousElementSibling; else if(e.key === 'ArrowDown') row = tr.nextElementSibling;
+    else if(e.key === 'ArrowLeft') c = ci - 1; else c = ci + 1;
+    const tgt = row && row.querySelectorAll('.cellb')[c];
+    if(!tgt) return;
+    e.preventDefault();
+    t.tabIndex = -1; tgt.tabIndex = 0; tgt.focus();
+    view.focus = { r: tgt.dataset.r, c: tgt.dataset.c };
+    void td;
+  });
+
+  // ---------- 入力欄を持つ画面（<dialog>）の共通 ----------
+  // 開いた時点の入力値を覚え、Esc・キャンセルで入力が変わっていたら確認する
+  const snaps = new Map();
+  const formState = (d) => JSON.stringify([...d.querySelectorAll('input,select,textarea')].map((x) => (x.type === 'checkbox' ? x.checked : x.value)));
+  function openForm(d){ snaps.set(d, formState(d)); d.showModal(); }
+  async function tryClose(d){
+    if(formState(d) === snaps.get(d) || await askConfirm('入力した内容は保存されません。閉じますか？', '閉じる', '編集に戻る')) d.close();
+  }
+  document.querySelectorAll('dialog.dlg').forEach((d) => {
+    d.addEventListener('cancel', (e) => { e.preventDefault(); if(d.id !== 'prevDlg') tryClose(d); else d.close(); });
+    d.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => tryClose(d)));
+  });
+  const showErr = (sel, msg, focusSel) => { $(sel).textContent = msg; if(focusSel) $(focusSel).focus(); };
+
+  // ---------- 行の編集 ----------
+  const ed = { rid: null, cid: null, nid: null, mr: null, mc: null };
+  function refreshDatalists(){
+    const nm = new Set(), ln = new Set();
+    items.forEach((p) => p.rows.forEach((r) => { if(r.name) nm.add(r.name); if(r.line) ln.add(r.line); }));
+    const opt = (s) => [...s].sort((a, b) => a.localeCompare(b, 'ja', { numeric: true })).slice(0, 300).map((v) => '<option value="' + esc(v) + '">').join('');
+    $('#dlNames').innerHTML = opt(nm); $('#dlLines').innerHTML = opt(ln);
+  }
+  function nextNo(p){ let m = 0; p.rows.forEach((r) => { if(/^\d{1,6}$/.test(r.no) && Number(r.no) > m) m = Number(r.no); }); return String(m + 1); }
+  function openRowDlg(rid){
+    const p = curP(); if(!p) return;
+    const r = rid ? p.rows.find((x) => x.id === rid) : null;
+    if(rid && !r) return;
+    ed.rid = r ? r.id : null;
+    $('#rowDlgTtl').textContent = r ? '行を編集' : '行を追加';
+    $('#rNo').value = r ? r.no : nextNo(p); $('#rName').value = r ? r.name : ''; $('#rLine').value = r ? r.line : '';
+    $('#rRemark').value = r ? r.remark : ''; $('#rBand').value = r ? r.band : 'none';
+    $('#rowErr').textContent = ''; $('#rExtra').hidden = !r;
+    refreshDatalists(); openForm($('#rowDlg')); $('#rName').focus();
+  }
+  $('#addRowBtn').addEventListener('click', () => openRowDlg(null));
+  $('#rowForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP();
+    if(!p){ $('#rowDlg').close(); return; }
+    const v = { no: str($('#rNo').value, 10), name: str($('#rName').value, 40), line: str($('#rLine').value, 30), remark: str($('#rRemark').value, 60), band: $('#rBand').value };
+    if(ed.rid === null && p.rows.length >= LIM.rows){ showErr('#rowErr', '行は ' + LIM.rows + ' 行までです。', '#rNo'); return; }
+    let gone = false;
+    const ok = patchProject(p.id, (q) => {
+      if(ed.rid === null){ q.rows.push(Object.assign({ id: newId('r'), cells: {} }, v)); return; }
+      const r = q.rows.find((x) => x.id === ed.rid);
+      if(!r){ gone = true; return; }
+      Object.assign(r, v);
+    });
+    if(gone){ $('#rowDlg').close(); render(); toast('この行は、ほかの端末で削除されたため保存できませんでした。', null, true); return; }
+    if(!ok) return;
+    $('#rowDlg').close(); render();
+  });
+  function moveRow(dir){
+    const p = curP(); if(!p || !ed.rid) return;
+    patchProject(p.id, (q) => { const i = q.rows.findIndex((x) => x.id === ed.rid), j = i + dir; if(i < 0 || j < 0 || j >= q.rows.length) return; const t = q.rows[i]; q.rows[i] = q.rows[j]; q.rows[j] = t; });
+    render();
+  }
+  $('#rUp').addEventListener('click', () => moveRow(-1));
+  $('#rDown').addEventListener('click', () => moveRow(1));
+  $('#rCopy').addEventListener('click', () => {
+    const p = curP(); if(!p || !ed.rid) return;
+    if(p.rows.length >= LIM.rows){ showErr('#rowErr', '行は ' + LIM.rows + ' 行までです。'); return; }
+    const prev = p;
+    if(!patchProject(p.id, (q) => { const i = q.rows.findIndex((x) => x.id === ed.rid); if(i < 0) return; q.rows.splice(i + 1, 0, Object.assign({}, q.rows[i], { id: newId('r') })); })) return;
+    $('#rowDlg').close(); render(); toast('行をコピーしました（すぐ下に入っています）', () => restoreProject(prev));
+  });
+  $('#rDel').addEventListener('click', async () => {
+    const p = curP(); if(!p || !ed.rid) return;
+    const prev = p, rid = ed.rid;
+    if(!(await askConfirm('この行を削除します。よろしいですか？', '削除する', '戻る'))) return;
+    if(!patchProject(p.id, (q) => { q.rows = q.rows.filter((x) => x.id !== rid); })) return;
+    $('#rowDlg').close(); render(); toast('行を削除しました', () => restoreProject(prev));
+  });
+
+  // ---------- 列の編集 ----------
+  function openColDlg(cid){
+    const p = curP(); if(!p) return;
+    const c = cid ? p.columns.find((x) => x.id === cid) : null;
+    if(cid && !c) return;
+    ed.cid = c ? c.id : null;
+    $('#colDlgTtl').textContent = c ? '列を編集' : '列を追加';
+    $('#cLabel').value = c ? c.label : ''; $('#cSub').value = c ? c.sub : ''; $('#cSep').checked = c ? c.sepAfter : false; $('#cShade').checked = c ? c.shade : false;
+    $('#colErr').textContent = ''; $('#cExtra').hidden = !c;
+    openForm($('#colDlg')); $('#cLabel').focus();
+  }
+  $('#addColBtn').addEventListener('click', () => openColDlg(null));
+  $('#colForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP();
+    if(!p){ $('#colDlg').close(); return; }
+    const v = { label: str($('#cLabel').value, 30), sub: str($('#cSub').value, 30), sepAfter: $('#cSep').checked, shade: $('#cShade').checked };
+    if(!v.label){ showErr('#colErr', '列の名前を入力してください。', '#cLabel'); return; }
+    if(ed.cid === null && p.columns.length >= LIM.cols){ showErr('#colErr', '列は ' + LIM.cols + ' 列までです。', '#cLabel'); return; }
+    let gone = false;
+    const ok = patchProject(p.id, (q) => {
+      if(ed.cid === null){ q.columns.push(Object.assign({ id: newId('c') }, v)); return; }
+      const c = q.columns.find((x) => x.id === ed.cid);
+      if(!c){ gone = true; return; }
+      Object.assign(c, v);
+    });
+    if(gone){ $('#colDlg').close(); render(); toast('この列は、ほかの端末で削除されたため保存できませんでした。', null, true); return; }
+    if(!ok) return;
+    $('#colDlg').close(); render();
+  });
+  function moveCol(dir){
+    const p = curP(); if(!p || !ed.cid) return;
+    patchProject(p.id, (q) => { const i = q.columns.findIndex((x) => x.id === ed.cid), j = i + dir; if(i < 0 || j < 0 || j >= q.columns.length) return; const t = q.columns[i]; q.columns[i] = q.columns[j]; q.columns[j] = t; });
+    render();
+  }
+  $('#cLeft').addEventListener('click', () => moveCol(-1));
+  $('#cRight').addEventListener('click', () => moveCol(1));
+  async function setColumnMarks(mark){
+    const p = curP(); if(!p || !ed.cid) return;
+    const prev = p, cid = ed.cid, label = (p.columns.find((x) => x.id === cid) || {}).label || '';
+    if(!(await askConfirm('列「' + label + '」を、全行 ' + (mark === 'o' ? '○' : '空欄') + ' にします。この列の × やメモも置き換わります。', '実行する', '戻る'))) return;
+    if(!patchProject(p.id, (q) => { q.rows.forEach((r) => { r.cells = r.cells || {}; r.cells[cid] = { mark: mark, memo: '' }; }); })) return;
+    $('#colDlg').close(); render(); toast('列「' + label + '」を全行 ' + (mark === 'o' ? '○' : '空欄') + ' にしました', () => restoreProject(prev));
+  }
+  $('#cAllO').addEventListener('click', () => setColumnMarks('o'));
+  $('#cAllClr').addEventListener('click', () => setColumnMarks(''));
+  $('#cDel').addEventListener('click', async () => {
+    const p = curP(); if(!p || !ed.cid) return;
+    const prev = p, cid = ed.cid, label = (p.columns.find((x) => x.id === cid) || {}).label || '';
+    if(!(await askConfirm('列「' + label + '」を削除します。この列の ○× とメモも消えます。', '削除する', '戻る'))) return;
+    if(!patchProject(p.id, (q) => { q.columns = q.columns.filter((x) => x.id !== cid); })) return;
+    $('#colDlg').close(); render(); toast('列を削除しました', () => restoreProject(prev));
+  });
+
+  // ---------- 交点のメモ ----------
+  function openMemoDlg(rid, cid){
+    const p = curP(); if(!p) return;
+    const r = p.rows.find((x) => x.id === rid), c = p.columns.find((x) => x.id === cid);
+    if(!r || !c) return;
+    ed.mr = rid; ed.mc = cid;
+    $('#memoWhere').textContent = (r.name || ('No.' + r.no)) + ' × ' + (c.label || '列');
+    $('#mMemo').value = (r.cells[cid] && r.cells[cid].memo) || '';
+    openForm($('#memoDlg')); $('#mMemo').focus();
+  }
+  $('#memoForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP();
+    if(!p){ $('#memoDlg').close(); return; }
+    const memo = str($('#mMemo').value, 20);
+    if(!patchProject(p.id, (q) => {
+      const r = q.rows.find((x) => x.id === ed.mr); if(!r) return;
+      r.cells = r.cells || {};
+      r.cells[ed.mc] = { mark: (r.cells[ed.mc] && r.cells[ed.mc].mark) || '', memo: memo };
+    })) return;
+    $('#memoDlg').close(); render();
+  });
+
+  // ---------- 注意書き ----------
+  $('#noteForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP(), text = str($('#noteText').value, 1000);
+    if(!p || !text) return;
+    if(p.notes.length >= LIM.notes){ toast('注意書きは ' + LIM.notes + ' 件までです。', null, true); return; }
+    if(!patchProject(p.id, (q) => { q.notes.push({ id: newId('n'), text: text }); })) return;
+    $('#noteText').value = ''; render();
+  });
+  $('#nlist').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-id]'), b = e.target.closest('button[data-a]'), p = curP();
+    if(!li || !b || !p) return;
+    const nid = li.dataset.id, a = b.dataset.a, prev = p;
+    if(a === 'edit'){
+      const n = p.notes.find((x) => x.id === nid); if(!n) return;
+      ed.nid = nid; $('#nEdit').value = n.text; $('#noteErr').textContent = ''; openForm($('#noteDlg')); $('#nEdit').focus();
+    }else if(a === 'up' || a === 'down'){
+      patchProject(p.id, (q) => { const i = q.notes.findIndex((x) => x.id === nid), j = i + (a === 'up' ? -1 : 1); if(i < 0 || j < 0 || j >= q.notes.length) return; const t = q.notes[i]; q.notes[i] = q.notes[j]; q.notes[j] = t; });
+      render();
+    }else if(a === 'del'){
+      askConfirm('この注意書きを削除します。よろしいですか？', '削除する', '戻る').then((ok) => {
+        if(!ok) return;
+        if(!patchProject(p.id, (q) => { q.notes = q.notes.filter((x) => x.id !== nid); })) return;
+        render(); toast('注意書きを削除しました', () => restoreProject(prev));
+      });
+    }
+  });
+  $('#noteEditForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = curP(), text = str($('#nEdit').value, 1000);
+    if(!p){ $('#noteDlg').close(); return; }
+    if(!text){ showErr('#noteErr', '内容を入力してください。削除するときは、一覧の「削除」を使います。', '#nEdit'); return; }
+    let gone = false;
+    if(!patchProject(p.id, (q) => { const n = q.notes.find((x) => x.id === ed.nid); if(!n) gone = true; else n.text = text; })) return;
+    $('#noteDlg').close(); render();
+    if(gone) toast('この注意書きは、ほかの端末で削除されたため保存できませんでした。', null, true);
+  });
+
+  // ---------- 情報 ----------
+  ['#iTitle', '#iDate', '#iConsole', '#iPlace', '#iMemo'].forEach((sel) => $(sel).addEventListener('change', () => {
+    const p = curP(); if(!p) return;
+    const dEl = $('#iDate');
+    if(dEl.validity.badInput || (dEl.value && !isDate(dEl.value))){ showErr('#infoErr', '中継日が正しくありません。', '#iDate'); return; }
+    $('#infoErr').textContent = '';
+    patchProject(p.id, (q) => { q.title = $('#iTitle').value; q.date = dEl.value; q.console = $('#iConsole').value; q.place = $('#iPlace').value; q.memo = $('#iMemo').value; });
+    $('#ptitle').textContent = (curP() || {}).title || '（無題）';
+  }));
+
+  // ---------- 印刷とプレビュー（A4横） ----------
+  function buildPrintHtml(p, skipEmpty){
+    const cols = p.columns, cc = (c) => (c.shade ? ' shade' : '') + (c.sepAfter ? ' sep' : '');
+    const meta = [p.date, p.console, p.place].filter(Boolean).join('　／　');
+    const head = '<thead><tr><th class="nw">No</th><th class="l">名前</th><th class="l">回線</th><th class="l">備考</th>' +
+      cols.map((c) => '<th class="' + cc(c).trim() + '">' + (c.sub ? '<small>' + esc(c.sub) + '</small><br>' : '') + esc(c.label).replace(/\(/g, '<wbr>(') + '</th>').join('') + '</tr></thead>'; // ( の前で折り返せるようにする
+    // 左の4列は幅を決め、残りを送り先の列で分ける（名前が細く折り返されないように）
+    const cg = '<colgroup><col style="width:9mm"><col style="width:34mm"><col style="width:28mm"><col style="width:26mm">' + cols.map(() => '<col>').join('') + '</colgroup>';
+    const rows = skipEmpty ? p.rows.filter((r) => !isEmptyRow(r)) : p.rows;
+    const body = rows.map((r) => '<tr class="b-' + r.band + '"><td class="nw">' + esc(r.no) + '</td><td class="l">' + esc(r.name) + '</td><td class="l">' + esc(r.line) + '</td><td class="l">' + esc(r.remark) + '</td>' +
+      cols.map((c) => { const x = r.cells[c.id]; return '<td class="' + cc(c).trim() + '">' + (x ? markText(x.mark) + (x.memo ? ' <span class="mm">' + esc(x.memo) + '</span>' : '') : '') + '</td>'; }).join('') + '</tr>').join('');
+    const notes = p.notes.length ? '<div class="pnotes"><h3>注意書き</h3><ul>' + p.notes.map((n) => '<li>' + esc(n.text) + '</li>').join('') + '</ul></div>' : '';
+    return '<div class="ph"><h2>' + esc(p.title || '（無題）') + '</h2>' + (meta ? '<p class="pmeta">' + esc(meta) + '</p>' : '') + '</div><table class="ptab">' + cg + head + '<tbody>' + body + '</tbody></table>' + notes;
+  }
+  function buildPrintArea(){ const p = curP(); $('#printArea').innerHTML = p ? buildPrintHtml(p, view.skipEmpty) : ''; }
+  window.addEventListener('beforeprint', buildPrintArea);
+  // 1ページに収まらないときは、ページごとの用紙に分ける（A4横: 中身の高さ 210mm−余白24mm）。見出し行は各ページに付ける
+  function paginatePreview(){
+    const box = $('#prevBody'), page = box.querySelector('.prevpage'), tbl = page && page.querySelector('table');
+    if(!tbl) return;
+    const mm = page.getBoundingClientRect().width / 297, avail = 186 * mm;
+    const cg = tbl.querySelector('colgroup') ? tbl.querySelector('colgroup').outerHTML : '', head = tbl.tHead, headH = head.getBoundingClientRect().height, ph = page.querySelector('.ph'), notes = page.querySelector('.pnotes');
+    const rows = [...tbl.tBodies[0].rows], hs = rows.map((r) => r.getBoundingClientRect().height);
+    const topH = ph ? ph.getBoundingClientRect().height + 6 : 0, noteH = notes ? notes.getBoundingClientRect().height + 8 : 0;
+    const pages = [[]]; let used = topH + headH;
+    rows.forEach((r, i) => {
+      let cur = pages[pages.length - 1];
+      if(used + hs[i] > avail && cur.length){ pages.push([]); cur = pages[pages.length - 1]; used = headH; }
+      cur.push(r); used += hs[i];
+    });
+    const notesAlone = notes && used + noteH > avail;
+    const n = pages.length + (notesAlone ? 1 : 0), h = Math.round(210 * mm);
+    const sec = (inner) => '<section class="prevtable prevpage" style="min-height:' + h + 'px">' + inner + '</section>';
+    box.innerHTML = pages.map((rs, i) => '<div class="pgcap">' + (i + 1) + ' / ' + n + ' ページ</div>' + sec((i === 0 && ph ? ph.outerHTML : '') +
+      '<table class="ptab">' + cg + head.outerHTML + '<tbody>' + rs.map((r) => r.outerHTML).join('') + '</tbody></table>' + (i === pages.length - 1 && notes && !notesAlone ? notes.outerHTML : ''))).join('') +
+      (notesAlone ? '<div class="pgcap">' + n + ' / ' + n + ' ページ</div>' + sec(notes.outerHTML) : '');
+  }
+  function openPreview(){
+    const p = curP(); if(!p) return;
+    $('#prevSkip').checked = view.skipEmpty;
+    $('#prevBody').innerHTML = '<section class="prevtable prevpage">' + buildPrintHtml(p, view.skipEmpty) + '</section>';
+    if(!$('#prevDlg').open) $('#prevDlg').showModal();
+    paginatePreview();
+  }
+  $('#prevBtn').addEventListener('click', openPreview);
+  $('#prevSkip').addEventListener('change', () => { view.skipEmpty = $('#prevSkip').checked; openPreview(); });
+  $('#prevPrint').addEventListener('click', () => { buildPrintArea(); window.print(); });
+  $('#prevClose').addEventListener('click', () => $('#prevDlg').close());
+
+  // ---------- 元に戻す（トースト） ----------
+  // 保存して items を入れ替える。保存できなければ元に戻して false（警告は save() が出す）
+  function setItems(next){
+    const before = items;
+    items = next;
+    if(!save()){ items = before; return false; }
+    loadFailed = false; // 正常に保存できたので、「破損で空になった」状態は終わり
+    return true;
+  }
+  let toastTimer = null;
+  const toastEl = $('#toast');
+  function hideToast(){
+    toastEl.classList.remove('show');
+    try{ if(toastEl.hidePopover && toastEl.matches(':popover-open')) toastEl.hidePopover(); }catch(e){}
+  }
+  // important: 警告など、読む時間が要るメッセージ（長く出す）。<dialog> を使うアプリでも隠れないよう、popover の最前面の層に出す
+  function toast(msg, undo, important){
+    $('#toastMsg').textContent = msg;
+    undoFn = undo || null;
+    $('#toastUndo').style.display = undo ? '' : 'none';
+    toastEl.classList.add('show');
+    try{ if(toastEl.showPopover && !toastEl.matches(':popover-open')) toastEl.showPopover(); }catch(e){}
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, important ? 30000 : 6000);
+  }
+  // 外部の更新（他タブ・クラウド）が入ったら、古い「元に戻す」は使えなくする
+  function clearUndo(){
+    if(undoFn){ undoFn = null; hideToast(); }
+  }
+  $('#toastUndo').addEventListener('click', () => {
+    if(undoFn) undoFn();
+    undoFn = null;
+    hideToast();
+  });
+  toastEl.addEventListener('click', (e) => { if(!e.target.closest('button')) hideToast(); });
+  $('#toastClose').addEventListener('click', () => { undoFn = null; hideToast(); });
+
+  // ---------- 確認画面（標準の confirm の代わり） ----------
+  // 押したボタンが ok なら true。安全な方（戻る）に初期フォーカスを置く
+  function askConfirm(msg, okLabel, noLabel){
+    return new Promise((resolve) => {
+      const d = $('#cfm');
+      $('#cfmMsg').textContent = msg; $('#cfmOk').textContent = okLabel; $('#cfmNo').textContent = noLabel || 'キャンセル';
+      d.returnValue = 'no';
+      d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true });
+      d.showModal(); $('#cfmNo').focus();
+    });
+  }
+
+  // ---------- 書き出し・読み込み（バックアップ用） ----------
+  function exportJson(prefix){
+    const blob = new Blob([JSON.stringify({ app: APP_NAME, items: items })], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mixer-app-' + (prefix || '') + todayISO() + '.json'; // ★ファイル名の頭を変える
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('#exportBtn').addEventListener('click', () => exportJson());
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    try{
+      const d = JSON.parse(await file.text());
+      if(!d || !Array.isArray(d.items)) throw new Error('形式が違います');
+      // 他のアプリのバックアップや、別形式のファイルを取り込まない
+      if(d.app !== undefined && d.app !== APP_NAME) throw new Error('このアプリのバックアップではありません');
+      if(d.items.length && !d.items.some((x) => x && Array.isArray(x.rows))) throw new Error('形式が違います');
+      const next = sanitizeList(d.items);
+      let msg = '現在のデータ（' + items.length + '件）を、読み込んだ ' + next.length + ' 件に置き換えます。よろしいですか？';
+      if(!next.length && items.length) msg = '【注意】ファイルは0件です。現在の' + items.length + '件がすべて消えます。 ' + msg;
+      else if(items.length >= 5 && next.length < items.length / 2) msg = '【注意】ファイルの件数が現在の半分未満です。 ' + msg;
+      if(!(await askConfirm(msg, '置き換える', 'やめる'))) return;
+      // 置き換える前のデータを退避する（日時つきで3世代まで）。あわせてJSONも自動で保存する
+      try{
+        const cur = localStorage.getItem(STORAGE_KEY);
+        if(cur){
+          localStorage.setItem(STORAGE_KEY + '-prev-' + Date.now(), cur);
+          Object.keys(localStorage).filter((k) => k.indexOf(STORAGE_KEY + '-prev-') === 0).sort().slice(0, -3).forEach((k) => localStorage.removeItem(k));
+        }
+      }catch(e2){ /* 退避できなくても、JSONの自動保存で守る */ }
+      exportJson('取り込み前-');
+      const before = items;
+      if(!setItems(next)) return;
+      render();
+      toast('読み込みました', () => { if(setItems(before)) render(); });
+    }catch(err){
+      toast('読み込めませんでした: ' + err.message);
+    }
+  });
+
+  // ---------- 表示の切り替え（自動 → ライト → ダーク） ----------
+  const THEME_NEXT = { auto:'light', light:'dark', dark:'auto' };
+  const THEME_LABEL = { auto:'◐ 自動', light:'☀ ライト', dark:'☾ ダーク' };
+  function getTheme(){
+    try{ const t = localStorage.getItem(THEME_KEY); return (t === 'light' || t === 'dark') ? t : 'auto'; }
+    catch(e){ return 'auto'; }
+  }
+  function applyTheme(t){
+    if(t === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+    $('#themeBtn').textContent = THEME_LABEL[t];
+    $('#themeBtn').setAttribute('aria-label', '表示の切り替え（現在: ' + THEME_LABEL[t].slice(2) + '。押すと' + THEME_LABEL[THEME_NEXT[t]].slice(2) + '）');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      const dark = (m.getAttribute('media') || '').indexOf('dark') >= 0;
+      m.setAttribute('content', t === 'light' ? '#F4F5F7' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#F4F5F7')));
+    });
+  }
+  $('#themeBtn').addEventListener('click', () => {
+    const next = THEME_NEXT[getTheme()];
+    try{ localStorage.setItem(THEME_KEY, next); }catch(e){ /* 保存できなくても表示は切り替える */ }
+    applyTheme(next);
+  });
+  applyTheme(getTheme());
+
+  // ---------- オフライン対応（PWA） ----------
+  if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+    navigator.serviceWorker.register('mixer-sw.js').catch(() => {}); // ★ファイル名を変える
+  }
+
+  load();
+  render();
+
+  // ---------- クラウド同期（cloud-sync.js） ----------
+  function startCloud(){
+    if(!window.CloudSync) return;
+    cloud = CloudSync.init({
+      appName: APP_NAME,
+      key: SYNC_KEY,
+      getData: function(){ return { items: items }; },
+      trustEmpty: function(){ return !loadFailed; }, // 破損で空になっただけなら、空をクラウドへ送らない
+      hasData: function(){ return items.length > 0; },
+      applyData: function(d){
+        if(!d || !Array.isArray(d.items)) throw new Error('データ形式が違います');
+        const next = sanitizeList(d.items);
+        // 先に端末へ保存する。失敗したら画面も古いままにして、次回の同期でやり直す
+        try{ const s = JSON.stringify(next); localStorage.setItem(STORAGE_KEY, s); lastRaw = s; }
+        catch(e){ notice('クラウドのデータを端末に保存できませんでした。'); throw e; }
+        items = next;
+        loadFailed = false;
+        clearUndo();
+        render();
+      }
+    });
+  }
+  // 同期スクリプトは defer で後から読むため、読み込みが終わってから始める（CDNが遅くても、一覧は先に出る）
+  if(document.readyState === 'complete') startCloud(); else window.addEventListener('load', startCloud);
+})();
+</script>
+</body>
+</html>

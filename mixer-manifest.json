@@ -1,0 +1,14 @@
+{
+  "name": "ミキサーアサイン表",
+  "short_name": "ミキサー表",
+  "description": "中継で使うミキサーのアサイン表（入力×送り先）を作って印刷する",
+  "start_url": "mixer-manager.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#1F4E8C",
+  "icons": [
+    { "src": "mixer-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "mixer-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
