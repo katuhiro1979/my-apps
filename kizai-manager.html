@@ -262,6 +262,7 @@
   .prevtable tr.catrow th{ background:#ddd; }
   .prevtable tr.grprow th{ background:#f2f2f2; padding-left:14px; font-weight:normal; }
   .grphead{ scroll-margin-top:140px; grid-column:1 / -1; display:flex; align-items:center; gap:10px; margin:16px 2px 6px; font-size:.875rem; font-weight:600; color:var(--ink-soft); }
+  .subhead{ grid-column:1 / -1; margin:8px 2px 4px 10px; font-size:.8125rem; font-weight:500; color:var(--ink-soft); }
   .grphead::after{ content:""; flex:1; height:1px; background:var(--line); } /* ToDoの区切りと同じ。右へ伸びる細い線 */
   .mgr .mrow{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
   .mgr .mrow input{ flex:1 1 100%; min-width:0; min-height:44px; padding:4px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
@@ -891,9 +892,12 @@
         if(!byUse && sc.cat && groupsOf(sc.cat).length && (sc.cat !== prevCat || sc.grp !== prevGrp)) body += '<tr class="grprow"><th colspan="' + cols + '">' + (sc.grp ? esc(sc.grp) : 'グループなし') + '</th></tr>';
         prevCat = sc.cat; prevGrp = sc.grp;
       }
+      let pc = null;
       body += sc.lines.map((l) => {
         const i = lineInfo(state, l);
-        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (segCat ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td>' + (showUse ? '<td>' + esc(l.use || '') + '</td>' : '') + '<td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
+        let sub = '';
+        if(byUse && headed){ if(i.cat !== pc) sub = '<tr class="grprow"><th colspan="' + cols + '">' + (i.cat ? esc(i.cat) : '未分類') + '</th></tr>'; pc = i.cat; }
+        return sub + '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (segCat ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td>' + (showUse ? '<td>' + esc(l.use || '') + '</td>' : '') + '<td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
       }).join('');
     });
     return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (segCat ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th>' + (showUse ? '<th>使用場所</th>' : '') + '<th class="nw">数量</th><th class="nw">積み込み</th><th class="nw">返却</th><th>備考</th></tr></thead><tbody>' + body +
@@ -947,7 +951,12 @@
     // カテゴリ・グループの見出しで区切る（並びはカテゴリ・グループの登録順、未分類は最後。保存されている行の順は変えない）
     secs.forEach((sc, k) => {
       if(headed) h += '<h3 class="grphead" id="sec-' + k + '">' + secLabel(sc) + '</h3>';
-      h += sc.lines.map((l, k) => lineHtml(l, headed && view.sort !== 'use', movable ? [k > 0, k < sc.lines.length - 1] : null)).join('');
+      let pc = null; // 使用場所別のときは、場所の中を、カテゴリの小見出しで区切る
+      h += sc.lines.map((l, k) => {
+        let sub = '';
+        if(view.sort === 'use'){ const c = lineInfo(state, l).cat || ''; if(c !== pc) sub = '<h4 class="subhead">' + (c ? esc(c) : '未分類') + '</h4>'; pc = c; }
+        return sub + lineHtml(l, headed && view.sort !== 'use', movable ? [k > 0, k < sc.lines.length - 1] : null);
+      }).join('');
     });
     // 印刷用の表（画面には出さない）
     h += '<div class="printonly">' + tableHtml(p) + '</div>';
