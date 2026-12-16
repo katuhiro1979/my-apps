@@ -864,6 +864,8 @@
         if(!by[u]){ const oi = uses.indexOf(u); by[u] = { cat: u, grp: '', byUse: true, ord: [oi < 0 ? 9999 : oi, 0], lines: [] }; secs.push(by[u]); }
         by[u].lines.push(l);
       });
+      // 場所の中は、カテゴリ・グループの順に並べる（カテゴリ別の並びと同じ順）
+      secs.forEach((sc) => { sc.lines = sectionsOf(sc.lines).reduce((r, s) => r.concat(s.lines), []); });
       return secs.sort((a, b) => a.ord[0] - b.ord[0]);
     }
     const info = (l) => lineInfo(state, l), ja = (a, b) => a.localeCompare(b, 'ja');
