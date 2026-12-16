@@ -855,6 +855,8 @@
     return secs.sort((a, b) => a.ord[0] - b.ord[0] || a.ord[1] - b.ord[1]);
   }
   // 並び順（画面だけの設定。保存しない）: cat=カテゴリ別、manual=手で入れ替えた順、name=名前順、place=保管場所順
+  // 使用場所別の中の小見出し: カテゴリ ・ グループ（グループのあるカテゴリで、未設定は「グループなし」）
+  const subLabel = (i) => (i.cat ? i.cat + (i.group ? ' ・ ' + i.group : (groupsOf(i.cat).length ? ' ・ グループなし' : '')) : '未分類');
   function layoutOf(lines, uses){
     if(!uses){ const cp = projById(view.projId); uses = cp && cp.uses ? cp.uses : []; }
     if(view.sort === 'cat') return sectionsOf(lines);
@@ -896,7 +898,7 @@
       body += sc.lines.map((l) => {
         const i = lineInfo(state, l);
         let sub = '';
-        if(byUse && headed){ if(i.cat !== pc) sub = '<tr class="grprow"><th colspan="' + cols + '">' + (i.cat ? esc(i.cat) : '未分類') + '</th></tr>'; pc = i.cat; }
+        if(byUse && headed){ const c = subLabel(i); if(c !== pc) sub = '<tr class="grprow"><th colspan="' + cols + '">' + esc(c) + '</th></tr>'; pc = c; }
         return sub + '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (segCat ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td>' + (showUse ? '<td>' + esc(l.use || '') + '</td>' : '') + '<td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
       }).join('');
     });
@@ -954,7 +956,7 @@
       let pc = null; // 使用場所別のときは、場所の中を、カテゴリの小見出しで区切る
       h += sc.lines.map((l, k) => {
         let sub = '';
-        if(view.sort === 'use'){ const c = lineInfo(state, l).cat || ''; if(c !== pc) sub = '<h4 class="subhead">' + (c ? esc(c) : '未分類') + '</h4>'; pc = c; }
+        if(view.sort === 'use'){ const c = subLabel(lineInfo(state, l)); if(c !== pc) sub = '<h4 class="subhead">' + esc(c) + '</h4>'; pc = c; }
         return sub + lineHtml(l, headed && view.sort !== 'use', movable ? [k > 0, k < sc.lines.length - 1] : null);
       }).join('');
     });
