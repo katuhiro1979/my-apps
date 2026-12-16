@@ -158,6 +158,10 @@
   .m-row .t{font-weight:700;}
   .m-row .c{font-size:14px;white-space:nowrap;}
   .m-sub{font-size:12.5px;color:var(--ink-soft);margin-top:2px;}
+  .oil-next{margin:12px 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface-2);font-size:13.5px;line-height:1.6;}
+  .oil-next.over{background:var(--warn-bg);color:var(--warn);}
+  .oil-next .oil-sub{display:block;font-size:12px;color:var(--ink-soft);}
+  .oil-next.over .oil-sub{color:inherit;}
   .m-note,.dl-note{white-space:pre-wrap;word-break:break-word;}
 
   .empty{padding:40px 18px;text-align:center;color:var(--ink-soft);font-size:14px;background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);}
@@ -857,6 +861,7 @@
       body='<div class="v-body" id="vb-'+esc(v.id)+'">'
         +(v.image?'<img class="v-photo" src="'+esc(v.image)+'" alt="">':'')
         +(specs?'<dl class="specs">'+specs+'</dl>':'')
+        +oilHtml(v)
         +'<div class="v-actions no-print"><button type="button" class="btn sm" data-act="oadd" data-v="'+esc(v.id)+'"><span aria-hidden="true">📏</span> 走行距離を更新</button>'
         +'<button type="button" class="btn sm" data-act="dadd" data-v="'+esc(v.id)+'">＋ 期限を追加</button>'
         +'<button type="button" class="btn sm" data-act="madd" data-v="'+esc(v.id)+'"><span aria-hidden="true">🔧</span> 整備を記録</button></div>'
@@ -1063,6 +1068,33 @@
     var cur=Number(v.odometer)||0;
     if(est<cur)est=cur;   // 現在の記録より小さくはしない
     return {est:est,perDay:perDay,n:pts.length,since:since,lastDate:last.d};
+  }
+  function addDays(s,n){var d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d);}
+  // 次のエンジンオイル交換の目安（5,000 kmか6か月の早いほう）。前回のオイル交換記録がなければ null
+  var OIL_KM=5000,OIL_DAYS=182;
+  function oilNext(v){
+    var oils=(v.maintenance||[]).filter(function(m){return m.date&&/オイル/.test(m.title)&&!/エレメント|フィルター/.test(m.title);})
+      .sort(function(a,b){return a.date<b.date?-1:1;});
+    if(!oils.length)return null;
+    var last=oils[oils.length-1],lo=Number(last.odometer)||0;
+    var e=estimateOdo(v),cur=e?e.est:(Number(v.odometer)||0);
+    var next=addDays(last.date,OIL_DAYS),left=null;
+    if(lo>0&&cur>0){
+      left=lo+OIL_KM-cur;
+      if(e&&e.perDay>0){   // 平均ペースがあるときは、距離から日付も出す
+        var byKm=addDays(ymd(new Date()),Math.max(0,Math.round(left/e.perDay)));
+        if(byKm<next)next=byKm;
+      }
+    }
+    return {date:next,left:left,last:last,est:!!e};
+  }
+  function oilHtml(v){
+    var o=oilNext(v);if(!o)return '';
+    var over=o.date<=ymd(new Date()),lk=o.last.odometer?'・'+num(o.last.odometer)+' km':'';
+    var left=o.left==null?'':(o.left>0?'（あと約'+num(Math.round(o.left/10)*10)+' km）':'（走行距離は目安を超えています）');
+    return '<p class="oil-next'+(over?' over':'')+'"><span aria-hidden="true">🛢</span> '
+      +(over?'次のオイル交換の目安を過ぎています（目安日 '+esc(o.date)+'）':'次のオイル交換の目安：<b>'+esc(o.date)+'ごろ</b>'+left)
+      +'<span class="oil-sub">前回 '+esc(o.last.date)+esc(lk)+'／5,000 kmか6か月の早いほう'+(o.est?'／走行距離は整備記録からの推測':'')+'</span></p>';
   }
   function openOdoDlg(vid){
     var v=find(vid);
