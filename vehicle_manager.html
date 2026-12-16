@@ -380,6 +380,25 @@
   </form>
 </dialog>
 
+<!-- 走行距離の更新 -->
+<dialog id="dOdo" aria-labelledby="oTitle">
+  <form id="fOdoUp" novalidate>
+    <div class="dlg-head"><h2 id="oTitle">走行距離を更新する</h2><button type="button" class="icon-btn" data-close aria-label="閉じる">✕</button></div>
+    <div class="dlg-body">
+      <p class="dlg-sub" id="oSub"></p>
+      <label class="f">現在の走行距離（km）<input id="oVal" type="number" min="0" inputmode="numeric"></label>
+      <div class="quick" id="oQuick" role="group" aria-label="現在の値から加算"></div>
+      <div class="quick" id="oEstBox" hidden><button type="button" class="btn ghost sm" id="oEst">整備記録から推測して入れる</button></div>
+      <p class="hint" id="oHint"></p>
+    </div>
+    <p class="err" id="oErr" role="alert"></p>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" data-close>キャンセル</button>
+      <button type="submit" class="btn primary">更新する</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 整備の記録・編集 -->
 <dialog id="dMaint" aria-labelledby="mTitleH">
   <form id="fMaint" novalidate>
@@ -838,7 +857,8 @@
       body='<div class="v-body" id="vb-'+esc(v.id)+'">'
         +(v.image?'<img class="v-photo" src="'+esc(v.image)+'" alt="">':'')
         +(specs?'<dl class="specs">'+specs+'</dl>':'')
-        +'<div class="v-actions no-print"><button type="button" class="btn sm" data-act="dadd" data-v="'+esc(v.id)+'">＋ 期限を追加</button>'
+        +'<div class="v-actions no-print"><button type="button" class="btn sm" data-act="oadd" data-v="'+esc(v.id)+'"><span aria-hidden="true">📏</span> 走行距離を更新</button>'
+        +'<button type="button" class="btn sm" data-act="dadd" data-v="'+esc(v.id)+'">＋ 期限を追加</button>'
         +'<button type="button" class="btn sm" data-act="madd" data-v="'+esc(v.id)+'"><span aria-hidden="true">🔧</span> 整備を記録</button></div>'
         +'<h3 class="sec-title dl-t">期限</h3>'
         +(dlHtml?'<ul class="dl-list">'+dlHtml+'</ul>':'<p class="empty-sm dl-list">期限はまだありません。「期限を追加」から登録してください。</p>')
@@ -1027,6 +1047,64 @@
     });
   };
 
+  /* ===== 走行距離の更新（数字1つだけ入れる） ===== */
+  // 整備記録（日付と走行距離）の平均ペースから、今日の走行距離を推測する。出せないときは null
+  function estimateOdo(v){
+    var pts=(v.maintenance||[]).filter(function(m){return m.date&&Number(m.odometer)>0;})
+      .map(function(m){return {t:new Date(m.date+'T00:00:00').getTime(),o:Number(m.odometer),d:m.date};})
+      .sort(function(a,b){return a.t-b.t;});
+    if(pts.length<2)return null;
+    var first=pts[0],last=pts[pts.length-1];
+    var days=Math.round((last.t-first.t)/86400000),km=last.o-first.o;
+    if(days<30||km<=0)return null;   // 期間が短い・距離が増えていない記録からは出さない
+    var perDay=km/days;
+    var since=Math.max(0,dayDiff(last.d,ymd(new Date())));
+    var est=Math.round((last.o+perDay*since)/10)*10;
+    var cur=Number(v.odometer)||0;
+    if(est<cur)est=cur;   // 現在の記録より小さくはしない
+    return {est:est,perDay:perDay,n:pts.length,since:since,lastDate:last.d};
+  }
+  function openOdoDlg(vid){
+    var v=find(vid);
+    if(!v)return;
+    ctx={vid:vid};
+    $('oSub').textContent=v.name+'（前回の記録：'+(v.odometer?num(v.odometer)+' km':'なし')+'）';
+    $('oVal').value=v.odometer||'';
+    $('oQuick').innerHTML=[50,100,500,1000].map(function(n){return '<button type="button" class="btn ghost sm" data-add="'+n+'">＋'+num(n)+'</button>';}).join('');
+    $('oErr').textContent='';
+    var e=estimateOdo(v);
+    $('oEstBox').hidden=!e;
+    $('oHint').textContent=e?('整備記録'+e.n+'件の平均（1日約'+Math.round(e.perDay)+' km・1か月約'+num(Math.round(e.perDay*30))+' km）から推測します。実際のメーターと違うことがあるので、確認してください。')
+      :'整備記録が2件以上（期間30日以上）あると、平均から推測できます。';
+    showDlg($('dOdo'),function(){return q('[data-vid="'+vid+'"] [data-act="oadd"]')||q('[data-vid="'+vid+'"] [data-act="vmenu"]');});
+    $('oVal').focus();$('oVal').select();
+  }
+  $('oEst').onclick=function(){
+    var v=find(ctx.vid),e=v?estimateOdo(v):null;if(!e)return;
+    $('oVal').value=e.est;$('dOdo')._dirty=true;$('oVal').focus();
+  };
+  $('oQuick').onclick=function(e){
+    var b=e.target.closest('[data-add]');if(!b)return;
+    var v=find(ctx.vid),base=Number($('oVal').value)||(v?Number(v.odometer)||0:0);
+    $('oVal').value=base+Number(b.dataset.add);
+    $('dOdo')._dirty=true;
+  };
+  $('fOdoUp').onsubmit=function(e){
+    e.preventDefault();
+    var v=find(ctx.vid);
+    if(!v){$('oErr').textContent='この車は見つかりません（同期で変更された可能性があります）。閉じてやり直してください。';return;}
+    var raw=$('oVal').value.trim(),n=Number(raw);
+    if(raw===''||!isFinite(n)||n<0){fail($('oVal'),$('oErr'),'走行距離を0以上の数字で入力してください');return;}
+    n=Math.round(n);
+    var old=v.odometer||'',cur=Number(old);
+    if(old!==''&&isFinite(cur)&&n<cur){fail($('oVal'),$('oErr'),'前回（'+num(cur)+' km）より小さい値です。間違いの修正は「編集」から行ってください');return;}
+    var vid=v.id,name=v.name;
+    v.odometer=String(n);save();render();hideDlg($('dOdo'));
+    toast(name+'の走行距離を '+num(n)+' km に更新しました',function(){
+      var vv=find(vid);if(vv)vv.odometer=old;
+    });
+  };
+
   /* ===== 整備の記録・編集 ===== */
   function openMaintDlg(vid,mid){
     var v=find(vid),m=(v&&mid)?findM(v,mid):null;
@@ -1176,6 +1254,7 @@
     // メニューの処理は、押された時点のデータではなく、実行時に ID で引き直す
     if(act==='vmenu'){
       openMenu(b,[
+        {label:'走行距離を更新',fn:function(){openOdoDlg(vid);}},
         {label:'編集',fn:function(){openVehicleDlg(vid);}},
         {label:'整備履歴を印刷',fn:function(){printVehicle(vid);}},
         {label:'削除',danger:true,fn:function(){delVehicle(vid);}}
@@ -1196,6 +1275,7 @@
       ]);
       return;
     }
+    if(act==='oadd'){openOdoDlg(vid);return;}
     if(act==='dadd'){openDeadlineDlg(vid,null);return;}
     if(act==='madd'){openMaintDlg(vid,null);return;}
     if(act==='renew'&&did){openRenewDlg(vid,did);return;}
