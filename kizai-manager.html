@@ -371,7 +371,7 @@
 <dialog class="sheet" id="prevDlg" aria-labelledby="prevTitle">
   <h2 id="prevTitle" tabindex="-1">一覧表のプレビュー</h2>
   <div class="dbody"><div class="prevpages" id="prevBody"></div></div>
-  <div class="dfoot"><button type="button" id="prevClose">閉じる</button><label class="soft">文字 <select id="prevFs" aria-label="一覧表の文字サイズ"><option value="9">小</option><option value="10">標準</option><option value="12">大</option></select></label><button type="button" class="primary" id="prevPrint">印刷</button></div>
+  <div class="dfoot"><button type="button" id="prevClose">閉じる</button><label class="soft">文字 <select id="prevFs" aria-label="一覧表の文字サイズ"><option value="8">極小</option><option value="9">小</option><option value="10">標準</option><option value="12">大</option></select></label><button type="button" class="primary" id="prevPrint">印刷</button></div>
 </dialog>
 
 <!-- セットの編集 -->
@@ -935,7 +935,7 @@
     else if(!shown.length) h += '<div class="empty">未完了の行はありません。すべて返却済みです。</div>';
     const lineHtml = (l, headed, mv) => {
       const i = lineInfo(state, l), over = stockWarn(state, p, l.equipId);
-      const sub = (headed && view.sort !== 'use' ? [i.place] : [i.cat, i.group, i.place]).concat(l.loaded ? [] : ['積込後に返却']).filter(Boolean).join(' ・ ');
+      const sub = (headed && view.sort !== 'use' ? [i.place] : [i.cat, i.group, i.place]).filter(Boolean).join(' ・ ');
       const mvHtml = mv ? '<span class="mvs"><button type="button" class="mvb" data-mv="up" data-fk="mu-' + esc(l.id) + '" aria-label="上へ: ' + esc(i.name) + '"' + (mv[0] ? '' : ' disabled') + '>↑</button><button type="button" class="mvb" data-mv="down" data-fk="md-' + esc(l.id) + '" aria-label="下へ: ' + esc(i.name) + '"' + (mv[1] ? '' : ' disabled') + '>↓</button></span>' : '';
       const eqNote = (equipIn(state, l.equipId) || {}).note || '';
       const noteHtml = (eqNote ? '<span class="soft ln-eqnote">' + esc(eqNote) + '</span>' : '') +
@@ -1111,9 +1111,9 @@
     const k = b.dataset.pm;
     if(k === 'edit') openProj(p.id); else if(k === 'copy') copyProj(p); else if(k === 'use') openMgr('use'); else if(k === 'csv') downloadCsv(p); else if(k === 'preview') openPreview(p); else if(k === 'print') setTimeout(() => window.print(), 0);
   });
-  // 一覧表の文字サイズ（小9pt・標準10pt・大12pt）。端末に覚えさせる。プレビューと印刷の両方に効く
+  // 一覧表の文字サイズ（極小8pt・小9pt・標準10pt・大12pt）。端末に覚えさせる。プレビューと印刷の両方に効く
   const TFS_KEY = 'kizai-table-fs';
-  const getTfs = () => { try{ const v = localStorage.getItem(TFS_KEY); if(v === '9' || v === '10' || v === '12') return v; }catch(e){} return '10'; };
+  const getTfs = () => { try{ const v = localStorage.getItem(TFS_KEY); if(v === '8' || v === '9' || v === '10' || v === '12') return v; }catch(e){} return '10'; };
   const applyTfs = (v) => document.documentElement.style.setProperty('--tblfs', v + 'pt');
   applyTfs(getTfs());
   function openPreview(p){
