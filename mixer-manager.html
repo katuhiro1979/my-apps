@@ -18,11 +18,14 @@
 <script>
   /* 保存済みの表示設定を、画面が描かれる前に反映（ちらつき防止）。★キー名はアプリごとに変える */
   try{ var t=localStorage.getItem('mixer-app-theme'); if(t==='light'||t==='dark') document.documentElement.setAttribute('data-theme',t); }catch(e){}
+  /* 文字サイズの倍率も同じく先に反映（キーと倍率は下の FS_KEY・FS_SCALE と同じにする） */
+  try{ var z={s:0.9,l:1.15,xl:1.3}[localStorage.getItem('mixer-app-font-size')]; if(z) document.documentElement.style.setProperty('--fs',String(z)); }catch(e){}
 </script>
 <style>
   /* ===== デザイントークン（ライト／ダーク。ダークは端末の設定に自動で従う） =====
      ★ダークの値は2か所（prefers-color-scheme の中と :root[data-theme="dark"]）にある。値を変えるときは、必ず両方を同じに直す */
   :root{
+    --fs:1; /* 文字サイズの倍率（ヘッダーの「文字」ボタンで変更。この端末だけ） */
     color-scheme:light dark;
     --bg:#F4F5F7; --paper:#FFFFFF; --surface-2:#EEF0F4;
     --ink:#1B2333; --ink-soft:#505A6E; --line:#D7DBE3;
@@ -65,11 +68,13 @@
   }
 
   *{ box-sizing:border-box; }
+  html{ font-size:calc(100% * var(--fs)); } /* rem の文字がすべて倍率に従う。印刷（pt）は変わらない */
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
   main{ max-width:var(--maxw); margin:0 auto; }
   @media (min-width:900px){ :root{ --maxw:960px; } } /* PCでは広げる。1列のままでよいアプリは、この行を消す */
   header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
   h1{ font-size:1.25rem; margin:0; }
+  .hbtns{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
   button, input, select, textarea{ font:inherit; color:inherit; }
   button{ min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; transition:background-color .15s, transform .1s; }
   button.primary{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
@@ -150,17 +155,17 @@
   .mwrap{ overflow:auto; max-height:calc(100dvh - 270px); min-height:300px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
   table.mt{ border-collapse:separate; border-spacing:0; font-size:.9375rem; }
   .mt th, .mt td{ border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0; background:var(--paper); white-space:nowrap; }
-  .mt td{ height:44px; }
+  .mt td{ height:calc(44px*var(--fs)); }
   .mt thead th{ position:sticky; top:0; z-index:3; background:var(--surface-2); font-weight:400; }
   .mt .s{ position:sticky; z-index:2; }
   .mt thead th.s{ z-index:4; }
-  .mt .s1{ left:0; width:48px; min-width:48px; max-width:48px; text-align:center; }
-  .mt .s2{ left:48px; width:112px; min-width:112px; max-width:112px; }
-  .mt .s3{ left:160px; width:88px; min-width:88px; max-width:88px; }
-  .mt .s4{ left:248px; width:88px; min-width:88px; max-width:88px; border-right:2px solid var(--ink-soft); }
+  .mt .s1{ left:0; width:calc(48px*var(--fs)); min-width:calc(48px*var(--fs)); max-width:calc(48px*var(--fs)); text-align:center; }
+  .mt .s2{ left:calc(48px*var(--fs)); width:calc(112px*var(--fs)); min-width:calc(112px*var(--fs)); max-width:calc(112px*var(--fs)); }
+  .mt .s3{ left:calc(160px*var(--fs)); width:calc(88px*var(--fs)); min-width:calc(88px*var(--fs)); max-width:calc(88px*var(--fs)); }
+  .mt .s4{ left:calc(248px*var(--fs)); width:calc(88px*var(--fs)); min-width:calc(88px*var(--fs)); max-width:calc(88px*var(--fs)); border-right:2px solid var(--ink-soft); }
   .mt td.no{ text-align:center; font-weight:700; }
   .mt td.txt{ padding:0 6px; overflow:hidden; text-overflow:ellipsis; font-size:.875rem; }
-  .mt .c{ min-width:84px; width:84px; text-align:center; }
+  .mt .c{ min-width:calc(84px*var(--fs)); width:calc(84px*var(--fs)); text-align:center; }
   .mt .sep{ border-right:2px solid var(--ink-soft); }
   .mt td.shade, .mt th.shade{ background:color-mix(in oklch, var(--ink) 6%, var(--paper)); }
   .mt tr.b-gray td{ background:color-mix(in oklch, var(--ink) 10%, var(--paper)); }
@@ -171,21 +176,21 @@
   .cellb{ display:flex; align-items:center; justify-content:center; gap:3px; width:100%; min-height:44px; border:0; border-radius:0; background:transparent; padding:0 2px; }
   .cellb .mk{ font-size:1.1rem; }
   .cellb .mk.x{ color:var(--danger); font-weight:700; }
-  .cellb .mm{ font-size:.875rem; color:var(--ink-soft); max-width:60px; overflow:hidden; text-overflow:ellipsis; }
+  .cellb .mm{ font-size:.875rem; color:var(--ink-soft); max-width:calc(60px*var(--fs)); overflow:hidden; text-overflow:ellipsis; }
   .rowopen{ width:100%; min-height:44px; border:0; border-radius:0; background:transparent; text-align:left; padding:0 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .colhead{ width:100%; min-height:44px; border:0; border-radius:0; background:transparent; padding:2px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.25; font-size:.875rem; }
   .colhead small{ font-size:.875rem; color:var(--ink-soft); }
   .mt .s .hd{ display:block; padding:0 6px; font-size:.875rem; }
   /* マウスの広い画面だけ、行を詰める（タッチの端末は44px以上のまま） */
   @media (min-width:900px) and (hover:hover) and (pointer:fine){
-    .mt td{ height:32px; } .cellb, .rowopen{ min-height:32px; } .colhead{ min-height:36px; }
+    .mt td{ height:calc(32px*var(--fs)); } .cellb, .rowopen{ min-height:32px; } .colhead{ min-height:36px; }
   }
   /* 2段の見出し（グループ見出し＋列）とブロックの見出し行 */
   .add{ flex-wrap:wrap; }
   .add select{ min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); max-width:100%; }
-  .mt thead th.gh{ height:30px; font-weight:700; font-size:.875rem; padding:0 4px; }
-  .mt.hasg thead tr + tr th{ top:30px; }
-  .mt tr.sec td.secrow{ height:30px; padding:0; background:var(--surface-2); font-weight:700; border-right:0; }
+  .mt thead th.gh{ height:calc(30px*var(--fs)); font-weight:700; font-size:.875rem; padding:0 4px; }
+  .mt.hasg thead tr + tr th{ top:calc(30px*var(--fs)); }
+  .mt tr.sec td.secrow{ height:calc(30px*var(--fs)); padding:0; background:var(--surface-2); font-weight:700; border-right:0; }
   .mt tr.sec .sect{ position:sticky; left:8px; display:inline-block; padding:0 8px; }
   .colhead.hred{ color:var(--danger); font-weight:700; }
   /* 交点の色。青の塗り・赤・薄い。印とメモは残し、色だけに頼らない */
@@ -274,7 +279,7 @@
 <main>
   <header>
     <h1>ミキサーアサイン表</h1>
-    <button id="themeBtn" type="button" aria-label="表示の切り替え"></button>
+    <div class="hbtns"><button id="fsBtn" type="button" aria-label="文字サイズの切り替え"></button><button id="themeBtn" type="button" aria-label="表示の切り替え"></button></div>
   </header>
 
   <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
@@ -1491,6 +1496,27 @@
     applyTheme(next);
   });
   applyTheme(getTheme());
+
+  // ---------- 文字サイズ（小 → 標準 → 大 → 特大）。この端末だけの設定で、同期・書き出しには入れない ----------
+  const FS_KEY = 'mixer-app-font-size';
+  const FS_LIST = ['s', 'm', 'l', 'xl'];
+  const FS_LABEL = { s:'小', m:'標準', l:'大', xl:'特大' };
+  const FS_SCALE = { s:0.9, m:1, l:1.15, xl:1.3 };
+  function getFontSize(){
+    try{ const t = localStorage.getItem(FS_KEY); if(FS_LIST.indexOf(t) >= 0) return t; }catch(e){}
+    return 'm';
+  }
+  function applyFontSize(t){
+    document.documentElement.style.setProperty('--fs', String(FS_SCALE[t] || 1));
+    $('#fsBtn').textContent = '文字：' + FS_LABEL[t];
+    $('#fsBtn').setAttribute('aria-label', '文字サイズ：' + FS_LABEL[t] + '（押すと切り替わります）');
+  }
+  $('#fsBtn').addEventListener('click', () => {
+    const next = FS_LIST[(FS_LIST.indexOf(getFontSize()) + 1) % FS_LIST.length];
+    try{ localStorage.setItem(FS_KEY, next); }catch(e){ /* 保存できなくても表示は切り替える */ }
+    applyFontSize(next);
+  });
+  applyFontSize(getFontSize());
 
   // ---------- オフライン対応（PWA） ----------
   if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
