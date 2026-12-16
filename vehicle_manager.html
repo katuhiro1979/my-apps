@@ -788,15 +788,34 @@
     $('stSoonB').disabled=!soon;$('stSoonB').classList.toggle('zero',!soon);
     $('stOverB').disabled=!over;$('stOverB').classList.toggle('zero',!over);
 
+    // 整備記録の「次回の予定」が近づいた（30日以内・超過、または走行距離まで500 km以内）ものも出す
+    data.vehicles.forEach(function(v){
+      (v.maintenance||[]).forEach(function(m){
+        if(!m.nextDate&&!m.nextOdometer)return;
+        // 同じ内容の整備が後で行われていれば、実施済みとみなす
+        if((v.maintenance||[]).some(function(o){return o.title===m.title&&o.date>m.date;}))return;
+        var c=[];
+        if(m.nextDate){var n=daysLeft(m.nextDate),l=level(n);if(l!=='ok')c.push({n:n,l:l,text:leftText(n),when:m.nextDate});}
+        var no=Number(m.nextOdometer),cur=Number(v.odometer);
+        if(no>0&&cur>0&&no-cur<=500){
+          var k=no-cur;
+          c.push({n:k<=0?-1:0,l:k<=0?'overdue':'soon',text:k<=0?'走行距離に到達':'！あと約'+num(k)+' km',when:num(no)+' km'});
+        }
+        if(!c.length)return;
+        c.sort(function(a,b){return (a.l==='overdue'?0:1)-(b.l==='overdue'?0:1);});   // 超過を優先
+        all.push({v:v,n:c[0].n,l:c[0].l,text:c[0].text,label:m.title+'（整備予定）',when:c[0].when});
+      });
+    });
+
     // 次に来る期限（近い順に最大3件）
     all.sort(function(a,b){return a.n-b.n;});
     var top=all.slice(0,3);
     $('nextBox').hidden=!top.length;
     $('nextList').innerHTML=top.map(function(x){
       return '<li><button type="button" class="next-item" data-jump-v="'+esc(x.v.id)+'">'
-        +'<span class="chip '+x.l+'">'+leftText(x.n)+'</span>'
-        +'<span class="ni-main"><b>'+esc(typeLabel(x.d))+'</b>　'+esc(x.v.name)+'</span>'
-        +'<time>'+esc(x.d.dueDate)+'</time></button></li>';
+        +'<span class="chip '+x.l+'">'+(x.text||leftText(x.n))+'</span>'
+        +'<span class="ni-main"><b>'+esc(x.label||typeLabel(x.d))+'</b>　'+esc(x.v.name)+'</span>'
+        +'<time>'+esc(x.when||x.d.dueDate)+'</time></button></li>';
     }).join('');
 
     if(!data.vehicles.length){
