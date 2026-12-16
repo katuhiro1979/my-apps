@@ -129,6 +129,9 @@
   #equipList .cardbtn .soft{ grid-column:1; grid-row:2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.8125rem; }
   #equipList .cardbtn .tags{ grid-column:2; grid-row:2; margin-top:0; flex-wrap:nowrap; justify-content:flex-end; }
   #equipList .cardbtn .tag{ font-size:.75rem; padding:0 8px; white-space:nowrap; }
+  /* 使用中の印があるカードは、スマホでは印とタグを3段目へ回す（機材名が狭くならないように） */
+  #equipList .cardbtn:has([data-inuse]) .soft{ grid-column:1 / -1; }
+  #equipList .cardbtn:has([data-inuse]) .tags{ grid-column:1 / -1; grid-row:3; justify-content:flex-start; flex-wrap:wrap; }
   /* 案件カードも同じく縦を詰める。スマホは2行（名前と日付／進捗）、広い画面は1行（名前・進捗・日付） */
   #pgProj .cardbtn[data-open]{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:10px; row-gap:2px; min-height:0; padding:7px 12px; margin-bottom:6px; }
   #pgProj .cardbtn[data-open] .row1{ display:contents; }
@@ -145,7 +148,8 @@
     #equipList .cardbtn{ grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto 3em; padding:6px 14px; }
     #equipList .cardbtn .ttl{ grid-column:1; grid-row:1; }
     #equipList .cardbtn .soft{ grid-column:2; grid-row:1; font-size:.875rem; }
-    #equipList .cardbtn .tags{ grid-column:3; grid-row:1; }
+    #equipList .cardbtn .tags, #equipList .cardbtn:has([data-inuse]) .tags{ grid-column:3; grid-row:1; justify-content:flex-end; flex-wrap:nowrap; }
+    #equipList .cardbtn:has([data-inuse]) .soft{ grid-column:2; }
     #equipList .cardbtn .qty{ grid-column:4; grid-row:1; text-align:right; }
   }
   .memo{ white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 0; }
@@ -233,7 +237,9 @@
   .dfoot{ display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-top:1px solid var(--line); }
   .dfoot .grow{ flex:1 1 auto; }
   .dfoot button{ padding:0 10px; }
-  .fld{ display:block; margin-bottom:12px; }
+  .fld{ display:block; margin-bottom:12px; } .fld[hidden]{ display:none; }
+  .inuse{ margin:2px 0 0; padding:9px 12px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--surface-2); color:var(--ink-soft); }
+  .inuse.on{ background:var(--warn-bg); color:var(--warn); border-color:transparent; font-weight:700; }
   .fld > span{ display:block; font-size:.9rem; color:var(--ink-soft); margin-bottom:2px; }
   .fld input, .fld select, .fld textarea{ width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); }
   .fld textarea{ resize:vertical; }
@@ -311,6 +317,7 @@
     <label class="fld"><span>メーカー</span><input id="eqMaker" type="text" maxlength="100" autocomplete="off"></label>
     <label class="fld"><span>型番</span><input id="eqModel" type="text" maxlength="100" autocomplete="off"></label>
     <label class="fld"><span>数量（持っている数）</span><input id="eqQty" type="number" inputmode="numeric" min="1" max="9999" step="1"></label>
+    <div class="fld" id="eqUse" hidden><span>使用中（積み込み済みで未返却。自動で表示）</span><p class="inuse" id="eqUseTxt"></p></div>
     <label class="fld"><span>保管場所</span><select id="eqPlace"></select></label>
     <label class="fld"><span>備考（改行できます）</span><textarea id="eqNote" rows="3" maxlength="500"></textarea></label>
     <p class="err" id="eqErr" role="alert"></p>
@@ -452,7 +459,7 @@
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
-  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null, noteLid: null, eqSort: 'reg' };
+  const view = { tab: 'proj', projId: null, q: '', cat: '', group: '', sort: 'cat', doneOpen: false, onlyOpen: false, catSel: null, noteLid: null, eqSort: 'reg', eqUsed: false };
 
   function emptyState(){ return { v: 1, equipment: [], projects: [], sets: [], categories: [], places: [], groups: [] }; }
 
@@ -569,6 +576,17 @@
     if(!e || e.deleted) return 0;
     const sum = project.lines.filter((l) => l.equipId === equipId).reduce((a, l) => a + l.qty, 0);
     return Math.max(0, sum - e.qty);
+  }
+  // 使用中の機材: 積み込み済みで、まだ返却していない行の数量を、機材ごとに足す（出ている数と、案件名）
+  function inUseMap(s){
+    const m = Object.create(null);
+    aliveOf(s.projects).forEach((p) => p.lines.forEach((l) => {
+      if(!l.loaded || l.returned) return;
+      const u = m[l.equipId] || (m[l.equipId] = { qty: 0, names: [] });
+      u.qty += l.qty;
+      if(!u.names.includes(p.name)) u.names.push(p.name);
+    }));
+    return m;
   }
   function progress(project){
     return { loaded: project.lines.filter((l) => l.loaded).length, returned: project.lines.filter((l) => l.returned).length, total: project.lines.length };
@@ -1107,7 +1125,8 @@
     const all = aliveOf(state.equipment);
     const gl = view.cat ? state.groups.filter((g) => g.category === view.cat).map((g) => g.name) : [];
     if(view.group && !gl.includes(view.group)) view.group = '';
-    const list = all.filter((e) => matches(e, view.q) && (!view.cat || e.category === view.cat) && (!view.group || e.group === view.group));
+    const used = inUseMap(state);
+    const list = all.filter((e) => matches(e, view.q) && (!view.cat || e.category === view.cat) && (!view.group || e.group === view.group) && (!view.eqUsed || used[e.id]));
     // 並び順（登録順は元の並びのまま。空の値は最後。同じ値は元の並びを保つ）
     const jc = (a, b) => String(a).localeCompare(String(b), 'ja', { numeric: true });
     const emptyLast = (f) => (a, b) => (!f(a) - !f(b)) || jc(f(a), f(b));
@@ -1125,16 +1144,17 @@
       h += '<div class="chipwrap"><div class="chips" role="group" aria-label="グループで絞り込む"><button type="button" class="chip" data-grp="" aria-pressed="' + (!view.group) + '" data-fk="g-all">すべて</button>' +
         gl.map((g, i) => '<button type="button" class="chip" data-grp="' + esc(g) + '" aria-pressed="' + (view.group === g) + '" data-fk="g-' + i + '">' + esc(g) + '</button>').join('') + '</div></div>';
     }
-    h += '<div class="eqstat"><p class="soft" role="status">全' + all.length + '件' + ((view.q || view.cat) ? '・表示' + list.length + '件' : '') + '</p>' +
+    h += '<div class="eqstat"><p class="soft" role="status">全' + all.length + '件' + ((view.q || view.cat || view.eqUsed) ? '・表示' + list.length + '件' : '') + '</p>' +
+      '<button type="button" class="chip" id="eqUsed" aria-pressed="' + !!view.eqUsed + '" data-fk="eqUsed">使用中だけ</button>' +
       '<label class="sortsel">並び順 <select id="eqSort" data-fk="eqSort">' + [['reg', '登録順'], ['name', '名前順'], ['place', '保管場所順'], ['maker', 'メーカー順'], ['qty', '数量の多い順']].map((o) => '<option value="' + o[0] + '"' + (view.eqSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
     h += '<div id="equipList">';
     if(!all.length) h += '<div class="empty">まだ機材がありません。「＋ 機材を追加」から登録します。</div>';
-    else if(!list.length) h += '<div class="empty">条件に合う機材がありません。</div>';
+    else if(!list.length) h += '<div class="empty">' + (view.eqUsed && !Object.keys(used).length ? '使用中の機材はありません。' : '条件に合う機材がありません。') + '</div>';
     const card = (e) => {
-      const sub = [e.maker, e.model].filter(Boolean).join(' ');
+      const u = used[e.id], sub = [e.maker, e.model].filter(Boolean).join(' ') + (u ? (e.maker || e.model ? ' ・ ' : '') + '使用中: ' + u.names.join('、') : '');
       return '<button type="button" class="card cardbtn" data-eq="' + esc(e.id) + '" data-fk="e-' + esc(e.id) + '"><div class="row1"><span class="ttl">' + esc(e.name) + '</span><span class="qty">×' + e.qty + '</span></div>' +
         (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') +
-        '<div class="tags">' + (e.category ? '<span class="tag">' + esc(e.category) + '</span>' : '') + (e.group ? '<span class="tag">' + esc(e.group) + '</span>' : '') + (e.place ? '<span class="tag gone">' + esc(e.place) + '</span>' : '') + '</div></button>';
+        '<div class="tags">' + (u ? '<span class="tag caution" data-inuse>使用中 ' + u.qty + '/' + e.qty + '</span>' : '') + (e.category ? '<span class="tag">' + esc(e.category) + '</span>' : '') + (e.group ? '<span class="tag">' + esc(e.group) + '</span>' : '') + (e.place ? '<span class="tag gone">' + esc(e.place) + '</span>' : '') + '</div></button>';
     };
     // カテゴリを選んでいて、グループがあれば、グループの見出しで区切る
     if(gl.length && !view.group){
@@ -1153,6 +1173,7 @@
   $('#pgEquip').addEventListener('click', (e) => {
     const t = e.target;
     if(t.closest('#eqAdd')) return openEquip(null);
+    if(t.closest('#eqUsed')){ view.eqUsed = !view.eqUsed; render(); return; }
     const chip = t.closest('[data-cat]');
     if(chip){ view.cat = chip.dataset.cat; view.group = ''; render(); return; }
     const gc = t.closest('[data-grp]');
@@ -1183,6 +1204,11 @@
     fillSelect($('#eqPlace'), state.places, e ? e.place : '');
     $('#eqNote').value = e ? e.note : '';
     $('#eqCopy').hidden = !e; $('#eqDel').hidden = !e;
+    // 使用中: 編集のときだけ出す（積み込み済みで未返却の数と、使っている案件）
+    const u = e ? inUseMap(state)[e.id] : null;
+    $('#eqUse').hidden = !e;
+    $('#eqUseTxt').textContent = u ? u.qty + ' / ' + e.qty + ' 個が使用中（' + u.names.join('、') + '）' : '使用中ではありません';
+    $('#eqUseTxt').classList.toggle('on', !!u);
     eqSnap = eqForm();
     $('#eqDlg').showModal(); $('#eqName').focus();
   }
@@ -1192,7 +1218,7 @@
     if(!eqEditing) return;
     eqEditing = null; eqBase = null;
     $('#eqTitle').textContent = '機材を追加（コピー）';
-    $('#eqCopy').hidden = true; $('#eqDel').hidden = true;
+    $('#eqCopy').hidden = true; $('#eqDel').hidden = true; $('#eqUse').hidden = true;
     const nm = $('#eqName').value.trim();
     $('#eqName').value = (/（コピー）$/.test(nm) ? nm : nm + '（コピー）').slice(0, 100);
     clearErr('#eqErr', '#eqDlg');
