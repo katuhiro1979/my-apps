@@ -238,6 +238,8 @@
   .dbody{ padding:12px 16px; overflow-y:auto; flex:1 1 auto; }
   .dfoot{ display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-top:1px solid var(--line); }
   .dfoot .grow{ flex:1 1 auto; }
+  .dfoot label.soft{ display:flex; align-items:center; gap:6px; font-size:.9375rem; }
+  .dfoot label.soft select{ min-height:44px; padding:4px 10px; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); } /* 押しやすい大きさ（44px） */
   .dfoot button{ padding:0 10px; }
   .fld{ display:block; margin-bottom:12px; } .fld[hidden]{ display:none; }
   .inuse{ margin:2px 0 0; padding:9px 12px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--surface-2); color:var(--ink-soft); }
@@ -255,7 +257,7 @@
   .prevpages .pgcap{ font-size:.8rem; color:var(--ink-soft); margin:12px 0 4px; }
   .prevpages .pgcap:first-child{ margin-top:0; }
   .prevtable h2{ padding:0; margin:0 0 6px; font-size:12pt; }
-  .prevtable table{ border-collapse:collapse; font-size:10pt; width:100%; }
+  .prevtable table{ border-collapse:collapse; font-size:var(--tblfs, 10pt); width:100%; }
   .prevtable th, .prevtable td{ border:1px solid #000; padding:3px 5px; text-align:left; overflow-wrap:anywhere; } /* 長い名前・備考は折り返す（スマホ幅でも全部の列が見える） */
   .prevtable .nw{ white-space:nowrap; }
   .prevtable th{ background:#fff; }
@@ -279,7 +281,7 @@
     header, .nav, .toast, #notice, .bar2, .acts, .screen, .stickybar, .chipwrap, #cs-btn, #cs-panel, dialog{ display:none !important; }
     .pdetail > *:not(.printonly){ display:none !important; }
     .printonly{ display:block; }
-    .printonly table{ width:100%; border-collapse:collapse; font-size:10pt; }
+    .printonly table{ width:100%; border-collapse:collapse; font-size:var(--tblfs, 10pt); }
     .printonly thead{ display:table-header-group; } /* 次のページにも見出し行を出す */
     .printonly tr{ break-inside:avoid; }
     .printonly th, .printonly td{ border:1px solid #000; padding:3px 5px; text-align:left; overflow-wrap:anywhere; }
@@ -369,7 +371,7 @@
 <dialog class="sheet" id="prevDlg" aria-labelledby="prevTitle">
   <h2 id="prevTitle" tabindex="-1">一覧表のプレビュー</h2>
   <div class="dbody"><div class="prevpages" id="prevBody"></div></div>
-  <div class="dfoot"><button type="button" id="prevClose">閉じる</button><button type="button" class="primary" id="prevPrint">印刷</button></div>
+  <div class="dfoot"><button type="button" id="prevClose">閉じる</button><label class="soft">文字 <select id="prevFs" aria-label="一覧表の文字サイズ"><option value="9">小</option><option value="10">標準</option><option value="12">大</option></select></label><button type="button" class="primary" id="prevPrint">印刷</button></div>
 </dialog>
 
 <!-- セットの編集 -->
@@ -1109,7 +1111,13 @@
     const k = b.dataset.pm;
     if(k === 'edit') openProj(p.id); else if(k === 'copy') copyProj(p); else if(k === 'use') openMgr('use'); else if(k === 'csv') downloadCsv(p); else if(k === 'preview') openPreview(p); else if(k === 'print') setTimeout(() => window.print(), 0);
   });
+  // 一覧表の文字サイズ（小9pt・標準10pt・大12pt）。端末に覚えさせる。プレビューと印刷の両方に効く
+  const TFS_KEY = 'kizai-table-fs';
+  const getTfs = () => { try{ const v = localStorage.getItem(TFS_KEY); if(v === '9' || v === '10' || v === '12') return v; }catch(e){} return '10'; };
+  const applyTfs = (v) => document.documentElement.style.setProperty('--tblfs', v + 'pt');
+  applyTfs(getTfs());
   function openPreview(p){
+    $('#prevFs').value = getTfs();
     $('#prevBody').innerHTML = '<section class="prevtable prevpage">' + tableHtml(p) + '</section>';
     $('#prevDlg').showModal(); $('#prevTitle').focus();
     paginatePreview();
@@ -1135,6 +1143,11 @@
     const n = pages.length, w = page.getBoundingClientRect().width;
     box.innerHTML = pages.map((rs, i) => '<div class="pgcap">' + (i + 1) + ' / ' + n + ' ページ</div><section class="prevtable prevpage" style="min-height:' + Math.round(297 * mm) + 'px">' + (i === 0 && h2 ? h2.outerHTML : '') + '<table>' + head.outerHTML + '<tbody>' + rs.map((r) => r.outerHTML).join('') + '</tbody></table></section>').join('');
   }
+  $('#prevFs').addEventListener('change', () => {
+    const v = $('#prevFs').value; try{ localStorage.setItem(TFS_KEY, v); }catch(e){} applyTfs(v);
+    const p = projById(view.projId); if(!p) return;
+    $('#prevBody').innerHTML = '<section class="prevtable prevpage">' + tableHtml(p) + '</section>'; paginatePreview(); // 文字の大きさが変わるので、ページ分けをやり直す
+  });
   $('#prevClose').addEventListener('click', () => $('#prevDlg').close());
   // 印刷: プレビューを閉じてから、印刷用の表を印刷する
   $('#prevPrint').addEventListener('click', () => { $('#prevDlg').close(); setTimeout(() => window.print(), 0); });
