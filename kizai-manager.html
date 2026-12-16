@@ -160,6 +160,8 @@
   .line .ln-name{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   .line .ln-ctl{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:4px; }
   .line .chk2{ padding:0 8px; gap:6px; }
+  .line .usesel{ display:inline-flex; align-items:center; gap:4px; }
+  .line .ln-use{ min-height:44px; max-width:9em; padding:0 6px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
   .jumpwrap{ flex:1 1 100%; min-width:0; }
   .jumpwrap .chips{ padding-bottom:2px; }
   .line .ln-qty, .setrow .ln-qty{ width:84px; min-height:44px; padding:0 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); text-align:right; }
@@ -198,7 +200,7 @@
     .line .ln-id{ display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; }
     .line .ln-sub{ flex-wrap:nowrap; }
     .line .ln-notebtn{ margin-top:0; }
-    .line .chk2, .line .ln-qty, .line .mvb, .line .ln-del{ min-height:30px; }
+    .line .chk2, .line .ln-qty, .line .mvb, .line .ln-del, .line .ln-use{ min-height:30px; }
     .line .ln-qty{ font-size:1rem; }
     .line .chk2 input{ width:18px; height:18px; }
   }
@@ -354,6 +356,7 @@
   <div class="dbody"><div class="menulist">
     <button type="button" data-pm="edit">名前・日付・メモを編集</button>
     <button type="button" data-pm="copy">案件をコピー</button>
+    <button type="button" data-pm="use">この案件の使用場所</button>
     <button type="button" data-pm="csv">CSVで書き出す</button>
     <button type="button" data-pm="preview">一覧表をプレビュー</button>
     <button type="button" data-pm="print">印刷</button>
@@ -488,7 +491,7 @@
   function sanLine(x){
     if(!x || typeof x !== 'object' || typeof x.equipId !== 'string' || !x.equipId) return null;
     const returned = !!x.returned;
-    return { id: cleanId(x.id), equipId: x.equipId, nameSnap: str(x.nameSnap, 100) || '（名前不明）', qty: qtyOf(x.qty), loaded: !!x.loaded || returned, returned: returned, note: str(x.note, 200) };
+    return { id: cleanId(x.id), equipId: x.equipId, nameSnap: str(x.nameSnap, 100) || '（名前不明）', qty: qtyOf(x.qty), loaded: !!x.loaded || returned, returned: returned, note: str(x.note, 200), use: str(x.use, 20) };
   }
   // id の重複を振り直す（重複すると、片方の操作でもう片方が消える）
   function dedupeIds(list){
@@ -503,7 +506,10 @@
   function sanProject(x){
     if(!x || typeof x !== 'object' || typeof x.name !== 'string' || !x.name.trim()) return null;
     const lines = Array.isArray(x.lines) ? dedupeIds(x.lines.map(sanLine).filter(Boolean)) : [];
-    return { id: cleanId(x.id), name: str(x.name, 100), date: isDate(x.date) ? x.date : '', memo: str(x.memo, 500), lines: lines, deleted: !!x.deleted };
+    // 使用場所（この案件の行ごとに選ぶ場所の一覧）。行が使っているものが一覧に無いときは、一覧へ足す
+    const uses = sanNames(x.uses);
+    lines.forEach((l) => { if(l.use && !uses.includes(l.use)) uses.push(l.use); });
+    return { id: cleanId(x.id), name: str(x.name, 100), date: isDate(x.date) ? x.date : '', memo: str(x.memo, 500), lines: lines, deleted: !!x.deleted, uses: uses };
   }
   function sanSet(x){
     if(!x || typeof x !== 'object' || typeof x.name !== 'string' || !x.name.trim()) return null;
@@ -525,8 +531,8 @@
     if(!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v !== 1) throw new Error('形式が正しくありません');
     let dropped = 0, fixed = 0;
     const arr = (k) => { if(raw[k] === undefined) return []; if(!Array.isArray(raw[k])) throw new Error('形式が正しくありません'); return raw[k]; };
-    // 備考が空のときは比べない（備考の無い古いデータを、補正した扱いにしない）
-    const J = (v) => JSON.stringify(v, (k, val) => (k === 'note' && val === '' ? undefined : val));
+    // 備考・使用場所が空のときは比べない（それらの無い古いデータを、補正した扱いにしない）
+    const J = (v) => JSON.stringify(v, (k, val) => ((k === 'note' || k === 'use') && val === '' ? undefined : val));
     const run = (rawList, fn) => {
       const out = [];
       rawList.forEach((x) => {
@@ -605,8 +611,8 @@
   }
   function copyProject(project){
     const nm = /（コピー）$/.test(project.name) ? project.name : project.name + '（コピー）';
-    return { id: uid(), name: nm.slice(0, 100), date: '', memo: project.memo,
-      lines: project.lines.map((l) => ({ id: uid(), equipId: l.equipId, nameSnap: l.nameSnap, qty: l.qty, loaded: false, returned: false, note: l.note || '' })), deleted: false };
+    return { id: uid(), name: nm.slice(0, 100), date: '', memo: project.memo, uses: (project.uses || []).slice(),
+      lines: project.lines.map((l) => ({ id: uid(), equipId: l.equipId, nameSnap: l.nameSnap, qty: l.qty, loaded: false, returned: false, note: l.note || '', use: l.use || '' })), deleted: false };
   }
   // CSV のセル。Excel で式として動かないよう、= + - @ で始まる文字は先頭に ' を付ける
   function csvCell(v){
@@ -620,8 +626,8 @@
     return { name: l.nameSnap, gone: true, cat: e ? e.category : '', group: e ? e.group : '', place: e ? e.place : '' };
   }
   function csvOf(s, project){
-    const rows = [['機材名', 'カテゴリ', 'グループ', '数量', '積み込み', '返却', '備考']];
-    project.lines.forEach((l) => { const i = lineInfo(s, l); rows.push([(i.gone ? '（削除済み）' : '') + i.name, i.cat, i.group, l.qty, l.loaded ? '○' : '', l.returned ? '○' : '', l.note || '']); });
+    const rows = [['機材名', 'カテゴリ', 'グループ', '数量', '積み込み', '返却', '備考', '使用場所']];
+    project.lines.forEach((l) => { const i = lineInfo(s, l); rows.push([(i.gone ? '（削除済み）' : '') + i.name, i.cat, i.group, l.qty, l.loaded ? '○' : '', l.returned ? '○' : '', l.note || '', l.use || '']); });
     return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
   }
 
@@ -848,8 +854,18 @@
     return secs.sort((a, b) => a.ord[0] - b.ord[0] || a.ord[1] - b.ord[1]);
   }
   // 並び順（画面だけの設定。保存しない）: cat=カテゴリ別、manual=手で入れ替えた順、name=名前順、place=保管場所順
-  function layoutOf(lines){
+  function layoutOf(lines, uses){
+    if(!uses){ const cp = projById(view.projId); uses = cp && cp.uses ? cp.uses : []; }
     if(view.sort === 'cat') return sectionsOf(lines);
+    if(view.sort === 'use'){ // 使用場所の登録順。未設定は最後。区切りの名前は cat に入れる（絞り込みのボタンを共通で使うため）
+      const secs = [], by = Object.create(null);
+      lines.forEach((l) => {
+        const u = l.use || '';
+        if(!by[u]){ const oi = uses.indexOf(u); by[u] = { cat: u, grp: '', byUse: true, ord: [oi < 0 ? 9999 : oi, 0], lines: [] }; secs.push(by[u]); }
+        by[u].lines.push(l);
+      });
+      return secs.sort((a, b) => a.ord[0] - b.ord[0]);
+    }
     const info = (l) => lineInfo(state, l), ja = (a, b) => a.localeCompare(b, 'ja');
     const arr = lines.slice();
     if(view.sort === 'name') arr.sort((a, b) => ja(info(a).name, info(b).name));
@@ -858,53 +874,58 @@
   }
   // 一覧表（印刷・プレビュー共通）。見出し順に並べる
   function tableHtml(p){
-    const secs = layoutOf(p.lines);
+    const secs = layoutOf(p.lines, p.uses || []);
     // 区切りのある並び（カテゴリ別）では、カテゴリ・グループの行で区切り、その2列は出さない。区切りの無い並びでは、2列を出す
-    const headed = view.sort === 'cat' && !(secs.length === 1 && !secs[0].cat);
-    const cols = headed ? 6 : 8;
+    const byUse = view.sort === 'use';
+    const headed = byUse ? (secs.length > 1 || (secs.length === 1 && !!secs[0].cat)) : (view.sort === 'cat' && !(secs.length === 1 && !secs[0].cat));
+    const segCat = headed && !byUse; // カテゴリ・グループで区切る（その2列は出さない）
+    const showUse = !byUse && p.lines.some((l) => l.use); // 使用場所で区切らないときは、使っている案件だけ列を足す
+    const cols = (segCat ? 6 : 8) + (showUse ? 1 : 0);
     let body = '', prevCat = null, prevGrp = null;
     secs.forEach((sc) => {
       if(headed){
-        if(sc.cat !== prevCat) body += '<tr class="catrow"><th colspan="' + cols + '">' + (sc.cat ? esc(sc.cat) : '未分類') + '</th></tr>';
+        if(sc.cat !== prevCat) body += '<tr class="catrow"><th colspan="' + cols + '">' + (sc.cat ? esc(sc.cat) : (byUse ? '使用場所なし' : '未分類')) + '</th></tr>';
         // グループのあるカテゴリでは、グループの行も入れる
-        if(sc.cat && groupsOf(sc.cat).length && (sc.cat !== prevCat || sc.grp !== prevGrp)) body += '<tr class="grprow"><th colspan="' + cols + '">' + (sc.grp ? esc(sc.grp) : 'グループなし') + '</th></tr>';
+        if(!byUse && sc.cat && groupsOf(sc.cat).length && (sc.cat !== prevCat || sc.grp !== prevGrp)) body += '<tr class="grprow"><th colspan="' + cols + '">' + (sc.grp ? esc(sc.grp) : 'グループなし') + '</th></tr>';
         prevCat = sc.cat; prevGrp = sc.grp;
       }
       body += sc.lines.map((l) => {
         const i = lineInfo(state, l);
-        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (headed ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td><td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
+        return '<tr><td>' + esc((i.gone ? '（削除済み）' : '') + i.name) + '</td>' + (segCat ? '' : '<td>' + esc(i.cat) + '</td><td>' + esc(i.group) + '</td>') + '<td>' + esc(i.place) + '</td>' + (showUse ? '<td>' + esc(l.use || '') + '</td>' : '') + '<td class="nw">' + l.qty + '</td><td class="nw">' + (l.loaded ? '☑' : '☐') + '</td><td class="nw">' + (l.returned ? '☑' : '☐') + '</td><td>' + esc(l.note || '') + '</td></tr>';
       }).join('');
     });
-    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (headed ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th><th class="nw">数量</th><th class="nw">積み込み</th><th class="nw">返却</th><th>備考</th></tr></thead><tbody>' + body +
+    return '<h2>' + esc(p.name) + '　' + esc(fmtDate(p.date)) + '</h2><table><thead><tr><th>機材名</th>' + (segCat ? '' : '<th>カテゴリ</th><th>グループ</th>') + '<th>保管場所</th>' + (showUse ? '<th>使用場所</th>' : '') + '<th class="nw">数量</th><th class="nw">積み込み</th><th class="nw">返却</th><th>備考</th></tr></thead><tbody>' + body +
       '</tbody></table>' + (p.lines.length ? '' : '<p>機材はありません。</p>');
   }
   function renderProjDetail(root, p){
     const g = progress(p);
     const shown = view.onlyOpen ? p.lines.filter((l) => !l.returned) : p.lines;
-    const allSecs = layoutOf(shown), movable = view.sort === 'cat' || view.sort === 'manual';
-    const headed = !(allSecs.length === 1 && !allSecs[0].cat);
+    const allSecs = layoutOf(shown, p.uses || []), movable = view.sort === 'cat' || view.sort === 'manual';
+    const headed = view.sort === 'use' ? (allSecs.length > 1 || (allSecs.length === 1 && !!allSecs[0].cat)) : !(allSecs.length === 1 && !allSecs[0].cat);
     // カテゴリのボタンで絞り込む（選んだカテゴリだけ表示。もう一度押すと全部）。そのカテゴリが無くなったら解除
     if(view.catSel != null && !allSecs.some((sc) => sc.cat === view.catSel)) view.catSel = null;
     const secs = view.catSel == null ? allSecs : allSecs.filter((sc) => sc.cat === view.catSel);
-    const secLabel = (sc) => (sc.cat ? esc(sc.cat) + (sc.grp ? ' ・ ' + esc(sc.grp) : (groupsOf(sc.cat).length ? ' ・ グループなし' : '')) : '未分類');
+    const secLabel = (sc) => sc.byUse ? (sc.cat ? esc(sc.cat) : '使用場所なし') : (sc.cat ? esc(sc.cat) + (sc.grp ? ' ・ ' + esc(sc.grp) : (groupsOf(sc.cat).length ? ' ・ グループなし' : '')) : '未分類');
     // カテゴリのボタン（押すと、そのカテゴリだけ表示）。カテゴリが2つ以上あるカテゴリ別のときだけ
     const jumps = [];
-    if(headed) allSecs.forEach((sc) => { if(!jumps.some((x) => x.cat === sc.cat)) jumps.push({ cat: sc.cat }); });
+    if(headed) allSecs.forEach((sc) => { if(!jumps.some((x) => x.cat === sc.cat)) jumps.push({ cat: sc.cat, byUse: !!sc.byUse }); });
     const openBtn = '<button type="button" class="chip" id="prOpenOnly" aria-pressed="' + !!view.onlyOpen + '" data-fk="prOpenOnly">未完了だけ</button>';
     // 「未完了だけ」は、カテゴリのボタンがあるときは同じ列へ入れる（固定の帯を2段に収める）
-    const jumpHtml = jumps.length >= 2 ? '<div class="chipwrap jumpwrap"><div class="chips" id="prJumpChips" role="group" aria-label="絞り込みとカテゴリへの移動">' + openBtn + jumps.map((x) => '<button type="button" class="chip" data-cat="' + esc(x.cat) + '" aria-pressed="' + (view.catSel === x.cat) + '" data-fk="j-' + esc(x.cat) + '">' + (x.cat ? esc(x.cat) : '未分類') + '</button>').join('') + '</div></div>' : '';
+    // まとめて返却の対象: いま表示している行のうち、積み込み済みで未返却のもの（カテゴリで絞り込んでいれば、そのカテゴリだけ）
+    const retN = secs.reduce((a, sc) => a + sc.lines.filter((l) => l.loaded && !l.returned).length, 0);
+    const jumpHtml = jumps.length >= 2 ? '<div class="chipwrap jumpwrap"><div class="chips" id="prJumpChips" role="group" aria-label="絞り込みとカテゴリへの移動">' + openBtn + jumps.map((x) => '<button type="button" class="chip" data-cat="' + esc(x.cat) + '" aria-pressed="' + (view.catSel === x.cat) + '" data-fk="j-' + esc(x.cat) + '">' + (x.cat ? esc(x.cat) : (x.byUse ? '使用場所なし' : '未分類')) + '</button>').join('') + '</div></div>' : '';
     let h = '<div class="pdetail"><div class="bar2"><button type="button" id="prBack" data-fk="prBack">← 案件一覧</button></div>';
     h += '<div class="card screen-head"><h2 class="ttl" tabindex="-1" id="prHead">' + esc(p.name) + '</h2><div class="soft">' + esc(fmtDate(p.date)) + '</div>' +
       (p.memo ? '<p class="memo">' + esc(p.memo) + '</p>' : '') +
       '<div class="acts"><button type="button" class="primary" id="prAddEq" data-fk="prAddEq">＋ 機材を追加</button>' +
-      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prPrev" data-fk="prPrev">一覧表</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div>' + '<label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
+      '<button type="button" id="prAddSet" data-fk="prAddSet">セットから追加</button><button type="button" id="prPrev" data-fk="prPrev">一覧表</button><button type="button" id="prRetAll" data-fk="prRetAll"' + (retN ? '' : ' disabled') + '>まとめて返却' + (retN ? '（' + retN + '）' : '') + '</button><button type="button" id="prMore" data-fk="prMore" aria-haspopup="dialog">その他 ⋯</button></div>' + '<label class="sortsel">並び順 <select id="prSort" data-fk="prSort">' + [['cat', 'カテゴリ別'], ['manual', '手で入れ替えた順'], ['name', '名前順'], ['place', '保管場所順']].concat((p.uses || []).length || view.sort === 'use' ? [['use', '使用場所別']] : []).map((o) => '<option value="' + o[0] + '"' + (view.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
     // 進捗と絞り込み。スクロールしても上端に残る（表示だけ。保存しない）
     h += '<div class="stickybar"><div class="prog">' + progressHtml(p) + '</div>' + (jumpHtml ? '' : openBtn) + jumpHtml + '</div>';
     if(!p.lines.length) h += '<div class="empty">この案件には、まだ機材がありません。</div>';
     else if(!shown.length) h += '<div class="empty">未完了の行はありません。すべて返却済みです。</div>';
     const lineHtml = (l, headed, mv) => {
       const i = lineInfo(state, l), over = stockWarn(state, p, l.equipId);
-      const sub = (headed ? [i.place] : [i.cat, i.group, i.place]).concat(l.loaded ? [] : ['積込後に返却']).filter(Boolean).join(' ・ ');
+      const sub = (headed && view.sort !== 'use' ? [i.place] : [i.cat, i.group, i.place]).concat(l.loaded ? [] : ['積込後に返却']).filter(Boolean).join(' ・ ');
       const mvHtml = mv ? '<span class="mvs"><button type="button" class="mvb" data-mv="up" data-fk="mu-' + esc(l.id) + '" aria-label="上へ: ' + esc(i.name) + '"' + (mv[0] ? '' : ' disabled') + '>↑</button><button type="button" class="mvb" data-mv="down" data-fk="md-' + esc(l.id) + '" aria-label="下へ: ' + esc(i.name) + '"' + (mv[1] ? '' : ' disabled') + '>↓</button></span>' : '';
       const eqNote = (equipIn(state, l.equipId) || {}).note || '';
       const noteHtml = (eqNote ? '<span class="soft ln-eqnote">' + esc(eqNote) + '</span>' : '') +
@@ -918,12 +939,13 @@
         '<button type="button" class="ln-del danger" data-fk="d-' + esc(l.id) + '" aria-label="外す: ' + esc(i.name) + '">外す</button></div>' +
         '<div class="ln-ctl"><label class="soft">数量 <input class="ln-qty" type="number" inputmode="numeric" min="1" max="9999" step="1" value="' + l.qty + '" aria-label="数量: ' + esc(i.name) + '" data-fk="q-' + esc(l.id) + '"></label>' +
         '<label class="chk2' + (l.returned ? ' dis' : '') + '"><input type="checkbox" class="ck-load"' + (l.loaded ? ' checked' : '') + (l.returned ? ' disabled' : '') + ' aria-label="積み込み済み: ' + esc(i.name) + '" data-fk="cl-' + esc(l.id) + '"> 積み込み</label>' +
-        '<label class="chk2' + (l.loaded ? '' : ' dis') + '"><input type="checkbox" class="ck-ret"' + (l.returned ? ' checked' : '') + (l.loaded ? '' : ' disabled') + ' aria-label="返却済み: ' + esc(i.name) + '" data-fk="cr-' + esc(l.id) + '"> 返却</label></div></div>';
+        '<label class="chk2' + (l.loaded ? '' : ' dis') + '"><input type="checkbox" class="ck-ret"' + (l.returned ? ' checked' : '') + (l.loaded ? '' : ' disabled') + ' aria-label="返却済み: ' + esc(i.name) + '" data-fk="cr-' + esc(l.id) + '"> 返却</label>' +
+        ((p.uses || []).length ? '<label class="soft usesel">場所 <select class="ln-use" aria-label="使用場所: ' + esc(i.name) + '" data-fk="u-' + esc(l.id) + '"><option value="">（なし）</option>' + (p.uses || []).map((u) => '<option value="' + esc(u) + '"' + (l.use === u ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select></label>' : '') + '</div></div>';
     };
     // カテゴリ・グループの見出しで区切る（並びはカテゴリ・グループの登録順、未分類は最後。保存されている行の順は変えない）
     secs.forEach((sc, k) => {
       if(headed) h += '<h3 class="grphead" id="sec-' + k + '">' + secLabel(sc) + '</h3>';
-      h += sc.lines.map((l, k) => lineHtml(l, headed, movable ? [k > 0, k < sc.lines.length - 1] : null)).join('');
+      h += sc.lines.map((l, k) => lineHtml(l, headed && view.sort !== 'use', movable ? [k > 0, k < sc.lines.length - 1] : null)).join('');
     });
     // 印刷用の表（画面には出さない）
     h += '<div class="printonly">' + tableHtml(p) + '</div>';
@@ -935,7 +957,7 @@
     return commit((n) => { n.projects = state.projects.map((p) => (p.id === id ? fn(p) : p)); });
   }
   $('#pgProj').addEventListener('change', (e) => {
-    if(e.target.id === 'prSort'){ view.sort = e.target.value; render(); return; }
+    if(e.target.id === 'prSort'){ view.sort = e.target.value; view.catSel = null; render(); return; }
   });
   $('#pgProj').addEventListener('click', (e) => {
     const t = e.target;
@@ -948,6 +970,7 @@
     if(!p) return;
     if(t.closest('#prPrev')){ const p = projById(view.projId); if(p) openPreview(p); return; }
     if(t.closest('#prMore')){ $('#prMenuDlg').showModal(); $('#prMenuTitle').focus(); return; }
+    if(t.closest('#prRetAll')){ retAll(p); return; }
     if(t.closest('#prOpenOnly')){ view.onlyOpen = !view.onlyOpen; render(); return; }
     if(t.closest('#prAddEq')) return openPick('proj-eq');
     if(t.closest('#prAddSet')) return openPick('proj-set');
@@ -998,6 +1021,24 @@
       render();
     }
   });
+  // まとめて返却: 表示中の、積み込み済みで未返却の行を、すべて返却済みにする（確認してから。元に戻せる）
+  async function retAll(p){
+    const shown = view.onlyOpen ? p.lines.filter((l) => !l.returned) : p.lines;
+    const secs = layoutOf(shown).filter((sc) => view.catSel == null || sc.cat === view.catSel);
+    const ids = new Set(secs.reduce((a, sc) => a.concat(sc.lines.filter((l) => l.loaded && !l.returned).map((l) => l.id)), []));
+    if(!ids.size) return;
+    const scope = view.catSel != null ? '「' + (view.catSel || '未分類') + '」の' : '';
+    if(!(await askConfirm(scope + '積み込み済みで未返却の ' + ids.size + ' 件を、すべて返却済みにします。よろしいですか？', '返却済みにする', 'やめる'))) return;
+    const cur = projById(p.id); if(!cur) return;
+    const before = cur.lines.map((l) => ({ id: l.id, returned: l.returned }));
+    if(!patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((l) => (ids.has(l.id) && l.loaded ? Object.assign({}, l, { returned: true }) : l)) }))) return;
+    render();
+    toast(ids.size + ' 件を返却済みにしました', () => {
+      const now = projById(p.id); if(!now) return;
+      const was = new Map(before.map((b) => [b.id, b.returned]));
+      if(patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((l) => (ids.has(l.id) && was.has(l.id) ? Object.assign({}, l, { returned: was.get(l.id) }) : l)) }))) render();
+    });
+  }
   // 行の備考: Enter か欄の外へ出ると保存、Esc で取り消し
   $('#pgProj').addEventListener('keydown', (e) => {
     if(!e.target.matches('.ln-noteinp')) return;
@@ -1011,6 +1052,15 @@
     if(!p || !card){ render(); return; }
     const v = e.target.value.trim().slice(0, 200);
     patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((x) => (x.id === card.dataset.lid ? Object.assign({}, x, { note: v }) : x)) }));
+    render();
+  });
+  // 行の使用場所を選ぶ
+  $('#pgProj').addEventListener('change', (e) => {
+    if(!e.target.matches('.ln-use')) return;
+    const p = projById(view.projId), card = e.target.closest('[data-lid]');
+    if(!p || !card) return;
+    const v = e.target.value;
+    if(!patchProj(p.id, (q) => Object.assign({}, q, { lines: q.lines.map((x) => (x.id === card.dataset.lid ? Object.assign({}, x, { use: v }) : x)) }))){ render(); return; }
     render();
   });
   $('#pgProj').addEventListener('change', (e) => {
@@ -1044,7 +1094,7 @@
     $('#prMenuDlg').close();
     if(!p) return;
     const k = b.dataset.pm;
-    if(k === 'edit') openProj(p.id); else if(k === 'copy') copyProj(p); else if(k === 'csv') downloadCsv(p); else if(k === 'preview') openPreview(p); else if(k === 'print') setTimeout(() => window.print(), 0);
+    if(k === 'edit') openProj(p.id); else if(k === 'copy') copyProj(p); else if(k === 'use') openMgr('use'); else if(k === 'csv') downloadCsv(p); else if(k === 'preview') openPreview(p); else if(k === 'print') setTimeout(() => window.print(), 0);
   });
   function openPreview(p){
     $('#prevBody').innerHTML = '<section class="prevtable prevpage">' + tableHtml(p) + '</section>';
@@ -1421,17 +1471,19 @@
   let mgrKind = 'cat', mgrCat = '';
   const isGrp = () => mgrKind === 'group';
   const mgrKey = () => (mgrKind === 'cat' ? 'categories' : isGrp() ? 'groups' : 'places');
-  const mgrField = () => (mgrKind === 'cat' ? 'category' : isGrp() ? 'group' : 'place');
-  const mgrLabel = () => (mgrKind === 'cat' ? 'カテゴリ' : isGrp() ? 'グループ' : '保管場所');
+  const mgrField = () => (mgrKind === 'cat' ? 'category' : isGrp() ? 'group' : mgrKind === 'use' ? 'use' : 'place');
+  const mgrLabel = () => (mgrKind === 'cat' ? 'カテゴリ' : isGrp() ? 'グループ' : mgrKind === 'use' ? '使用場所' : '保管場所');
   // いま管理している名前の一覧。グループは、選んだカテゴリの分だけ
-  const mgrNames = () => (isGrp() ? groupsOf(mgrCat) : state[mgrKey()]);
+  const mgrProj = () => projById(view.projId);
+  const mgrNames = () => (isGrp() ? groupsOf(mgrCat) : mgrKind === 'use' ? ((mgrProj() || {}).uses || []) : state[mgrKey()]);
   const mgrWrite = (n, names) => {
     if(isGrp()) n.groups = state.groups.filter((g) => g.category !== mgrCat).concat(names.map((name) => ({ category: mgrCat, name: name })));
+    else if(mgrKind === 'use') n.projects = state.projects.map((p) => (p.id === view.projId ? Object.assign({}, p, { uses: names }) : p));
     else n[mgrKey()] = names;
   };
   function openMgr(kind){
     mgrKind = kind;
-    $('#mgrTitle').textContent = mgrLabel() + 'の管理';
+    $('#mgrTitle').textContent = kind === 'use' ? '使用場所（' + ((mgrProj() || {}).name || '') + '）' : mgrLabel() + 'の管理';
     $('#mgrErr').textContent = '';
     if(isGrp() && !state.categories.includes(mgrCat)) mgrCat = state.categories[0] || '';
     renderMgr();
@@ -1453,7 +1505,8 @@
       '<button type="button" class="mop" data-op="down" aria-label="下へ"' + (i === names.length - 1 ? ' disabled' : '') + '>↓</button>' +
       '<button type="button" class="mop del" data-op="del" aria-label="削除">×</button></div></div>').join('') : '<p class="hint">まだありません。</p>';
   }
-  const useCount = (name) => state.equipment.filter((e) => e[mgrField()] === name && (!isGrp() || e.category === mgrCat)).length;
+  // 使われている数（使用場所は、案件の行。ほかは、機材）
+  const useCount = (name) => mgrKind === 'use' ? ((mgrProj() || {}).lines || []).filter((l) => l.use === name).length : state.equipment.filter((e) => e[mgrField()] === name && (!isGrp() || e.category === mgrCat)).length;
   $('#mgrCat').addEventListener('change', () => { mgrCat = $('#mgrCat').value; $('#mgrErr').textContent = ''; renderMgr(); });
   $('#mgrList').addEventListener('change', (e) => {
     const row = e.target.closest('.mrow'); if(!row || !e.target.classList.contains('m-name')) return;
@@ -1466,7 +1519,8 @@
     const f = mgrField();
     if(!commit((n) => {
       mgrWrite(n, names.map((x, k) => (k === i ? v : x)));
-      n.equipment = state.equipment.map((x) => (x[f] === old && (!isGrp() || x.category === mgrCat) ? Object.assign({}, x, { [f]: v }) : x));
+      if(mgrKind === 'use'){ /* 名前の入れ替えは mgrWrite（uses）と、この案件の行 */ n.projects = n.projects.map((p) => (p.id === view.projId ? Object.assign({}, p, { lines: p.lines.map((l) => (l.use === old ? Object.assign({}, l, { use: v }) : l)) }) : p)); }
+      else n.equipment = state.equipment.map((x) => (x[f] === old && (!isGrp() || x.category === mgrCat) ? Object.assign({}, x, { [f]: v }) : x));
       if(mgrKind === 'cat') n.groups = state.groups.map((g) => (g.category === old ? { category: v, name: g.name } : g));
     })) return;
     if(mgrKind === 'cat' && view.cat === old) view.cat = v;
@@ -1480,7 +1534,7 @@
     else if(b.dataset.op === 'down' && i < names.length - 1) [names[i + 1], names[i]] = [names[i], names[i + 1]];
     else if(b.dataset.op === 'del'){
       const n = useCount(name);
-      if(n > 0){ $('#mgrErr').textContent = '「' + name + '」は ' + n + ' 件の機材で使われています。先に別の名前へ付け替えてください。'; return; }
+      if(n > 0){ $('#mgrErr').textContent = mgrKind === 'use' ? '「' + name + '」は ' + n + ' 行で使われています。先に、その行の使用場所を変えてください。' : '「' + name + '」は ' + n + ' 件の機材で使われています。先に別の名前へ付け替えてください。'; return; }
       if(!(await askConfirm(mgrLabel() + '「' + name + '」を削除します。よろしいですか？', '削除する', 'やめる'))) return;
       // 確認している間に同期・別タブで変わったかもしれないので、取り直す
       const cur = mgrNames().slice(), k = cur.indexOf(name);
