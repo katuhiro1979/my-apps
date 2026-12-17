@@ -180,6 +180,8 @@
   .line .ln-sub{ display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
   .line .ln-eqnote{ font-size:.8rem; }
   .line .ln-noteinp{ flex:1 1 100%; }
+  .line .ln-eqlink{ min-height:0; padding:0; margin:0; border:0; background:transparent; box-shadow:none; color:inherit; font:inherit; font-size:1rem; font-weight:700; text-align:left; overflow-wrap:anywhere; cursor:pointer; text-decoration:underline; text-decoration-color:transparent; text-underline-offset:3px; }
+  .line .ln-eqlink:hover, .line .ln-eqlink:focus-visible{ text-decoration-color:currentColor; }
   .line .ln-notebtn{ min-height:0; padding:1px 4px; margin-top:2px; border:0; background:transparent; box-shadow:none; color:var(--ink-soft); font-size:.8rem; text-align:left; max-width:100%; overflow-wrap:anywhere; }
   .line .ln-notebtn.has{ color:var(--ink); }
   .line .ln-noteinp{ margin-top:2px; min-height:36px; padding:0 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
@@ -943,7 +945,8 @@
           ? '<input class="ln-noteinp" type="text" maxlength="200" value="' + esc(l.note || '') + '" placeholder="この案件での備考" aria-label="備考: ' + esc(i.name) + '" data-fk="nin-' + esc(l.id) + '">'
           : '<button type="button" class="ln-notebtn' + (l.note ? ' has' : '') + '" data-fk="nb-' + esc(l.id) + '" aria-label="' + (l.note ? '備考を編集' : '備考を書く') + ': ' + esc(i.name) + '">' + (l.note ? '✎ ' + esc(l.note) : '＋ 備考') + '</button>');
       return '<div class="card line' + (l.returned ? ' done' : '') + '" data-lid="' + esc(l.id) + '">' +
-        '<div class="ln-top"><div class="ln-id"><div class="ln-name"><span class="ttl">' + esc(i.name) + '</span>' + (i.gone ? '<span class="tag gone">削除済みの機材</span>' : '') +
+        '<div class="ln-top"><div class="ln-id"><div class="ln-name">' +
+        (i.gone ? '<span class="ttl">' + esc(i.name) + '</span>' : '<button type="button" class="ttl ln-eqlink" data-fk="en-' + esc(l.id) + '" aria-label="機材の詳細を開く: ' + esc(i.name) + '">' + esc(i.name) + '</button>') + (i.gone ? '<span class="tag gone">削除済みの機材</span>' : '') +
         (over ? '<span class="warn"><span aria-hidden="true">▲</span> 在庫 ' + equipIn(state, l.equipId).qty + ' を超えています</span>' : '') + '</div>' +
         '<div class="ln-sub">' + (sub ? '<span class="soft">' + esc(sub) + '</span>' : '') + noteHtml + '</div></div>' + mvHtml +
         '<button type="button" class="ln-del danger" data-fk="d-' + esc(l.id) + '" aria-label="外す: ' + esc(i.name) + '">外す</button></div>' +
@@ -991,6 +994,14 @@
     if(t.closest('#prAddSet')) return openPick('proj-set');
     const nb = t.closest('.ln-notebtn');
     if(nb){ view.noteLid = nb.closest('[data-lid]').dataset.lid; render(); const ni = document.querySelector('[data-lid="' + CSS.escape(view.noteLid) + '"] .ln-noteinp'); if(ni){ ni.focus(); ni.select(); } return; }
+    // 機材名を押すと、その機材の編集画面を開く（削除済みの機材は名前だけで、押せない）
+    const eb = t.closest('.ln-eqlink');
+    if(eb){
+      const ln = p.lines.find((x) => x.id === eb.closest('[data-lid]').dataset.lid);
+      const eq = ln ? equipIn(state, ln.equipId) : null;
+      if(eq && !eq.deleted) openEquip(eq.id);
+      return;
+    }
     const jb = t.closest('[data-cat]');
     if(jb){ view.catSel = view.catSel === jb.dataset.cat ? null : jb.dataset.cat; render(); return; }
     const mvb = t.closest('[data-mv]');
