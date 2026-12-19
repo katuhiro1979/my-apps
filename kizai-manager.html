@@ -174,8 +174,10 @@
   .line .mvb:disabled{ opacity:.35; }
   .line .ln-del{ border:0; background:transparent; box-shadow:none; padding:0 8px; min-width:44px; font-size:.875rem; }
   /* 状態チップ: オンのとき色が付く（積み込み=青、返却=緑） */
-  .line .chk2:has(.ck-load:checked){ background:var(--tint); border-color:var(--accent); font-weight:700; }
-  .line .chk2:has(.ck-ret:checked){ background:var(--ok); border-color:var(--ok); color:var(--on-accent); font-weight:700; }
+  .line .chk2:has(.ck-load:checked){ background:color-mix(in oklch, var(--tint) 55%, var(--paper)); }
+  .line .chk2 .ck-load{ accent-color:color-mix(in oklch, var(--accent) 70%, var(--ink-soft)); }
+  .line .chk2:has(.ck-ret:checked){ background:var(--ok-bg); color:var(--ok); }
+  .line .chk2 .ck-ret{ accent-color:var(--ok); }
   .line .chk2.dis{ opacity:.7; }
   .line .ln-sub{ display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
   .line .ln-eqnote{ font-size:.8rem; }
