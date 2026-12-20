@@ -158,11 +158,41 @@
   .filterbar button{ min-height:44px; border:0; background:none; color:var(--ink-soft); text-decoration:underline; }
 
   /* 一覧 */
-  .gh{ display:flex; justify-content:space-between; align-items:center; gap:var(--s-2); margin:16px 4px 6px; font-size:var(--fs-md); }
+  .gh{ display:flex; align-items:center; gap:var(--s-2); margin:16px 4px 6px; font-size:var(--fs-md); }
+  .gh::after{ content:""; flex:1; order:1; border-top:1px solid var(--line); }
+  .gh > .gs{ order:2; }
   .gh b{ font-weight:600; }
   .gh .ok{ color:var(--ok); font-size:var(--fs-sm); }
   .gh .ng{ color:var(--warn); font-size:var(--fs-sm); font-weight:600; }
   .cw{ margin-bottom:var(--s-2); }
+  /* 一覧の上のカードと、1行ずつの表示（機材リストと同じ形） */
+  .panel{ background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-sm); padding:var(--s-3); margin-bottom:var(--s-3); }
+  .acts{ display:flex; flex-wrap:wrap; gap:var(--s-2); align-items:center; }
+  .acts .sortbox{ display:flex; align-items:center; gap:var(--s-2); margin-left:auto; font-size:var(--fs-sm); color:var(--ink-soft); }
+  .acts select, .panel .tools select, .panel .tools input[type=search]{ min-height:44px; padding:0 10px; border:1px solid var(--field-line); border-radius:var(--r-ctl); background:var(--paper); }
+  .stats{ display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 var(--s-2); font-size:var(--fs-sm); }
+  .stats .ng{ color:var(--warn); font-weight:600; }
+  .panel .tabs{ margin-bottom:var(--s-2); }
+  .panel .tools{ margin-bottom:0; }
+  .panel .tools input[type=search]{ flex:2 1 220px; }
+  .row{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2); margin-bottom:6px; padding:6px var(--s-2) 6px var(--s-3); background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--c, var(--field-line)); border-radius:var(--r-s); cursor:pointer; }
+  .row .dot{ width:16px; height:16px; }
+  .row .rname{ flex:1 1 180px; min-width:0; min-height:44px; padding:0; border:0; background:none; text-align:left; font-weight:600; font-size:var(--fs-md); word-break:break-word; }
+  .row .rname small{ margin-left:8px; font-weight:400; font-size:var(--fs-xs); color:var(--ink-soft); }
+  .row .rlabel{ font-size:var(--fs-xs); color:var(--ink-soft); }
+  .row input, .row select{ min-height:44px; border:1px solid var(--field-line); border-radius:var(--r-ctl); background:var(--paper); }
+  .row .rq{ width:60px; text-align:center; }
+  .row select{ max-width:140px; padding:0 6px; }
+  .row .rs{ border-color:var(--c, var(--field-line)); }
+  .row .rdel{ border:0; background:none; color:var(--danger); padding:0 10px; }
+  .row .rbuy{ font-weight:600; background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .row.gone .dot{ opacity:.45; }
+  .row.gone .rname{ text-decoration:line-through; color:var(--ink-soft); }
+  @media (max-width:599px){
+    .row .rname{ flex-basis:calc(100% - 32px); }
+    .row .rlabel{ display:none; }
+    .row .rdel{ margin-left:auto; }
+  }
   .card{ box-shadow:var(--shadow-sm); display:flex; align-items:center; gap:var(--s-3); padding:var(--s-3); background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); cursor:pointer; transition:box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease); }
   @media (hover:hover){ .card:hover{ box-shadow:var(--shadow-md); border-color:var(--field-line); } }
   .card:active{ transform:scale(.99); }
@@ -184,6 +214,7 @@
   .buy{ width:100%; min-height:44px; margin-top:var(--s-2); font-size:var(--fs-sm); font-weight:600; background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   .empty{ color:var(--ink-soft); text-align:center; padding:36px 8px; }
 
+  .fab[hidden]{ display:none; }
   .fab{ position:fixed; right:max(calc(16px + env(safe-area-inset-right)), calc((100% - var(--maxw)) / 2 + 4px)); bottom:calc(80px + env(safe-area-inset-bottom)); /* ナビのすぐ上 */ width:56px; height:56px; border-radius:50%; font-size:28px; padding:0; box-shadow:var(--shadow-lg); z-index:20; }
 
   /* メニュー・トースト */
@@ -242,8 +273,6 @@
     #pgHome .cols{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:var(--s-5); align-items:start; }
     #pgHome .cols .sech{ margin-top:var(--s-3); }
     #pgHome .colB .sum{ margin-top:var(--s-3) !important; }
-    #list{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); column-gap:var(--s-4); }
-    #list .gh, #list .empty{ grid-column:1 / -1; }
   }
   @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } }
 </style>
@@ -297,18 +326,28 @@
   </div>
 
   <div id="pgList" hidden>
-  <div class="tabs" id="tabs" role="group" aria-label="区分"></div>
-
-  <div class="tools">
-    <input id="q" type="search" placeholder="名前・色・サイズで検索" aria-label="検索">
-    <select id="sort" aria-label="並び替え">
-      <option value="dateDesc">購入日 新しい順</option>
-      <option value="dateAsc">購入日 古い順</option>
-      <option value="priceDesc">価格 高い順</option>
-      <option value="priceAsc">価格 安い順</option>
-      <option value="name">名前順</option>
-    </select>
-    <select id="status" aria-label="状態"></select>
+  <div class="panel acts">
+    <button type="button" class="primary" id="listAdd">＋ 服を追加</button>
+    <button type="button" id="listPlan">購入予定</button>
+    <button type="button" id="listTargets">目標数</button>
+    <button type="button" id="listMore">その他 …</button>
+    <label class="sortbox">並び順
+      <select id="sort" aria-label="並び替え">
+        <option value="dateDesc">購入日 新しい順</option>
+        <option value="dateAsc">購入日 古い順</option>
+        <option value="priceDesc">価格 高い順</option>
+        <option value="priceAsc">価格 安い順</option>
+        <option value="name">名前順</option>
+      </select>
+    </label>
+  </div>
+  <div class="panel">
+    <p class="stats" id="listStats"></p>
+    <div class="tabs" id="tabs" role="group" aria-label="区分"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="名前・色・サイズで検索" aria-label="検索">
+      <select id="status" aria-label="状態"></select>
+    </div>
   </div>
   <div class="filterbar" id="filterbar" hidden><span id="filterText"></span><button type="button" id="filterClear">解除</button></div>
 
@@ -730,6 +769,7 @@
     $('#pgList').hidden = view.page !== 'list';
     $('#pgPlan').hidden = view.page !== 'plan';
     $('#pageTitle').textContent = PAGE_TITLE[view.page];
+    $('#addBtn').hidden = view.page === 'list'; // 一覧は、上の「服を追加」を使う
     document.querySelectorAll('#nav [data-go]').forEach((b) => {
       if(b.dataset.go === view.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -775,7 +815,43 @@
       '<div class="qty"><b>×' + it.qty + '</b></div></div>' +
       (isPlan(it) ? '<button type="button" class="buy" data-buy="' + esc(it.id) + '">購入済みにする</button>' : '') + '</div>';
   }
+  // 品目の見出しに出す、目標に対する状況（未分類は出さない）
+  function groupStat(cat, owned){
+    if(cat === '未分類') return '';
+    const t = Object.prototype.hasOwnProperty.call(targets, cat) ? targets[cat] : null;
+    let st = '';
+    if(t){
+      const own = owned[cat] || 0;
+      if(own < t.target) st = '<span class="ng">' + own + '/' + t.target + '　あと' + (t.target - own) + '点</span>';
+      else if(t.spare && own < t.target + t.spare) st = '<span class="ok">' + own + '/' + t.target + '　予備あと' + (t.target + t.spare - own) + '点</span>';
+      else st = '<span class="ok">' + own + '/' + t.target + '　そろっています</span>';
+    }
+    return '<button type="button" class="link gs" data-targets="' + esc(cat) + '">' + (st || '目標を設定') + '</button>';
+  }
+  function renderStats(){
+    const owned = ownedByCat();
+    const have = items.filter(isOwned).reduce((a, it) => a + it.qty, 0);
+    const plan = items.filter(isPlan).length;
+    const lack = Object.keys(targets).reduce((a, c) => a + Math.max(0, targets[c].target - (owned[c] || 0)), 0);
+    $('#listStats').innerHTML = '<span>手元にある ' + have + '点</span><span>購入予定 ' + plan + '件</span>' + (lack ? '<span class="ng">不足 ' + lack + '点</span>' : '');
+    $('#listPlan').textContent = '購入予定 ' + plan;
+  }
+  // 一覧の1行。数量・状態・区分は、行の中で直接変えられる
+  function rowHtml(it){
+    const col = STATUS_COLORS[statusColor(it)];
+    const sub = [it.size, it.color, it.productNo ? '#' + it.productNo : '', it.price ? yen(it.price) : '', ymd(it.boughtAt)].filter(Boolean).join('・');
+    const nm = esc(it.name);
+    return '<div class="row' + (isGone(it) ? ' gone' : '') + '" data-id="' + esc(it.id) + '"' + (col ? ' style="--c:' + col[1] + '"' : '') + '>' +
+      '<span class="dot" style="background:' + dotColor(it) + '"></span>' +
+      '<button type="button" class="rname" aria-label="' + nm + 'を編集">' + nm + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>' +
+      '<span class="rlabel">数量</span><input class="rq" inputmode="numeric" autocomplete="off" value="' + it.qty + '" aria-label="' + nm + 'の数量">' +
+      '<select class="rs" aria-label="' + nm + 'の状態">' + statuses.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === it.status ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' +
+      '<select class="rsec" aria-label="' + nm + 'の区分">' + SECTIONS.map((n) => '<option' + (n === it.section ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
+      (isPlan(it) ? '<button type="button" class="rbuy" data-buy="' + esc(it.id) + '">購入済みにする</button>' : '') +
+      '<button type="button" class="rdel" data-del="' + esc(it.id) + '" aria-label="' + nm + 'を削除">削除</button></div>';
+  }
   function renderList(){
+    renderStats();
     const list = visibleItems();
     const owned = ownedByCat();
     $('#filterbar').hidden = !catFilter;
@@ -791,19 +867,8 @@
       if(!(c in idx)){ idx[c] = groups.length; groups.push({ cat: c, items: [] }); }
       groups[idx[c]].items.push(it);
     });
-    $('#list').innerHTML = groups.map((g) => {
-      const t = Object.prototype.hasOwnProperty.call(targets, g.cat === '未分類' ? '' : g.cat) ? targets[g.cat === '未分類' ? '' : g.cat] : null;
-      let st = '';
-      const real = g.cat !== '未分類';
-      if(t){
-        const own = owned[g.cat === '未分類' ? '' : g.cat] || 0;
-        if(own < t.target) st = '<span class="ng">' + own + '/' + t.target + '　あと' + (t.target - own) + '点</span>';
-        else if(t.spare && own < t.target + t.spare) st = '<span class="ok">' + own + '/' + t.target + '　予備あと' + (t.target + t.spare - own) + '点</span>';
-        else st = '<span class="ok">' + own + '/' + t.target + '　そろっています</span>';
-      }
-      if(real) st = '<button type="button" class="link" data-targets="' + esc(g.cat) + '">' + (st || '目標を設定') + '</button>';
-      return '<div class="gh"><b>' + esc(g.cat) + '</b>' + st + '</div>' + g.items.map(cardHtml).join('');
-    }).join('');
+    $('#list').innerHTML = groups.map((g) =>
+      '<div class="gh" data-group="' + esc(g.cat) + '"><b>' + esc(g.cat) + '</b>' + groupStat(g.cat, owned) + '</div>' + g.items.map(rowHtml).join('')).join('');
   }
   function render(){ fillStatusOptions(); renderHome(); renderTabs(); renderList(); renderPlan(); showPage(); }
 
@@ -863,12 +928,59 @@
       toast('購入済みにしました', () => { it.status = before.status; it.boughtAt = before.boughtAt; save(); render(); });
       return;
     }
-    const card = e.target.closest('.card');
+    const del = e.target.closest('[data-del]');
+    if(del){
+      const i = items.findIndex((x) => x.id === del.dataset.del);
+      if(i < 0) return;
+      const removed = items[i];
+      items.splice(i, 1); save(); render();
+      toast('削除しました', () => { if(items.some((x) => x.id === removed.id)) return; items.splice(Math.min(i, items.length), 0, removed); save(); render(); });
+      return;
+    }
+    if(e.target.closest('input, select')) return;
+    const card = e.target.closest('.card, .row');
     if(card) openEdit(card.dataset.id);
   }
   function onListKey(e){
     if((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')){ e.preventDefault(); openEdit(e.target.dataset.id); }
   }
+  // 行の中の数量・状態・区分の変更
+  $('#list').addEventListener('change', (e) => {
+    const el = e.target, row = el.closest('.row'); if(!row) return;
+    const it = items.find((x) => x.id === row.dataset.id); if(!it) return;
+    if(el.classList.contains('rq')){
+      if(el.value.trim() !== '') it.qty = num(el.value, 9999, it.qty); // 空欄・数でない値は、元の数のまま
+      el.value = it.qty;
+      save();
+      // 一覧は作り直さない（次に押そうとした部品が消えないように、集計と見出しだけ直す）
+      if(!row.isConnected) return;
+      renderHome(); renderPlan(); renderStats();
+      const owned = ownedByCat();
+      document.querySelectorAll('#list .gh').forEach((h) => { const b = h.querySelector('.gs'); if(b) b.outerHTML = groupStat(h.dataset.group, owned); });
+      return;
+    }
+    const cls = el.classList.contains('rs') ? 'rs' : el.classList.contains('rsec') ? 'rsec' : '';
+    if(!cls) return;
+    const before = { status: it.status, section: it.section, boughtAt: it.boughtAt };
+    if(cls === 'rs'){
+      if(!statuses.some((x) => x.id === el.value)) return;
+      it.status = el.value;
+      // 編集画面と同じ: 購入予定にしたら今日の購入日は外し、手元にあるにしたら空の購入日は今日
+      if(isPlan(it) && it.boughtAt === todayStr()) it.boughtAt = '';
+      else if(isOwned(it) && !it.boughtAt) it.boughtAt = todayStr();
+    } else {
+      if(!SECTIONS.includes(el.value)) return;
+      it.section = el.value;
+    }
+    save(); render();
+    const next = document.querySelector('#list .row[data-id="' + CSS.escape(row.dataset.id) + '"] .' + cls);
+    if(next) next.focus({ preventScroll: true });
+    toast(cls === 'rs' ? '状態を変えました' : '区分を変えました', () => { Object.assign(it, before); save(); render(); });
+  });
+  $('#listAdd').addEventListener('click', () => openEdit(null));
+  $('#listPlan').addEventListener('click', () => go('plan'));
+  $('#listTargets').addEventListener('click', () => openTargets());
+  $('#listMore').addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); setMenu(true); });
   $('#recentAll').addEventListener('click', () => go('list'));
   ['#list', '#planList', '#recentList'].forEach((id) => { $(id).addEventListener('click', onListClick); $(id).addEventListener('keydown', onListKey); });
 
