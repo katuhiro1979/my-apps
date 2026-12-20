@@ -228,6 +228,10 @@
   .toast button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; }
 
   /* ダイアログ（入力・目標数） */
+  /* 表示項目の選択 */
+  #fdlg .checks{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:var(--s-3); }
+  #fdlg label.ck{ display:flex; align-items:center; gap:10px; min-height:44px; }
+  #fdlg input[type=checkbox]{ flex:none; width:22px; height:22px; margin:0; accent-color:var(--accent); }
   /* 下から出るシート */
   dialog{ width:min(560px, 100vw); max-width:100vw; margin:auto auto 0; max-height:calc(100dvh - 24px); padding:0 0 env(safe-area-inset-bottom); border:1px solid var(--line); border-bottom:0; border-radius:var(--r-l) var(--r-l) 0 0; background:var(--paper); color:var(--ink); box-shadow:var(--shadow-lg); }
   dialog::backdrop{ background:var(--overlay); }
@@ -330,6 +334,7 @@
     <button type="button" class="primary" id="listAdd">＋ 服を追加</button>
     <button type="button" id="listPlan">購入予定</button>
     <button type="button" id="listTargets">目標数</button>
+    <button type="button" id="listFields">表示項目</button>
     <button type="button" id="listMore">その他 …</button>
     <label class="sortbox">並び順
       <select id="sort" aria-label="並び替え">
@@ -452,6 +457,18 @@
   <div class="dfoot"><button type="button" class="primary" id="secClose">閉じる</button></div>
 </dialog>
 
+<!-- 行に表示する項目の選択（端末ごとに保存。クラウドには送らない） -->
+<dialog id="fdlg" aria-labelledby="fdlgTitle">
+  <form method="dialog">
+    <h2 id="fdlgTitle" tabindex="-1">行に表示する項目</h2>
+    <div class="dbody">
+      <p class="hint">名前と、数量・状態・区分・削除は、いつも表示します。</p>
+      <div class="checks" id="fChecks"></div>
+    </div>
+    <div class="dfoot"><button value="no">キャンセル</button><button class="primary" value="ok">保存</button></div>
+  </form>
+</dialog>
+
 <!-- 品目の目標数 -->
 <dialog id="tdlg" aria-labelledby="tdlgTitle">
   <form id="tform" novalidate>
@@ -485,6 +502,12 @@
   const STORAGE_KEY = 'clothes-manager-data-v1';
   const VIEW_KEY = 'clothes-manager-view';
   const THEME_KEY = 'clothes-manager-theme';
+  // 一覧の行に表示できる項目（並びはこの順）。購入店・使用感・メモは、最初は出さない
+  const SHOW_KEY = 'clothes-manager-fields-v1';
+  const SHOW_FIELDS = { size: 'サイズ', color: 'カラー', productNo: '商品番号', price: '価格', boughtAt: '購入日', shop: '購入店', feel: '使用感', note: 'メモ' };
+  const SHOW_DEFAULT = ['size', 'color', 'productNo', 'price', 'boughtAt'];
+  let shown = new Set(SHOW_DEFAULT);
+  try{ const d = JSON.parse(localStorage.getItem(SHOW_KEY)); if(Array.isArray(d)) shown = new Set(d.filter((k) => Object.prototype.hasOwnProperty.call(SHOW_FIELDS, k))); }catch(e){ /* 壊れていれば初期値 */ }
   const APP_NAME = '衣服管理'; // クラウドの app_name（他のアプリと重複させない）
   const SYNC_KEY = 'data-v1';
 
@@ -839,7 +862,8 @@
   // 一覧の1行。数量・状態・区分は、行の中で直接変えられる
   function rowHtml(it){
     const col = STATUS_COLORS[statusColor(it)];
-    const sub = [it.size, it.color, it.productNo ? '#' + it.productNo : '', it.price ? yen(it.price) : '', ymd(it.boughtAt)].filter(Boolean).join('・');
+    const text = { size: it.size, color: it.color, productNo: it.productNo ? '#' + it.productNo : '', price: it.price ? yen(it.price) : '', boughtAt: ymd(it.boughtAt), shop: it.shop, feel: it.feel, note: it.note };
+    const sub = Object.keys(SHOW_FIELDS).filter((k) => shown.has(k) && text[k]).map((k) => text[k]).join('・');
     const nm = esc(it.name);
     return '<div class="row' + (isGone(it) ? ' gone' : '') + '" data-id="' + esc(it.id) + '"' + (col ? ' style="--c:' + col[1] + '"' : '') + '>' +
       '<span class="dot" style="background:' + dotColor(it) + '"></span>' +
@@ -980,6 +1004,22 @@
   $('#listAdd').addEventListener('click', () => openEdit(null));
   $('#listPlan').addEventListener('click', () => go('plan'));
   $('#listTargets').addEventListener('click', () => openTargets());
+  // ---------- 表示項目 ----------
+  const fdlg = $('#fdlg');
+  $('#listFields').addEventListener('click', () => {
+    $('#fChecks').innerHTML = Object.keys(SHOW_FIELDS).map((k) => '<label class="ck"><input type="checkbox" value="' + k + '"' + (shown.has(k) ? ' checked' : '') + '>' + SHOW_FIELDS[k] + '</label>').join('');
+    fdlg.returnValue = '';
+    fdlg.showModal();
+    $('#fdlgTitle').focus();
+  });
+  fdlg.addEventListener('close', () => {
+    if(fdlg.returnValue === 'ok'){
+      shown = new Set(Array.from(fdlg.querySelectorAll('input:checked')).map((el) => el.value));
+      try{ localStorage.setItem(SHOW_KEY, JSON.stringify(Array.from(shown))); }catch(e){ toast('表示項目を保存できませんでした。次に開くと元に戻ります。'); }
+      renderList();
+    }
+    $('#listFields').focus();
+  });
   $('#listMore').addEventListener('click', (e) => { e.stopPropagation(); window.scrollTo(0, 0); setMenu(true); });
   $('#recentAll').addEventListener('click', () => go('list'));
   ['#list', '#planList', '#recentList'].forEach((id) => { $(id).addEventListener('click', onListClick); $(id).addEventListener('keydown', onListKey); });
