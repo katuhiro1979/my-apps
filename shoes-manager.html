@@ -56,7 +56,7 @@
   *{ box-sizing:border-box; }
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:0 16px calc(88px + env(safe-area-inset-bottom)); }
   :root{ --maxw:640px; }
-  @media (min-width:900px){ :root{ --maxw:960px; } } /* 広い画面は、一覧を2列にするため幅を広げる */
+  @media (min-width:900px){ :root{ --maxw:1000px; } } /* 広い画面は、1足を横1行に並べるため幅を広げる */
   main{ max-width:var(--maxw); margin:0 auto; }
   header{ position:sticky; top:0; z-index:25; display:flex; align-items:center; gap:8px; margin:0 -16px 8px; padding:calc(16px + env(safe-area-inset-top,0px)) 16px 8px; background:var(--bg); }
   header h1{ margin-right:auto; }
@@ -70,7 +70,6 @@
   /* 同期の☁ボタンと設定パネルは、上のバー（⋯の左）に置く。cloud-sync.js の既定（右下）を上書き */
   body #cs-btn{ top:calc(16px + env(safe-area-inset-top,0px)); bottom:auto; right:calc(max(16px, (100% - var(--maxw)) / 2) + 52px); z-index:26; }
   body #cs-panel{ top:calc(68px + env(safe-area-inset-top,0px)); bottom:auto; right:max(16px, calc((100% - var(--maxw)) / 2)); }
-  @media (min-width:900px){ body #cs-btn{ right:calc(max(16px, (100% - var(--maxw)) / 2) + 52px + 136px); } } /* 広い画面は、追加ボタンの左に置く */
   /* ⋯メニュー（書き出し・読み込み・表示の切り替え） */
   .menu-wrap{ position:relative; }
   #menuBtn{ width:44px; padding:0; font-size:1.25rem; line-height:1; }
@@ -80,42 +79,43 @@
   /* 追加ボタン（右下に固定。親指で押せる） */
   .fab{ position:fixed; right:calc(16px + env(safe-area-inset-right,0px)); bottom:calc(20px + env(safe-area-inset-bottom,0px)); z-index:20; width:56px; height:56px; padding:0; border-radius:50%; font-size:1.75rem; line-height:1; box-shadow:var(--shadow-lg); }
   .fab .lbl{ display:none; }
-  /* 広い画面: 追加ボタンは右上（上のバー）に置き、右下には出さない */
+  /* 広い画面: 追加ボタンは一覧の上の帯に置き、右下には出さない */
   @media (min-width:900px){
     .fab{ position:static; width:128px; height:44px; border-radius:var(--radius-s); font-size:1rem; box-shadow:none; }
     .fab .lbl{ display:inline; }
-    #list{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:start; }
-    #list .card{ margin-bottom:0; }
-    #list .empty{ grid-column:1 / -1; }
   }
   /* 追加・編集シート（衣服管理と同じ作り。スマホは下から出る。広い画面は中央）。本文だけスクロールし、操作行は下に固定 */
-  :is(#sheet,#tdlg){ margin:auto auto 0; width:min(560px,100vw); max-width:100vw; padding:0 0 env(safe-area-inset-bottom); overflow:hidden; border:1px solid var(--line); border-bottom:0; border-radius:20px 20px 0 0; background:var(--paper); color:var(--ink); box-shadow:var(--shadow-lg); }
-  @media (min-width:600px){ :is(#sheet,#tdlg){ margin:auto; border-bottom:1px solid var(--line); border-radius:20px; } }
-  :is(#sheet,#tdlg)::backdrop{ background:rgba(0,0,0,.45); }
-  :is(#sheet,#tdlg)[open]{ animation:sheet-in .2s ease-out; }
+  :is(#sheet,#tdlg,#fdlg){ margin:auto auto 0; width:min(560px,100vw); max-width:100vw; padding:0 0 env(safe-area-inset-bottom); overflow:hidden; border:1px solid var(--line); border-bottom:0; border-radius:20px 20px 0 0; background:var(--paper); color:var(--ink); box-shadow:var(--shadow-lg); }
+  @media (min-width:600px){ :is(#sheet,#tdlg,#fdlg){ margin:auto; border-bottom:1px solid var(--line); border-radius:20px; } }
+  :is(#sheet,#tdlg,#fdlg)::backdrop{ background:rgba(0,0,0,.45); }
+  :is(#sheet,#tdlg,#fdlg)[open]{ animation:sheet-in .2s ease-out; }
   @keyframes sheet-in{ from{ transform:translateY(40px); opacity:0; } to{ transform:none; opacity:1; } }
-  :is(#addForm,#tForm){ display:flex; flex-direction:column; max-height:calc(100dvh - 24px); }
-  :is(#addForm,#tForm)::before{ content:""; flex:none; width:36px; height:4px; border-radius:2px; background:var(--line); margin:8px auto 0; } /* つまみ */
-  :is(#sheet,#tdlg) .sh-head{ flex:none; display:flex; align-items:center; gap:8px; padding:8px 8px 4px 16px; }
-  :is(#sheet,#tdlg) h2{ flex:1; font-size:1.1rem; margin:0; }
-  :is(#sheet,#tdlg) h2:focus{ outline:none; }
-  :is(#sheet,#tdlg) .sh-copy{ min-height:44px; padding:0 14px; background:transparent; border-color:var(--field-line); }
-  :is(#sheet,#tdlg) .sh-copy[hidden]{ display:none; }
-  :is(#sheet,#tdlg) .sh-x{ width:44px; padding:0; font-size:1.25rem; line-height:1; border:0; background:transparent; }
+  :is(#addForm,#tForm,#fForm){ display:flex; flex-direction:column; max-height:calc(100dvh - 24px); }
+  :is(#addForm,#tForm,#fForm)::before{ content:""; flex:none; width:36px; height:4px; border-radius:2px; background:var(--line); margin:8px auto 0; } /* つまみ */
+  :is(#sheet,#tdlg,#fdlg) .sh-head{ flex:none; display:flex; align-items:center; gap:8px; padding:8px 8px 4px 16px; }
+  :is(#sheet,#tdlg,#fdlg) h2{ flex:1; font-size:1.1rem; margin:0; }
+  :is(#sheet,#tdlg,#fdlg) h2:focus{ outline:none; }
+  :is(#sheet,#tdlg,#fdlg) .sh-copy{ min-height:44px; padding:0 14px; background:transparent; border-color:var(--field-line); }
+  :is(#sheet,#tdlg,#fdlg) .sh-copy[hidden]{ display:none; }
+  :is(#sheet,#tdlg,#fdlg) .sh-x{ width:44px; padding:0; font-size:1.25rem; line-height:1; border:0; background:transparent; }
   .dbody{ padding:0 16px 8px; overflow-y:auto; min-height:0; }
   .dfoot{ flex:none; display:flex; gap:8px; justify-content:flex-end; padding:12px 16px 16px; border-top:1px solid var(--line); }
   .dfoot .left{ margin-right:auto; }
   .dfoot .danger{ color:var(--danger); border-color:var(--danger); background:transparent; }
   .dfoot .danger[hidden]{ display:none; }
-  :is(#sheet,#tdlg) .row2{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
-  :is(#sheet,#tdlg) label{ display:block; min-width:0; margin-bottom:10px; font-size:.875rem; color:var(--ink-soft); }
-  :is(#sheet,#tdlg) textarea{ display:block; width:100%; min-width:0; min-height:72px; margin-top:2px; padding:8px 10px; font:inherit; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); resize:vertical; }
-  :is(#sheet,#tdlg) textarea:focus-visible{ border-color:var(--accent); }
-  :is(#sheet,#tdlg) input, :is(#sheet,#tdlg) select{ display:block; width:100%; min-width:0; min-height:44px; margin-top:2px; padding:8px 10px; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
-  :is(#sheet,#tdlg) input:focus-visible, :is(#sheet,#tdlg) select:focus-visible{ border-color:var(--accent); }
-  :is(#sheet,#tdlg) [aria-invalid="true"]{ border-color:var(--danger); }
-  :is(#sheet,#tdlg) .err{ margin:0; padding:0 16px; }
-  :is(#sheet,#tdlg) .dbody .err{ padding:0; margin:-6px 0 10px; }
+  :is(#sheet,#tdlg,#fdlg) .row2{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  :is(#sheet,#tdlg,#fdlg) label{ display:block; min-width:0; margin-bottom:10px; font-size:.875rem; color:var(--ink-soft); }
+  :is(#sheet,#tdlg,#fdlg) textarea{ display:block; width:100%; min-width:0; min-height:72px; margin-top:2px; padding:8px 10px; font:inherit; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); resize:vertical; }
+  :is(#sheet,#tdlg,#fdlg) textarea:focus-visible{ border-color:var(--accent); }
+  :is(#sheet,#tdlg,#fdlg) input, :is(#sheet,#tdlg,#fdlg) select{ display:block; width:100%; min-width:0; min-height:44px; margin-top:2px; padding:8px 10px; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
+  :is(#sheet,#tdlg,#fdlg) input:focus-visible, :is(#sheet,#tdlg,#fdlg) select:focus-visible{ border-color:var(--accent); }
+  :is(#sheet,#tdlg,#fdlg) [aria-invalid="true"]{ border-color:var(--danger); }
+  :is(#sheet,#tdlg,#fdlg) .err{ margin:0; padding:0 16px; }
+  :is(#sheet,#tdlg,#fdlg) .dbody .err{ padding:0; margin:-6px 0 10px; }
+  /* 表示項目の選択 */
+  #fdlg .checks{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:12px; }
+  #fdlg label.ck{ display:flex; align-items:center; gap:10px; min-height:44px; margin:0; font-size:1rem; color:var(--ink); }
+  #fdlg input[type="checkbox"]{ flex:none; width:22px; min-height:22px; height:22px; margin:0; padding:0; accent-color:var(--accent); }
   /* 種類の管理 */
   .trow{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; margin-bottom:8px; }
   .trow input{ margin-top:0 !important; }
@@ -123,28 +123,34 @@
   .trow.fixed{ display:block; padding:4px 2px; }
   .hint{ margin:0 0 12px; }
   /* 種類チップ（横にスクロール）・検索・並び替え */
-  .tools{ display:grid; gap:8px; margin:0 0 12px; }
+  .tools{ display:grid; gap:8px; }
   .tools[hidden]{ display:none; }
   .chips{ display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
   .chip{ position:relative; flex:none; white-space:nowrap; border-radius:99px; border-color:var(--field-line); }
   .chip[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  .bar, .panel{ background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:12px; margin:0 0 10px; }
+  .bar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .bar .sortbox{ display:flex; align-items:center; gap:8px; margin-left:auto; font-size:.875rem; color:var(--ink-soft); }
+  .bar .sortbox[hidden]{ display:none; }
+  .bar select{ min-height:44px; padding:0 10px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); font-size:1rem; }
+  .panel[hidden]{ display:none; }
   .find{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
   .find select{ width:9.5em; max-width:40vw; }
   .find input, .find select{ min-width:0; min-height:44px; padding:0 12px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
   .find input:focus-visible, .find select:focus-visible{ border-color:var(--accent); }
-  .summary{ display:flex; flex-wrap:wrap; gap:8px 20px; margin:0 0 12px; }
+  .summary{ display:flex; flex-wrap:wrap; gap:4px 20px; margin:0 0 8px; }
   .summary:empty{ display:none; }
-  .summary div{ display:flex; flex-direction:column; min-width:0; }
-  .summary .num{ font-size:1.15rem; overflow-wrap:anywhere; }
-  .shoe-name{ font-weight:700; }
-  .card .open > span{ display:block; }
-  .card .head{ display:flex !important; align-items:center; gap:10px; }
-  .card .dot{ flex:none; width:14px; height:14px; border-radius:50%; border:1px solid var(--ink-soft); }
-  .card .dot.none{ background:transparent; border-style:dashed; } /* 色が分からないときは中空の点（名前の左端をそろえる） */
-  .card .foot{ display:flex !important; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-top:6px; }
-  .card .foot .price{ margin-left:auto; font-weight:600; color:var(--ink-soft); }
+  .summary div{ display:flex; align-items:baseline; gap:6px; min-width:0; }
+  .summary .num{ font-size:1rem; overflow-wrap:anywhere; }
+  .grp{ display:flex; align-items:center; gap:10px; margin:18px 0 8px; font-size:1rem; }
+  .grp h2{ font-size:1rem; margin:0; overflow-wrap:anywhere; min-width:0; }
+  .grp::after{ content:""; order:1; flex:1; height:1px; background:var(--line); }
+  .grp span{ order:2; white-space:nowrap; }
+  .shoe-name{ font-weight:700; margin-right:10px; }
   .card .shoe-name, .card .soft{ overflow-wrap:anywhere; word-break:break-word; }
-  .card .open > .soft{ display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } /* 長い補足は2行まで */
+  .card .tx{ display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .card .dot{ position:absolute; left:12px; top:50%; transform:translateY(-50%); width:14px; height:14px; border-radius:50%; border:1px solid var(--ink-soft); }
+  .card .dot.none{ background:transparent; border-style:dashed; } /* 色が分からないときは中空の点（名前の左端をそろえる） */
   .empty p{ margin:0 0 12px; }
   .empty svg{ display:block; margin:0 auto 8px; width:56px; height:56px; color:var(--ink-soft); }
   .empty{ color:var(--ink-soft); text-align:center; padding:20px 16px; border:1px dashed var(--line); border-radius:var(--radius); background:var(--paper); }
@@ -168,19 +174,30 @@
   /* 警告は、色だけに頼らない: ▲（<span aria-hidden="true">▲</span>）＋文字＋色の面 */
   .warn{ display:inline-block; color:var(--danger); background:var(--danger-bg); font-weight:700; font-size:.9rem; line-height:1.4; padding:2px 10px; border-radius:8px; }
   /* 状態の札。予定の注意（今日・明日）は赤い .warn にせず .tag.today。赤は異常・期限切れ専用 */
-  .card.gone .open > *:not(.head){ opacity:.65; }
+  .card.gone .tx .soft{ opacity:.65; }
   .card.gone .shoe-name{ text-decoration:line-through; text-decoration-thickness:1px; }
-  .tag.st{ margin-left:8px; font-size:.8125rem; flex:none; }
   .tag{ display:inline-block; font-size:.875rem; line-height:1.4; padding:1px 10px; border-radius:99px; background:var(--tint); color:var(--ink); }
   .tag.today{ background:var(--accent); color:var(--on-accent); font-weight:700; }
   /* 大きな数字は専用クラス。<b> や <strong> そのものには大きさを付けない（全部が巨大化する） */
   .num{ font-size:1.4rem; font-weight:700; }
-  /* カードの下の操作行（情報と操作を分ける） */
-  .card{ padding:0; margin-bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
-  .card .open{ position:relative; display:block; width:100%; min-height:44px; padding:12px 34px 12px 14px; border:0; border-radius:var(--radius); background:transparent; text-align:left; }
-  .card .open::after{ content:'›'; position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:1.4rem; line-height:1; color:var(--ink-soft); } /* 押すと編集できる手がかり */
+  /* 1足＝1行。左の名前と内容は押すと編集、右で数量・状況・種類を直接変える */
+  .card{ display:flex; align-items:center; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; }
+  .card .open{ position:relative; flex:1; min-width:0; min-height:56px; padding:8px 10px 8px 36px; border:0; border-radius:4px; background:transparent; text-align:left; line-height:1.5; }
   @media (hover:hover){ .card .open:hover{ background:var(--tint); } }
-  .card .acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-2); padding-top:var(--sp-2); border-top:1px solid var(--line); }
+  .card .ctl{ display:flex; align-items:center; gap:8px; padding:6px 8px 6px 0; }
+  .card .qty{ display:flex; align-items:center; gap:6px; font-size:.8125rem; color:var(--ink-soft); white-space:nowrap; }
+  .card .ctl input, .card .ctl select{ min-width:0; min-height:44px; padding:0 8px; font-size:1rem; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--paper); color:var(--ink); }
+  .card .ctl input{ width:56px; text-align:center; }
+  .card .ctl .q-status{ width:6.8em; }
+  .card .ctl .q-type{ width:8.4em; }
+  .card .del{ flex:none; border:0; background:transparent; color:var(--danger); padding:0 8px; }
+  @media (max-width:759px){ /* 狭い画面は、数量・状況・種類を2段目にする */
+    .card{ flex-wrap:wrap; }
+    .card .open{ flex-basis:100%; }
+    .card .ctl{ width:100%; gap:6px; padding:0 6px 6px; }
+    .card .ctl .q-status, .card .ctl .q-type{ flex:1; width:0; }
+    .card .ctl input{ width:48px; }
+  }
   .soft{ color:var(--ink-soft); font-size:.9rem; }
   /* 文字は、本文16px・補足でも14px（0.875rem）を下回らせない。タブなど幅が足りない所だけ360px以上で14px */
   @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } button:active{ transform:none; } }
@@ -191,8 +208,6 @@
   <header>
     <!-- ★ここを変える: 画面の見出し -->
     <h1>靴管理</h1>
-    <!-- 追加ボタン。スマホは右下に固定（＋だけ）、広い画面はここ（右上）に文字つきで出る -->
-    <button class="primary fab" id="addBtn" type="button" aria-label="靴を追加"><span aria-hidden="true">＋</span><span class="lbl" aria-hidden="true"> 靴を追加</span></button>
     <div class="menu-wrap">
       <button id="menuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="メニュー">⋯</button>
       <div id="menu" role="menu" hidden>
@@ -208,15 +223,24 @@
   <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
 
   <!-- ★ここから下が、アプリごとに作り替える中身 -->
-  <div class="summary" id="summary" aria-live="polite"></div>
-  <!-- 絞り込み・検索・並び替え（靴が1足以上あるときだけ出す） -->
-  <div class="tools" id="tools" hidden>
-    <div class="chips" id="chips" role="group" aria-label="種類で絞り込み"></div>
-    <div class="find">
-      <input id="q" type="search" placeholder="名前・ブランド・色・メモで検索" aria-label="名前・ブランド・色・メモ・購入先で検索" autocomplete="off" maxlength="60">
-      <select id="sort" aria-label="並び順"></select>
+  <div class="bar">
+    <!-- 追加ボタン。スマホは右下に固定（＋だけ）、広い画面はこの帯に文字つきで出る -->
+    <button class="primary fab" id="addBtn" type="button" aria-label="靴を追加"><span aria-hidden="true">＋</span><span class="lbl" aria-hidden="true"> 靴を追加</span></button>
+    <button id="typesBar" type="button">種類の管理</button>
+    <button id="fieldsBtn" type="button">表示項目</button>
+    <label class="sortbox" id="sortBox" hidden>並び順<select id="sort" aria-label="並び順"></select></label>
+  </div>
+  <!-- 集計・絞り込み・検索（靴が1足以上あるときだけ出す） -->
+  <div class="panel" id="panel" hidden>
+    <div class="summary" id="summary" aria-live="polite"></div>
+    <div class="tools" id="tools">
+      <div class="chips" id="chips" role="group" aria-label="種類で絞り込み"></div>
+      <div class="find">
+        <input id="q" type="search" placeholder="名前・ブランド・色・メモで検索" aria-label="名前・ブランド・色・メモ・購入先で検索" autocomplete="off" maxlength="60">
+        <select id="status" aria-label="状況で絞り込み"><option value="active">手元の靴のみ</option><option value="all">すべての状況</option><option>使用中</option><option>保管中</option><option>修理中</option><option>手放した</option></select>
+      </div>
+      <div class="soft" id="count" aria-live="polite"></div>
     </div>
-    <div class="soft" id="count" aria-live="polite"></div>
   </div>
   <div id="list"></div>
   <!-- ★ここまで -->
@@ -233,6 +257,7 @@
       </div>
       <div class="row2">
         <label>色<input id="fColor" type="text" maxlength="20" autocomplete="off" list="colorList" placeholder="例: 黒"><datalist id="colorList"></datalist></label>
+        <label>数量<input id="fQty" type="number" inputmode="numeric" min="1" max="99" step="1" value="1"></label>
       </div>
       <label>ブランド<input id="fBrand" type="text" maxlength="40" autocomplete="off" placeholder="例: REGAL"></label>
       <div class="row2">
@@ -270,6 +295,18 @@
   </form>
 </dialog>
 
+<!-- 行に表示する項目の選択（端末ごとに保存。クラウドには送らない） -->
+<dialog id="fdlg" aria-labelledby="fdTitle">
+  <form id="fForm" method="dialog">
+    <div class="sh-head"><h2 id="fdTitle" tabindex="-1">行に表示する項目</h2><button class="sh-x" value="no" aria-label="閉じる">×</button></div>
+    <div class="dbody">
+      <p class="soft hint">名前と、数量・状況・種類・削除は、いつも表示します。</p>
+      <div class="checks" id="fChecks"></div>
+    </div>
+    <div class="dfoot"><button value="no">キャンセル</button><button class="primary" value="ok">保存</button></div>
+  </form>
+</dialog>
+
 <dialog id="cfm" aria-labelledby="cfmMsg">
   <form method="dialog">
     <p id="cfmMsg"></p>
@@ -295,6 +332,15 @@
   const TYPES_KEY = 'shoes-app-types-v1'; // 種類の一覧の保存キー（靴のデータとは別）
   let TYPES = DEFAULT_TYPES.slice();      // 「その他」は常に最後（消せない・名前も変えられない）
   const SYNC_KEY = 'data-v1';
+  // 行に表示できる項目（並びはこの順）。memo だけ最初は出さない
+  const SHOW_KEY = 'shoes-app-fields-v1';
+  const SHOW_FIELDS = { brand:'ブランド', color:'色', size:'サイズ', price:'価格', boughtOn:'購入日', shop:'購入先', usedFrom:'使用開始', feel:'使用感', note:'メモ' };
+  const SHOW_DEFAULT = Object.keys(SHOW_FIELDS).filter((k) => k !== 'note');
+  let shown = new Set(SHOW_DEFAULT);
+  function loadShown(){
+    try{ const d = JSON.parse(localStorage.getItem(SHOW_KEY)); if(Array.isArray(d)){ shown = new Set(d.filter((k) => Object.keys(SHOW_FIELDS).indexOf(k) >= 0)); return; } }catch(e){ /* 壊れていれば初期値 */ }
+    shown = new Set(SHOW_DEFAULT);
+  }
 
   let items = [];       // ★アプリのデータ本体
   let cloud = null;     // クラウド同期。読み込めない環境では null のまま
@@ -334,7 +380,8 @@
       boughtOn: isDate(x.boughtOn) ? x.boughtOn : '', price: num(x.price, 10000000),
       feel: str(x.feel, 200), note: str(x.note, 500),
       shop: str(x.shop, 50), usedFrom: isDate(x.usedFrom) ? x.usedFrom : '',
-      status: STATUSES.includes(x.status) ? x.status : '使用中'
+      status: STATUSES.includes(x.status) ? x.status : '使用中',
+      qty: num(x.qty, 99) || 1 // 数量がない古いデータは1
     };
   }
   // 検証して、id の重複を振り直す（重複すると片方の編集でもう片方が消えるため）。端末・クラウド・ファイルの読み込みはすべてこれを通す
@@ -448,6 +495,7 @@
   }
   window.addEventListener('storage', (e) => {
     if(e.key === STORAGE_KEY) adoptStored(e.newValue);
+    else if(e.key === SHOW_KEY){ loadShown(); render(); }
     else if(e.key === TYPES_KEY){ loadTypes(); syncTypes(); renderTypeSelect(); render(); } // 別のタブで種類が変わった
   });
   // 凍結・キャッシュ復帰したタブは storage イベントを受け取れないため、戻ったときに見比べる
@@ -469,6 +517,9 @@
   let fType = '';       // 絞り込み中の種類（空ならすべて）
   let fQuery = '';      // 検索の文字
   let fSort = 'added';  // 並び順
+  let fState = 'active'; // 状況の絞り込み（active は「手放した」以外）
+  const inState = (it) => (fState === 'all' || (fState === 'active' ? it.status !== '手放した' : it.status === fState));
+  const sumQty = (list) => list.reduce((n, it) => n + it.qty, 0);
   const SORTS = { added:'登録順', dateDesc:'購入日 新→古', dateAsc:'購入日 古→新', priceDesc:'価格 高→安', priceAsc:'価格 安→高', name:'名前順' };
   const collator = new Intl.Collator('ja');
   const PAGE = 200;      // 一度に描く最大件数（多いときは「もっと見る」）
@@ -490,50 +541,71 @@
     return a;
   }
   const EMPTY_SVG = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 46V30l10 4 9-11 8 7c9 2 17 6 21 11v5z"/><path d="M8 54h48"/></svg>';
+  const opts = (list, v) => list.map((t) => '<option' + (t === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
+  // 1足分の行。左（名前と内容）を押すと編集シート、右の欄は変えるとすぐ保存する
+  function cardHtml(it){
+    const dot = colorOf(it.color);
+    const day = (d) => d.replace(/-/g, '/');
+    const text = {
+      brand: it.brand, color: it.color, size: it.size ? it.size + 'cm' : '', price: it.price ? yen(it.price) : '',
+      boughtOn: it.boughtOn ? '購入 ' + day(it.boughtOn) : '', shop: it.shop ? '購入先: ' + it.shop : '',
+      usedFrom: it.usedFrom ? '使用開始 ' + day(it.usedFrom) : '', feel: it.feel ? '使用感: ' + it.feel : '', note: it.note ? 'メモ: ' + it.note : ''
+    };
+    const meta = Object.keys(SHOW_FIELDS).filter((k) => shown.has(k) && text[k]).map((k) => esc(text[k])).join('・');
+    const dis = readOnly ? ' disabled' : '';
+    return '<div class="card' + (it.status === '手放した' ? ' gone' : '') + '" data-id="' + esc(it.id) + '"><button class="open" type="button">' +
+      '<i class="dot' + (dot ? '' : ' none') + '" aria-hidden="true"' + (dot ? ' style="background:' + dot + '"' : '') + '></i>' +
+      '<span class="tx"><span class="shoe-name">' + esc(it.name) + '</span>' + (meta ? '<span class="soft">' + meta + '</span>' : '') + '</span>' +
+      '<span class="vh">（押すと編集します）</span></button>' +
+      '<div class="ctl"><label class="qty">数量<input class="q-qty" type="number" inputmode="numeric" min="1" max="99" value="' + it.qty + '"' + dis + '></label>' +
+      '<select class="q-status" aria-label="' + esc(it.name) + 'の状況"' + dis + '>' + opts(STATUSES, it.status) + '</select>' +
+      '<select class="q-type" aria-label="' + esc(it.name) + 'の種類"' + dis + '>' + opts(TYPES, it.type) + '</select>' +
+      '<button class="del" type="button"' + dis + '>削除</button></div></div>';
+  }
   function render(){
     const box = $('#list');
     $('#addBtn').disabled = readOnly;
-    const total = items.reduce((s, it) => s + it.price, 0);
-    const priced = items.filter((it) => it.price > 0);
-    setIfChanged($('#summary'), !items.length ? '' :
-      '<div><span class="soft">持っている靴</span><span class="num">' + items.length + '足</span></div>' +
-      '<div><span class="soft">購入額の合計</span><span class="num">' + yen(total) + '</span></div>' +
-      '<div><span class="soft">平均価格</span><span class="num">' + (priced.length ? yen(Math.round(total / priced.length)) : '－') + '</span></div>');
-    $('#tools').hidden = !items.length;
+    $('#typesBar').disabled = readOnly;
+    $('#panel').hidden = $('#sortBox').hidden = !items.length;
     if(!items.length){
+      setIfChanged($('#summary'), '');
       setIfChanged(box, '<div class="empty">' + EMPTY_SVG + '<p>まだ靴がありません。</p><p class="soft">名前だけでも登録できます。サイズ・購入日・価格は、あとから足せます。</p><button class="primary empty-add" type="button"' + (readOnly ? ' disabled' : '') + '>最初の1足を追加</button></div>');
       return;
     }
-    // 種類チップ（いま持っている種類だけ。選んだ種類が無くなったら「すべて」に戻す）
+    // 集計は、手元にある靴（手放した以外）だけを数える
+    const own = items.filter((it) => it.status !== '手放した');
+    const priced = own.filter((it) => it.price > 0);
+    const total = priced.reduce((s, it) => s + it.price * it.qty, 0);
+    setIfChanged($('#summary'),
+      '<div><span class="soft">手元にある靴</span><span class="num">' + sumQty(own) + '足</span></div>' +
+      '<div><span class="soft">購入額の合計</span><span class="num">' + yen(total) + '</span></div>' +
+      '<div><span class="soft">平均価格</span><span class="num">' + (priced.length ? yen(Math.round(total / sumQty(priced))) : '－') + '</span></div>');
+    // 種類のタブ（状況で絞ったあとの靴がある種類だけ。選んだ種類が無くなったら「すべて」に戻す）
+    const pool = items.filter(inState);
     const counts = {};
-    items.forEach((it) => { counts[it.type] = (counts[it.type] || 0) + 1; });
+    pool.forEach((it) => { counts[it.type] = (counts[it.type] || 0) + it.qty; });
     if(fType && !counts[fType]) fType = '';
     const chip = (v, label, n) => '<button class="chip" type="button" data-type="' + esc(v) + '" aria-pressed="' + (fType === v) + '">' + (fType === v ? '<span aria-hidden="true">✓ </span>' : '') + esc(label) + ' ' + n + '<span class="vh">足</span></button>';
-    setIfChanged($('#chips'), chip('', 'すべて', items.length) + TYPES.filter((t) => counts[t]).map((t) => chip(t, t, counts[t])).join(''));
+    setIfChanged($('#chips'), chip('', 'すべて', sumQty(pool)) + TYPES.filter((t) => counts[t]).map((t) => chip(t, t, counts[t])).join(''));
     const q = fQuery.trim().toLowerCase();
-    const view = sortedView(items.filter((it) => (!fType || it.type === fType) && (!q || hay(it).indexOf(q) >= 0)));
-    const cnt = (fType || q) ? view.length + '足を表示（全' + items.length + '足）' : '';
+    const view = sortedView(pool.filter((it) => (!fType || it.type === fType) && (!q || hay(it).indexOf(q) >= 0)));
+    const gone = items.length - own.length;
+    const cnt = [(fType || q || (fState !== 'active' && fState !== 'all')) ? view.length + '足を表示（全' + items.length + '足）' : '',
+      (fState === 'active' && gone) ? '手放した靴 ' + gone + '足は表示していません' : ''].filter(Boolean).join('　');
     if($('#count').textContent !== cnt) $('#count').textContent = cnt;
     if(!view.length){
       setIfChanged(box, '<div class="empty"><p>条件に合う靴がありません。</p>' + (q ? '<p class="soft">検索: 「' + esc(fQuery.trim()) + '」</p>' : '') + '<button class="clr" type="button">絞り込みを解除</button></div>');
       return;
     }
-    const part = view.slice(0, limit);
+    // 種類ごとに見出しを付けて並べる（種類の中は、選んだ並び順）
+    const grouped = [].concat(...TYPES.map((t) => view.filter((it) => it.type === t)));
+    const part = grouped.slice(0, limit);
+    let last = null;
     setIfChanged(box, part.map((it) => {
-      const sub = [it.brand, it.type, it.color].filter(Boolean).map(esc).join(' ／ ');
-      const dot = colorOf(it.color);
-      const foot = (it.size ? '<span class="tag">' + it.size + 'cm</span>' : '') +
-        (it.boughtOn ? '<span class="soft">購入 ' + esc(it.boughtOn.replace(/-/g, '/')) + '</span>' : '') +
-        (it.price ? '<span class="price">' + yen(it.price) + '</span>' : '');
-      // カード全体が1つのボタン（押すと編集シートが開く）。色の点は飾り（色の名前は文字でも出す）。色が分からないときは中空の点
-      return '<div class="card' + (it.status === '手放した' ? ' gone' : '') + '" data-id="' + esc(it.id) + '"><button class="open" type="button">' +
-        '<span class="head"><i class="dot' + (dot ? '' : ' none') + '" aria-hidden="true"' + (dot ? ' style="background:' + dot + '"' : '') + '></i><span class="shoe-name">' + esc(it.name) + '</span>' + (it.status !== '使用中' ? '<span class="tag st">' + esc(it.status) + '</span>' : '') + '</span>' +
-        (sub ? '<span class="soft">' + sub + '</span>' : '') +
-        (it.shop || it.usedFrom ? '<span class="soft">' + [it.shop ? '購入先: ' + esc(it.shop) : '', it.usedFrom ? '使用開始 ' + esc(it.usedFrom.replace(/-/g, '/')) : ''].filter(Boolean).join(' ／ ') + '</span>' : '') +
-        (it.feel ? '<span class="soft">使用感: ' + esc(it.feel) + '</span>' : '') +
-        (foot ? '<span class="foot">' + foot + '</span>' : '') +
-        '<span class="vh">（押すと編集します）</span></button></div>';
-    }).join('') + (view.length > part.length ? '<button class="more" type="button">もっと見る（残り' + (view.length - part.length) + '足）</button>' : ''));
+      let head = '';
+      if(it.type !== last){ last = it.type; head = '<div class="grp"><h2>' + esc(it.type) + '</h2><span class="soft">' + sumQty(view.filter((x) => x.type === it.type)) + '足</span></div>'; }
+      return head + cardHtml(it);
+    }).join('') + (grouped.length > part.length ? '<button class="more" type="button">もっと見る（残り' + (grouped.length - part.length) + '足）</button>' : ''));
   }
   // 「色」の文字から、色の点の色を決める（当てはまらなければ点なし）。順番に最初に当てはまったものを使う
   const COLORS = [['ベージュ','#D9C3A0'], ['ネイビー','#23376B'], ['紺','#23376B'], ['ピンク','#E58FA8'], ['オレンジ','#E07B2E'], ['グレー','#8A8F98'], ['灰','#8A8F98'],
@@ -573,7 +645,7 @@
   // ---------- 追加・編集シート（下から出る <dialog>。部品集の 1・2・6 に沿う） ----------
   const sheet = $('#sheet');
   renderTypeSelect();
-  const FIELDS = ['fName', 'fBrand', 'fType', 'fColor', 'fSize', 'fDate', 'fPrice', 'fFeel', 'fNote', 'fUsed', 'fShop', 'fStatus'];
+  const FIELDS = ['fName', 'fBrand', 'fType', 'fColor', 'fSize', 'fDate', 'fPrice', 'fFeel', 'fNote', 'fUsed', 'fShop', 'fStatus', 'fQty'];
   let editingId = null;   // 編集中の靴の id。null なら追加
   let editBase = '';      // 開いた時点の1件ぶん（他の場所での更新を見つける用）
   let formOrig = '';      // 開いた時点の入力値（閉じるとき、入力が変わったかを見る用）
@@ -612,7 +684,7 @@
       $('#fName').value = it.name; $('#fBrand').value = it.brand; $('#fType').value = it.type; $('#fColor').value = it.color;
       $('#fSize').value = it.size || ''; $('#fDate').value = it.boughtOn; $('#fPrice').value = it.price || '';
       $('#fFeel').value = it.feel; $('#fNote').value = it.note;
-      $('#fUsed').value = it.usedFrom; $('#fShop').value = it.shop; $('#fStatus').value = it.status;
+      $('#fUsed').value = it.usedFrom; $('#fShop').value = it.shop; $('#fStatus').value = it.status; $('#fQty').value = it.qty;
     }else{
       $('#fType').value = fType || TYPES[0]; // 絞り込み中の種類を、初期値にする
     }
@@ -682,10 +754,12 @@
     if($('#fUsed').validity.badInput || (used && !isDate(used))) return showErr('使用開始の日付が正しくありません。年・月・日をすべて入力するか、空にしてください。', $('#fUsed'));
     const priceRaw = $('#fPrice').value;
     if($('#fPrice').validity.badInput || (priceRaw !== '' && !(Number.isInteger(Number(priceRaw)) && Number(priceRaw) >= 0 && Number(priceRaw) <= 10000000))) return showErr('価格は0〜1000万円の整数で入力してください。', $('#fPrice'));
+    const qtyRaw = $('#fQty').value;
+    if($('#fQty').validity.badInput || (qtyRaw !== '' && !(Number.isInteger(Number(qtyRaw)) && Number(qtyRaw) >= 1 && Number(qtyRaw) <= 99))) return showErr('数量は1〜99の整数で入力してください。', $('#fQty'));
     const shoe = sanitizeItem({
       id: editingId || newId(), name: name, brand: $('#fBrand').value, type: $('#fType').value,
       color: $('#fColor').value, size: sizeRaw, boughtOn: date, price: priceRaw,
-      feel: $('#fFeel').value, note: $('#fNote').value, usedFrom: used, shop: $('#fShop').value, status: $('#fStatus').value
+      feel: $('#fFeel').value, note: $('#fNote').value, usedFrom: used, shop: $('#fShop').value, status: $('#fStatus').value, qty: qtyRaw
     });
     if(editingId){
       // 編集中に別の場所で削除・更新されていたら、確認してから保存する
@@ -707,10 +781,10 @@
     render();
     focusCard(shoe.id);
   });
-  // シートの下端の「削除」。確認してから消し、元に戻すこともできる
-  $('#sDel').addEventListener('click', async () => {
-    if(committing || !editingId) return;
-    const target = items.find((x) => x.id === editingId);
+  // 削除（シートの下端と、行の「削除」で共通）。確認してから消し、元に戻すこともできる
+  async function removeShoe(id){
+    if(committing || readOnly) return;
+    const target = items.find((x) => x.id === id);
     if(!target){ closeSheet(); render(); return; }
     let ok = false;
     committing = true;
@@ -718,7 +792,7 @@
     if(!ok) return;
     const i = items.findIndex((x) => x.id === target.id);
     if(i < 0){ closeSheet(); render(); return; }
-    if(!setItems(items.filter((x) => x.id !== target.id))) return showErr('端末に保存できませんでした。', null);
+    if(!setItems(items.filter((x) => x.id !== target.id))){ if(sheet.open) showErr('端末に保存できませんでした。', null); return; }
     closeSheet();
     render();
     $('#addBtn').focus();
@@ -727,12 +801,38 @@
       const at = Math.min(i, items.length);
       if(setItems(items.slice(0, at).concat(target, items.slice(at)))) render();
     });
+  }
+  $('#sDel').addEventListener('click', () => { if(editingId) removeShoe(editingId); });
+  // 行の欄（数量・状況・種類）を変えたら、すぐ保存する
+  $('#list').addEventListener('change', (e) => {
+    const el = e.target, card = el.closest('.card[data-id]');
+    if(!card) return;
+    const before = items.find((x) => x.id === card.dataset.id);
+    const redraw = () => { $('#list').__h = null; render(); };
+    const cls = ['q-qty', 'q-status', 'q-type'].find((c) => el.classList.contains(c));
+    if(!before || !cls) return redraw();
+    const key = { 'q-qty':'qty', 'q-status':'status', 'q-type':'type' }[cls];
+    let value = el.value;
+    if(key === 'qty'){
+      value = Number(value);
+      if(!(Number.isInteger(value) && value >= 1 && value <= 99)){ redraw(); return toast('数量は1〜99の整数で入力してください。'); }
+    }
+    const after = Object.assign({}, before, { [key]: value });
+    if(!setItems(items.map((x) => (x.id === before.id ? after : x)))) return redraw();
+    redraw();
+    const again = document.querySelector('.card[data-id="' + CSS.escape(before.id) + '"] .' + cls);
+    if(again) again.focus();
+    // 変えた行が一覧から消えることがあるので、元に戻せるようにする
+    if(key !== 'qty') toast((key === 'status' ? '状況' : '種類') + 'を「' + value + '」にしました', () => {
+      if(setItems(items.map((x) => (x.id === before.id ? before : x)))) render();
+    });
   });
   $('#list').addEventListener('click', (e) => {
     const card = e.target.closest('.card[data-id]');
     if(card && e.target.closest('.open')) openSheet(card.dataset.id);
+    else if(card && e.target.closest('.del')) removeShoe(card.dataset.id);
     else if(e.target.closest('.empty-add')) openSheet(null);
-    else if(e.target.closest('.clr')){ clearTimeout(qTimer); fType = ''; fQuery = ''; limit = PAGE; $('#q').value = ''; render(); $('#q').focus(); }
+    else if(e.target.closest('.clr')){ clearTimeout(qTimer); fType = ''; fQuery = ''; fState = 'all'; limit = PAGE; $('#q').value = ''; $('#status').value = 'all'; render(); $('#q').focus(); }
     else if(e.target.closest('.more')){ limit += PAGE; render(); }
   });
   // ---------- 種類の管理 ----------
@@ -741,6 +841,7 @@
   const tRows = () => Array.from($('#tList').querySelectorAll('.trow[data-orig]'));
   const tState = () => JSON.stringify(tRows().map((r) => [r.dataset.orig, r.querySelector('input').value]).concat([$('#tNew').value]));
   let tOrig = '';
+  let tFrom = null; // 開いたボタン（閉じたらそこへ戻る）
   function tErr(msg, el){ $('#tErr').textContent = msg; if(el) el.focus(); return false; }
   function openTypes(){
     if(readOnly) return;
@@ -771,9 +872,10 @@
       if(!ok) return;
     }
     tdlg.close();
-    $('#menuBtn').focus();
+    (tFrom || $('#menuBtn')).focus();
   }
-  $('#typesBtn').addEventListener('click', openTypes);
+  $('#typesBtn').addEventListener('click', () => { tFrom = $('#menuBtn'); openTypes(); });
+  $('#typesBar').addEventListener('click', () => { tFrom = $('#typesBar'); openTypes(); });
   $('#tAdd').addEventListener('click', () => { tAddRow(); $('#tNew').focus(); });
   $('#tNew').addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); tAddRow(); } });
   $('#tList').addEventListener('click', (e) => { const b = e.target.closest('.tdel'); if(b){ b.closest('.trow').remove(); $('#tNew').focus(); } });
@@ -814,8 +916,24 @@
     if(map.has(fType)) fType = map.get(fType);
     renderTypeSelect(); render();
     tdlg.close();
-    $('#menuBtn').focus();
+    (tFrom || $('#menuBtn')).focus();
     toast('種類を更新しました');
+  });
+  // ---------- 表示項目 ----------
+  const fdlg = $('#fdlg');
+  $('#fieldsBtn').addEventListener('click', () => {
+    $('#fChecks').innerHTML = Object.keys(SHOW_FIELDS).map((k) => '<label class="ck"><input type="checkbox" value="' + k + '"' + (shown.has(k) ? ' checked' : '') + '>' + SHOW_FIELDS[k] + '</label>').join('');
+    fdlg.returnValue = '';
+    fdlg.showModal();
+    $('#fdTitle').focus();
+  });
+  fdlg.addEventListener('close', () => {
+    if(fdlg.returnValue === 'ok'){
+      shown = new Set(Array.from(fdlg.querySelectorAll('input:checked')).map((el) => el.value));
+      try{ localStorage.setItem(SHOW_KEY, JSON.stringify(Array.from(shown))); }catch(e){ toast('表示項目を保存できませんでした。次に開くと元に戻ります。'); }
+      render();
+    }
+    $('#fieldsBtn').focus();
   });
   // ---------- 絞り込み・検索・並び替え ----------
   $('#chips').addEventListener('click', (e) => {
@@ -838,6 +956,7 @@
     qTimer = setTimeout(() => applyQ(v), 150);
   });
   $('#sort').addEventListener('change', (e) => { fSort = e.target.value; limit = PAGE; render(); });
+  $('#status').addEventListener('change', (e) => { fState = e.target.value; limit = PAGE; render(); });
 
   // ---------- 元に戻す（トースト） ----------
   // 保存して items を入れ替える。保存できなければ元に戻して false（警告は save() が出す）
@@ -973,6 +1092,7 @@
     navigator.serviceWorker.register('shoes-sw.js').catch(() => {}); // ★ファイル名を変える
   }
 
+  loadShown();
   loadTypes();
   load();
   renderTypeSelect();
