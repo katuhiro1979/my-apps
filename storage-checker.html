@@ -5,34 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>保存容量チェッカー</title>
+<script>
+  // 保存済みの表示設定を、画面が描かれる前に反映する
+  try { var t = localStorage.getItem('storage-checker-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  try { var f = { s: 0.9, m: 1, l: 1.15, xl: 1.3 }[localStorage.getItem('storage-checker-font-size')]; if (f) document.documentElement.style.setProperty('--fs', f); } catch (e) {}
+</script>
 <style>
   :root{--bg:#f2f2f0;--card:#fff;--ink:#222;--soft:#666;--line:#ddd;--ok:#2e7d4f;--warning:#8a5a00;--danger:#c0392b}
-  @media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--ink:#eee;--soft:#aaa;--line:#3a3a3a;--ok:#5cc489;--warning:#e6b04a;--danger:#ff7b6b}}
+  /* ダークの値は2か所。変えるときは両方を直す */
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161616;--card:#222;--ink:#eee;--soft:#aaa;--line:#3a3a3a;--ok:#5cc489;--warning:#e6b04a;--danger:#ff7b6b;color-scheme:dark}}
+  :root[data-theme=dark]{--bg:#161616;--card:#222;--ink:#eee;--soft:#aaa;--line:#3a3a3a;--ok:#5cc489;--warning:#e6b04a;--danger:#ff7b6b;color-scheme:dark}
+  :root{--fs:1}
+  html{font-size:calc(100% * var(--fs))}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--ink);font:.9375rem/1.6 system-ui,sans-serif}
   main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
   header{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  h1{font-size:19px;margin:0}
+  h1{font-size:1.1875rem;margin:0}
   button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-  .soft{color:var(--soft);font-size:13px}
-  #percent{font-size:30px;font-weight:600}
+  .soft{color:var(--soft);font-size:.875rem}
+  #percent{font-size:1.875rem;font-weight:600}
   .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}
   #fill{height:100%;background:var(--ok)}
-  #level{color:var(--ok);font-weight:700;font-size:20px}
-  h2{font-size:14px;margin:0}
+  #level{color:var(--ok);font-weight:700;font-size:1.25rem}
+  h2{font-size:.875rem;margin:0}
   #summary[data-file] > :not(#level), #summary[data-file] ~ #apps{display:none}
   [data-level=warning] #fill{background:var(--warning)} [data-level=warning] #level{color:var(--warning)}
   [data-level=danger] #fill{background:var(--danger)} [data-level=danger] #level{color:var(--danger)}
   ul{list-style:none;margin:0;padding:0}
   li{padding:10px 0;border-bottom:1px solid var(--line)}
   li:last-child{border-bottom:0}
+  a{color:inherit}
+  .fs{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px}
+  .fs button{min-width:44px;min-height:44px;padding:0 10px}
+  .fs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  header{flex-wrap:wrap}
+  .acts{display:flex;gap:8px}
   .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 </style>
 </head>
 <body>
 <main>
-  <header><h1>保存容量チェッカー</h1><button type="button" id="reload">再集計</button></header>
+  <header><h1>保存容量チェッカー</h1><div class="acts"><button type="button" id="themeBtn"></button><button type="button" id="reload">再集計</button></div></header>
+  <div class="fs" role="group" aria-label="文字サイズ">
+    <span class="soft">文字</span>
+    <button type="button" data-fs="s">小</button>
+    <button type="button" data-fs="m">標準</button>
+    <button type="button" data-fs="l">大</button>
+    <button type="button" data-fs="xl">特大</button>
+  </div>
   <section class="card" id="summary">
     <div class="soft">全体の使用量</div>
     <div><span id="percent">-</span> <span class="soft" id="total"></span></div>
@@ -48,7 +70,7 @@
     <div class="soft">控え:同期や読み込みの前、データが壊れたときに自動で残る予備のコピー</div>
     <ul id="list"></ul>
   </section>
-  <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。読み取り専用で、外部には送信しません。</p>
+  <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。アプリのデータは読むだけで、外部には送信しません(保存するのは、この画面の表示設定だけです)。<a href="storage-checker-manual.html">使い方</a></p>
 </main>
 
 <script id="core">
@@ -70,6 +92,7 @@ function analyze(entries) {
   const apps = new Map();
   let total = 0, other = 0, imageCount = 0, imageChars = 0, imageSize = 0;
   for (const [key, value] of entries) {
+    if (/^storage-checker-/.test(key)) continue; // この画面の表示設定
     const size = key.length + value.length;
     total += size;
     const found = value.match(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+/g) || [];
@@ -166,6 +189,39 @@ function render() {
   if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
   $('list').replaceChildren(...rows);
 }
+
+// 表示の設定(この端末だけ)
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できなくても表示は切り替える */ } };
+const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+const FS_SCALE = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
+function applyFontSize(t) {
+  const size = Object.hasOwn(FS_SCALE, t) ? t : 'm';
+  document.documentElement.style.setProperty('--fs', String(FS_SCALE[size]));
+  document.querySelectorAll('[data-fs]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fs === size)));
+}
+document.querySelectorAll('[data-fs]').forEach((b) => b.addEventListener('click', () => {
+  save('storage-checker-font-size', b.dataset.fs);
+  applyFontSize(b.dataset.fs);
+}));
+applyFontSize(load('storage-checker-font-size'));
+
+const THEMES = { auto: ['◐ 自動', 'light'], light: ['☀ ライト', 'dark'], dark: ['☾ ダーク', 'auto'] };
+let theme = load('storage-checker-theme');
+if (theme !== 'light' && theme !== 'dark') theme = 'auto';
+function applyTheme(t) {
+  theme = t;
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  $('themeBtn').textContent = THEMES[t][0];
+  $('themeBtn').setAttribute('aria-label', '表示の切り替え(現在:' + THEMES[t][0].slice(2) + ')');
+}
+$('themeBtn').addEventListener('click', () => {
+  const next = THEMES[theme][1];
+  save('storage-checker-theme', next);
+  applyTheme(next);
+});
+applyTheme(theme);
 
 $('reload').addEventListener('click', () => {
   render();
