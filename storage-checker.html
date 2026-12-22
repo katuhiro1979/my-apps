@@ -21,6 +21,7 @@
   #fill{height:100%;background:var(--ok)}
   #level{color:var(--ok);font-weight:700;font-size:20px}
   h2{font-size:14px;margin:0}
+  #summary[data-file] > :not(#level), #summary[data-file] ~ #apps{display:none}
   [data-level=warning] #fill{background:var(--warning)} [data-level=warning] #level{color:var(--warning)}
   [data-level=danger] #fill{background:var(--danger)} [data-level=danger] #level{color:var(--danger)}
   ul{list-style:none;margin:0;padding:0}
@@ -36,12 +37,13 @@
     <div class="soft">全体の使用量</div>
     <div><span id="percent">-</span> <span class="soft" id="total"></span></div>
     <div id="level"></div>
+    <div id="advice"></div>
     <div class="bar"><div id="fill"></div></div>
     <div id="images"></div>
     <div class="soft" id="split"></div>
-    <div class="soft" id="checked"></div>
+    <div class="soft" id="checked" aria-live="polite"></div>
   </section>
-  <section class="card">
+  <section class="card" id="apps">
     <h2>アプリ別(単位:文字)</h2>
     <div class="soft">控え:同期や読み込みの前、データが壊れたときに自動で残る予備のコピー</div>
     <ul id="list"></ul>
@@ -114,6 +116,12 @@ function detail(a) {
   if (a.backup) parts.push('うち控え ' + man(a.backup));
   return parts.join('・');
 }
+
+// 注意以上のときに、次に見るアプリを示す
+function advice(r) {
+  if (r.level === 'ok' || !r.apps.length) return '';
+  return 'いちばん多いのは' + r.apps[0].name + '(' + man(r.apps[0].total) + ')です';
+}
 </script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -129,6 +137,13 @@ function item(name, size, ...details) {
 }
 
 function render() {
+  if (location.protocol === 'file:') {
+    // 他のアプリの分が読めないので、数字は出さずに警告だけを出す
+    $('summary').dataset.file = '';
+    $('summary').dataset.level = 'warning';
+    $('level').textContent = 'ファイルを直接開くと、他のアプリの分は読めません。公開先のURLから開いてください。';
+    return;
+  }
   let entries;
   try {
     entries = Object.keys(localStorage).map((k) => [k, localStorage.getItem(k) || '']);
@@ -143,18 +158,19 @@ function render() {
   $('fill').style.width = Math.min(100, r.percent) + '%';
   $('level').textContent = { ok: '余裕があります', warning: '注意:整理を始めてください', danger: '危険:まもなく保存できなくなります' }[r.level];
   $('split').textContent = '画像 ' + man(r.imageSize) + ' ・ テキスト ' + man(r.total - r.imageSize);
+  $('advice').textContent = advice(r);
   $('images').textContent = '画像はあと約' + r.imagesLeft.toLocaleString('ja-JP') + '枚(目安)';
   $('checked').textContent = new Date().toLocaleTimeString('ja-JP') + ' に集計';
   const rows = r.apps.map((a) => item(a.name, a.total, detail(a)));
   if (r.other) rows.push(item('その他', r.other));
   if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
   $('list').replaceChildren(...rows);
-  if (location.protocol === 'file:') {
-    $('level').textContent = 'ファイルを直接開くと、他のアプリの分は読めません。公開先のURLから開いてください。';
-  }
 }
 
-$('reload').addEventListener('click', render);
+$('reload').addEventListener('click', () => {
+  render();
+  if (location.protocol !== 'file:') $('checked').textContent = '更新しました(' + new Date().toLocaleTimeString('ja-JP') + ')';
+});
 // 別のタブで保存内容が変わったときや、戻ってきたときに数え直す
 addEventListener('storage', render);
 addEventListener('pageshow', render);
