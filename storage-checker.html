@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <title>保存容量チェッカー</title>
 <style>
-  :root{--bg:#f2f2f0;--card:#fff;--ink:#222;--soft:#666;--line:#ddd;--ok:#2e7d4f;--warning:#b7791f;--danger:#c0392b}
+  :root{--bg:#f2f2f0;--card:#fff;--ink:#222;--soft:#666;--line:#ddd;--ok:#2e7d4f;--warning:#8a5a00;--danger:#c0392b}
   @media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--ink:#eee;--soft:#aaa;--line:#3a3a3a;--ok:#5cc489;--warning:#e6b04a;--danger:#ff7b6b}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
@@ -17,9 +17,10 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
   .soft{color:var(--soft);font-size:13px}
   #percent{font-size:30px;font-weight:600}
-  .bar{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;margin:6px 0}
+  .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}
   #fill{height:100%;background:var(--ok)}
-  #level{color:var(--ok);font-weight:600}
+  #level{color:var(--ok);font-weight:700;font-size:20px}
+  h2{font-size:14px;margin:0}
   [data-level=warning] #fill{background:var(--warning)} [data-level=warning] #level{color:var(--warning)}
   [data-level=danger] #fill{background:var(--danger)} [data-level=danger] #level{color:var(--danger)}
   ul{list-style:none;margin:0;padding:0}
@@ -34,13 +35,17 @@
   <section class="card" id="summary">
     <div class="soft">全体の使用量</div>
     <div><span id="percent">-</span> <span class="soft" id="total"></span></div>
-    <div class="bar"><div id="fill"></div></div>
-    <div id="split"></div>
     <div id="level"></div>
+    <div class="bar"><div id="fill"></div></div>
     <div id="images"></div>
+    <div class="soft" id="split"></div>
     <div class="soft" id="checked"></div>
   </section>
-  <section class="card"><ul id="list"></ul></section>
+  <section class="card">
+    <h2>アプリ別(単位:文字)</h2>
+    <div class="soft">控え:同期や読み込みの前、データが壊れたときに自動で残る予備のコピー</div>
+    <ul id="list"></ul>
+  </section>
   <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。読み取り専用で、外部には送信しません。</p>
 </main>
 
@@ -74,7 +79,7 @@ function analyze(entries) {
     if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0, imageSize: 0 });
     const app = apps.get(name);
     const isBackup = sync ? sync[1] === 'backup'
-      : !/last-backup$/.test(key) && /(-(prev|backup|broken)(-\d+)?$)|(:(import-)?backup$)|(-backups-)/.test(key);
+      : !/last-backup$/.test(key) && /(-(prev|backup|broken|corrupt)(-\d+)*$)|(:(import-)?backup$)|(-backups-)/.test(key);
     app.total += size;
     app.imageSize += chars;
     if (isBackup) { app.backup += size; continue; }
@@ -88,6 +93,7 @@ function analyze(entries) {
   return {
     total,
     percent,
+    shownPercent: Math.floor(percent), // 切り上がって注意の段階と食い違わないように
     level: percent >= 80 ? 'danger' : percent >= 60 ? 'warning' : 'ok',
     // 同期の控えにも同じ画像が入るため、1枚で2枚分と見積もる
     imagesLeft: Math.max(0, Math.floor((LIMIT - total) / (average * 2))),
@@ -95,6 +101,18 @@ function analyze(entries) {
     other,
     imageSize,
   };
+}
+
+// アプリの行の内訳。0の項目は出さない。枚数は本体の分だけ
+function detail(a) {
+  const parts = [];
+  const count = a.images ? (a.backup ? '本体' : '') + a.images + '枚' : '控えのみ';
+  if (a.imageSize) parts.push('画像 ' + man(a.imageSize) + '(' + count + ')');
+  if (a.total > a.imageSize) {
+    if (a.imageSize || !a.backup) parts.push('テキスト ' + man(a.total - a.imageSize));
+  }
+  if (a.backup) parts.push('うち控え ' + man(a.backup));
+  return parts.join('・');
 }
 </script>
 <script>
@@ -120,15 +138,14 @@ function render() {
   }
   const r = analyze(entries);
   $('summary').dataset.level = r.level;
-  $('percent').textContent = Math.round(r.percent) + '%';
+  $('percent').textContent = r.shownPercent + '%';
   $('total').textContent = man(r.total) + ' / 約500万文字';
   $('fill').style.width = Math.min(100, r.percent) + '%';
   $('level').textContent = { ok: '余裕があります', warning: '注意:整理を始めてください', danger: '危険:まもなく保存できなくなります' }[r.level];
   $('split').textContent = '画像 ' + man(r.imageSize) + ' ・ テキスト ' + man(r.total - r.imageSize);
   $('images').textContent = '画像はあと約' + r.imagesLeft.toLocaleString('ja-JP') + '枚(目安)';
   $('checked').textContent = new Date().toLocaleTimeString('ja-JP') + ' に集計';
-  const rows = r.apps.map((a) => item(a.name, a.total, '本体 ' + man(a.body) + ' ・ 控え ' + man(a.backup) + ' ・ 画像 ' + a.images + '枚',
-    '画像 ' + man(a.imageSize) + ' ・ テキスト ' + man(a.total - a.imageSize)));
+  const rows = r.apps.map((a) => item(a.name, a.total, detail(a)));
   if (r.other) rows.push(item('その他', r.other));
   if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
   $('list').replaceChildren(...rows);
@@ -138,6 +155,9 @@ function render() {
 }
 
 $('reload').addEventListener('click', render);
+// 別のタブで保存内容が変わったときや、戻ってきたときに数え直す
+addEventListener('storage', render);
+addEventListener('pageshow', render);
 render();
 </script>
 </body>
