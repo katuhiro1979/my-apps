@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>保存容量チェッカー</title>
+<style>
+  :root{--bg:#f2f2f0;--card:#fff;--ink:#222;--soft:#666;--line:#ddd;--ok:#2e7d4f;--warning:#b7791f;--danger:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--ink:#eee;--soft:#aaa;--line:#3a3a3a;--ok:#5cc489;--warning:#e6b04a;--danger:#ff7b6b}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
+  main{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  h1{font-size:19px;margin:0}
+  button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .soft{color:var(--soft);font-size:13px}
+  #percent{font-size:30px;font-weight:600}
+  .bar{height:10px;background:var(--bg);border-radius:5px;overflow:hidden;margin:6px 0}
+  #fill{height:100%;background:var(--ok)}
+  #level{color:var(--ok);font-weight:600}
+  [data-level=warning] #fill{background:var(--warning)} [data-level=warning] #level{color:var(--warning)}
+  [data-level=danger] #fill{background:var(--danger)} [data-level=danger] #level{color:var(--danger)}
+  ul{list-style:none;margin:0;padding:0}
+  li{padding:10px 0;border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:0}
+  .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>保存容量チェッカー</h1><button type="button" id="reload">再集計</button></header>
+  <section class="card" id="summary">
+    <div class="soft">全体の使用量</div>
+    <div><span id="percent">-</span> <span class="soft" id="total"></span></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="level"></div>
+    <div id="images"></div>
+    <div class="soft" id="checked"></div>
+  </section>
+  <section class="card"><ul id="list"></ul></section>
+  <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。読み取り専用で、外部には送信しません。</p>
+</main>
+
+<script id="core">
+const LIMIT = 5000000;      // localStorage の上限の目安(文字数)
+const DEFAULT_IMAGE = 18000; // 画像がないときに使う1枚の文字数
+
+const APPS = [
+  [/^clothes-manager/, '衣服管理'], [/^ipad-manager/, 'iPad管理'], [/^kaden-app/, '家電管理'],
+  [/^kizai/, '機材リスト'], [/^lending-ledger/, '貸出台帳'], [/^medical-app/, '医療管理'],
+  [/^membership-manager/, '会員証マネージャー'], [/^mixer-app/, 'ミキサーアサイン表'],
+  [/^shoes-app/, '靴管理'], [/^shukkin-/, '出勤簿2'], [/^soji-manager/, '掃除タスクマネージャー'],
+  [/^teiki-manager/, '定期券マネージャー'], [/^todo-/, 'ToDo'], [/^vehicle-manager/, '車両管理'],
+  [/^bk-/, 'バックアップ管理'], [/^kintai/, '旧出勤簿'], [/^sb-.*-auth-token/, 'ログイン情報'],
+];
+
+function analyze(entries) {
+  const apps = new Map();
+  let total = 0, other = 0, imageCount = 0, imageChars = 0;
+  for (const [key, value] of entries) {
+    const size = key.length + value.length;
+    total += size;
+    const sync = key.match(/^cloudsync-(backup|meta)::(.+?)::/);
+    const name = sync ? sync[2] : (APPS.find(([re]) => re.test(key)) || [])[1];
+    if (!name) { other += size; continue; }
+    if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0 });
+    const app = apps.get(name);
+    const isBackup = sync ? sync[1] === 'backup'
+      : !/last-backup$/.test(key) && /(-(prev|backup|broken)(-\d+)?$)|(:(import-)?backup$)|(-backups-)/.test(key);
+    app.total += size;
+    if (isBackup) { app.backup += size; continue; }
+    app.body += size;
+    const found = value.match(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+/g) || [];
+    app.images += found.length;
+    imageCount += found.length;
+    imageChars += found.reduce((sum, s) => sum + s.length, 0);
+  }
+  const percent = total / LIMIT * 100;
+  const average = imageCount ? imageChars / imageCount : DEFAULT_IMAGE;
+  return {
+    total,
+    percent,
+    level: percent >= 80 ? 'danger' : percent >= 60 ? 'warning' : 'ok',
+    // 同期の控えにも同じ画像が入るため、1枚で2枚分と見積もる
+    imagesLeft: Math.max(0, Math.floor((LIMIT - total) / (average * 2))),
+    apps: [...apps.values()].sort((a, b) => b.total - a.total),
+    other,
+  };
+}
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const man = (n) => n === 0 ? '0' : n < 10000 ? '1万未満' : Math.round(n / 10000).toLocaleString('ja-JP') + '万';
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+
+function item(name, size, detail) {
+  const li = document.createElement('li');
+  const row = el('div', '', 'row');
+  row.append(el('span', name), el('span', man(size)));
+  li.append(row);
+  if (detail) li.append(el('div', detail, 'soft'));
+  return li;
+}
+
+function render() {
+  let entries;
+  try {
+    entries = Object.keys(localStorage).map((k) => [k, localStorage.getItem(k) || '']);
+  } catch (e) {
+    $('level').textContent = 'このブラウザの保存データを読み取れません。プライベート表示や設定を確認してください。';
+    return;
+  }
+  const r = analyze(entries);
+  $('summary').dataset.level = r.level;
+  $('percent').textContent = Math.round(r.percent) + '%';
+  $('total').textContent = man(r.total) + ' / 約500万文字';
+  $('fill').style.width = Math.min(100, r.percent) + '%';
+  $('level').textContent = { ok: '余裕があります', warning: '注意:整理を始めてください', danger: '危険:まもなく保存できなくなります' }[r.level];
+  $('images').textContent = '画像はあと約' + r.imagesLeft.toLocaleString('ja-JP') + '枚(目安)';
+  $('checked').textContent = new Date().toLocaleTimeString('ja-JP') + ' に集計';
+  const rows = r.apps.map((a) => item(a.name, a.total, '本体 ' + man(a.body) + ' ・ 控え ' + man(a.backup) + ' ・ 画像 ' + a.images + '枚'));
+  if (r.other) rows.push(item('その他', r.other));
+  if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
+  $('list').replaceChildren(...rows);
+  if (location.protocol === 'file:') {
+    $('level').textContent = 'ファイルを直接開くと、他のアプリの分は読めません。公開先のURLから開いてください。';
+  }
+}
+
+$('reload').addEventListener('click', render);
+render();
+</script>
+</body>
+</html>
