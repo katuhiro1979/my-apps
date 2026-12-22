@@ -35,6 +35,7 @@
     <div class="soft">全体の使用量</div>
     <div><span id="percent">-</span> <span class="soft" id="total"></span></div>
     <div class="bar"><div id="fill"></div></div>
+    <div id="split"></div>
     <div id="level"></div>
     <div id="images"></div>
     <div class="soft" id="checked"></div>
@@ -60,24 +61,27 @@ const APPS = [
 
 function analyze(entries) {
   const apps = new Map();
-  let total = 0, other = 0, imageCount = 0, imageChars = 0;
+  let total = 0, other = 0, imageCount = 0, imageChars = 0, imageSize = 0;
   for (const [key, value] of entries) {
     const size = key.length + value.length;
     total += size;
+    const found = value.match(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+/g) || [];
+    const chars = found.reduce((sum, s) => sum + s.length, 0);
+    imageSize += chars; // 控えや「その他」の画像も含めた合計
     const sync = key.match(/^cloudsync-(backup|meta)::(.+?)::/);
     const name = sync ? sync[2] : (APPS.find(([re]) => re.test(key)) || [])[1];
     if (!name) { other += size; continue; }
-    if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0 });
+    if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0, imageSize: 0 });
     const app = apps.get(name);
     const isBackup = sync ? sync[1] === 'backup'
       : !/last-backup$/.test(key) && /(-(prev|backup|broken)(-\d+)?$)|(:(import-)?backup$)|(-backups-)/.test(key);
     app.total += size;
+    app.imageSize += chars;
     if (isBackup) { app.backup += size; continue; }
     app.body += size;
-    const found = value.match(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+\/=]+/g) || [];
     app.images += found.length;
     imageCount += found.length;
-    imageChars += found.reduce((sum, s) => sum + s.length, 0);
+    imageChars += chars;
   }
   const percent = total / LIMIT * 100;
   const average = imageCount ? imageChars / imageCount : DEFAULT_IMAGE;
@@ -89,6 +93,7 @@ function analyze(entries) {
     imagesLeft: Math.max(0, Math.floor((LIMIT - total) / (average * 2))),
     apps: [...apps.values()].sort((a, b) => b.total - a.total),
     other,
+    imageSize,
   };
 }
 </script>
@@ -96,12 +101,12 @@ function analyze(entries) {
 const $ = (id) => document.getElementById(id);
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
 
-function item(name, size, detail) {
+function item(name, size, ...details) {
   const li = document.createElement('li');
   const row = el('div', '', 'row');
   row.append(el('span', name), el('span', man(size)));
   li.append(row);
-  if (detail) li.append(el('div', detail, 'soft'));
+  li.append(...details.map((d) => el('div', d, 'soft')));
   return li;
 }
 
@@ -119,9 +124,11 @@ function render() {
   $('total').textContent = man(r.total) + ' / 約500万文字';
   $('fill').style.width = Math.min(100, r.percent) + '%';
   $('level').textContent = { ok: '余裕があります', warning: '注意:整理を始めてください', danger: '危険:まもなく保存できなくなります' }[r.level];
+  $('split').textContent = '画像 ' + man(r.imageSize) + ' ・ テキスト ' + man(r.total - r.imageSize);
   $('images').textContent = '画像はあと約' + r.imagesLeft.toLocaleString('ja-JP') + '枚(目安)';
   $('checked').textContent = new Date().toLocaleTimeString('ja-JP') + ' に集計';
-  const rows = r.apps.map((a) => item(a.name, a.total, '本体 ' + man(a.body) + ' ・ 控え ' + man(a.backup) + ' ・ 画像 ' + a.images + '枚'));
+  const rows = r.apps.map((a) => item(a.name, a.total, '本体 ' + man(a.body) + ' ・ 控え ' + man(a.backup) + ' ・ 画像 ' + a.images + '枚',
+    '画像 ' + man(a.imageSize) + ' ・ テキスト ' + man(a.total - a.imageSize)));
   if (r.other) rows.push(item('その他', r.other));
   if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
   $('list').replaceChildren(...rows);
