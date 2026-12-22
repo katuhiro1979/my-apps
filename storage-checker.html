@@ -46,6 +46,8 @@
 <script id="core">
 const LIMIT = 5000000;      // localStorage の上限の目安(文字数)
 const DEFAULT_IMAGE = 18000; // 画像がないときに使う1枚の文字数
+// 文字数の表示。1万未満はそのまま、1万以上は「○万」
+const man = (n) => n < 10000 ? n.toLocaleString('ja-JP') : Math.round(n / 10000).toLocaleString('ja-JP') + '万';
 
 const APPS = [
   [/^clothes-manager/, '衣服管理'], [/^ipad-manager/, 'iPad管理'], [/^kaden-app/, '家電管理'],
@@ -92,7 +94,6 @@ function analyze(entries) {
 </script>
 <script>
 const $ = (id) => document.getElementById(id);
-const man = (n) => n === 0 ? '0' : n < 10000 ? '1万未満' : Math.round(n / 10000).toLocaleString('ja-JP') + '万';
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
 
 function item(name, size, detail) {
