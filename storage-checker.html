@@ -43,6 +43,18 @@
   header{flex-wrap:wrap}
   .acts{display:flex;gap:8px}
   .row{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+  .del-open{display:block;margin:6px 0 0 auto;color:var(--danger);font-size:.875rem}
+  dialog{width:min(420px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  dialog p{margin:0 0 10px}
+  #delTitle{font-size:1rem;margin:0 0 6px}
+  .warn{color:var(--warning);font-size:.875rem}
+  #delBackup{width:100%;margin-bottom:10px}
+  .check{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px}
+  .check input{width:1.2em;height:1.2em;margin-top:.2em}
+  .end{display:flex;justify-content:flex-end;gap:8px}
+  #delRun{color:var(--danger);border-color:var(--danger)}
+  button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -70,7 +82,17 @@
     <div class="soft">控え:同期や読み込みの前、データが壊れたときに自動で残る予備のコピー</div>
     <ul id="list"></ul>
   </section>
-  <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。アプリのデータは読むだけで、外部には送信しません(保存するのは、この画面の表示設定だけです)。<a href="storage-checker-manual.html">使い方</a></p>
+  <dialog id="del" aria-labelledby="delTitle">
+    <h2 id="delTitle"></h2>
+    <p id="delInfo" class="soft"></p>
+    <p class="warn">このアプリを開いている他の画面は、先に閉じてください。同期を使っている場合は、削除後に開くとクラウドから戻ることがあります。どちらを使うか聞かれたら「クラウドの内容を使う」を選んでください。</p>
+    <p class="warn">保存するバックアップは、この画面からは戻せません。戻すには手作業が必要です。</p>
+    <button type="button" id="delBackup">① バックアップを保存</button>
+    <label class="check"><input type="checkbox" id="delCheck">② 保存したファイルがあることを確認した</label>
+    <div class="end"><button type="button" id="delCancel">やめる</button><button type="button" id="delRun">③ 削除する</button></div>
+    <p id="delMsg" class="warn" aria-live="polite"></p>
+  </dialog>
+  <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。アプリのデータは、「データを削除」を押して確認したとき以外は変更しません。外部には送信しません。<a href="storage-checker-manual.html">使い方</a></p>
 </main>
 
 <script id="core">
@@ -83,7 +105,7 @@ const APPS = [
   [/^clothes-manager/, '衣服管理'], [/^ipad-manager/, 'iPad管理'], [/^kaden-app/, '家電管理'],
   [/^kizai/, '機材リスト'], [/^lending-ledger/, '貸出台帳'], [/^medical-app/, '医療管理'],
   [/^membership-manager/, '会員証マネージャー'], [/^mixer-app/, 'ミキサーアサイン表'],
-  [/^shoes-app/, '靴管理'], [/^shukkin-/, '出勤簿2'], [/^soji-manager/, '掃除タスクマネージャー'],
+  [/^shoes-app/, '靴管理'], [/^video-app-/, '動画再生カウント'], [/^shukkin-/, '出勤簿2'], [/^soji-manager/, '掃除タスクマネージャー'],
   [/^teiki-manager/, '定期券マネージャー'], [/^todo-/, 'ToDo'], [/^vehicle-manager/, '車両管理'],
   [/^bk-/, 'バックアップ管理'], [/^kintai/, '旧出勤簿'], [/^sb-.*-auth-token/, 'ログイン情報'],
 ];
@@ -101,10 +123,11 @@ function analyze(entries) {
     const sync = key.match(/^cloudsync-(backup|meta)::(.+?)::/);
     const name = sync ? sync[2] : (APPS.find(([re]) => re.test(key)) || [])[1];
     if (!name) { other += size; continue; }
-    if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0, imageSize: 0 });
+    if (!apps.has(name)) apps.set(name, { name, total: 0, body: 0, backup: 0, images: 0, imageSize: 0, keys: [] });
     const app = apps.get(name);
     const isBackup = sync ? sync[1] === 'backup'
       : !/last-backup$/.test(key) && /(-(prev|backup|broken|corrupt)(-\d+)*$)|(:(import-)?backup$)|(-backups-)/.test(key);
+    app.keys.push(key);
     app.total += size;
     app.imageSize += chars;
     if (isBackup) { app.backup += size; continue; }
@@ -159,6 +182,61 @@ function item(name, size, ...details) {
   return li;
 }
 
+// ---- アプリごとのデータ削除 ----
+let target = null;    // 削除の確認中のアプリ名
+let backedUp = null;  // バックアップを保存した時点の中身。削除の直前に照らし合わせる
+
+// そのアプリの今の保存内容。画面の集計と同じ分け方を使う
+function appData(name) {
+  const all = Object.keys(localStorage).map((k) => [k, localStorage.getItem(k) || '']);
+  const app = analyze(all).apps.find((a) => a.name === name);
+  return Object.fromEntries((app ? app.keys : []).sort().map((k) => [k, localStorage.getItem(k)]));
+}
+
+function resetSteps(message) {
+  backedUp = null;
+  $('delCheck').checked = false;
+  $('delCheck').disabled = true;
+  $('delRun').disabled = true;
+  $('delMsg').textContent = message || '';
+}
+
+function openDelete(app) {
+  target = app.name;
+  $('delTitle').textContent = app.name + 'のデータを削除';
+  $('delInfo').textContent = 'この端末のこのブラウザにある ' + man(app.total) + '文字(設定と控えを含む)を消します。元に戻せません。';
+  resetSteps();
+  $('del').showModal();
+}
+
+$('delBackup').addEventListener('click', () => {
+  const data = appData(target);
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + '_' + two(now.getHours()) + two(now.getMinutes());
+  const json = JSON.stringify({ app: 'storage-checker-backup', name: target, at: now.toISOString(), data });
+  const a = el('a', '');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = target + '_バックアップ_' + stamp + '.json';
+  document.body.append(a); a.click(); a.remove();
+  backedUp = JSON.stringify(data);
+  $('delCheck').disabled = false;
+  $('delMsg').textContent = a.download + ' を保存しました。ファイルを確認してください。';
+});
+$('delCheck').addEventListener('change', () => { $('delRun').disabled = !$('delCheck').checked; });
+$('delCancel').addEventListener('click', () => $('del').close());
+$('delRun').addEventListener('click', () => {
+  const data = appData(target);
+  if (JSON.stringify(data) !== backedUp) {
+    resetSteps('バックアップの後にデータが変わりました。もう一度バックアップを保存してください。');
+    return;
+  }
+  Object.keys(data).forEach((k) => localStorage.removeItem(k));
+  $('del').close();
+  render();
+  $('checked').textContent = target + 'のデータを削除しました';
+});
+
 function render() {
   if (location.protocol === 'file:') {
     // 他のアプリの分が読めないので、数字は出さずに警告だけを出す
@@ -184,7 +262,16 @@ function render() {
   $('advice').textContent = advice(r);
   $('images').textContent = '画像はあと約' + r.imagesLeft.toLocaleString('ja-JP') + '枚(目安)';
   $('checked').textContent = new Date().toLocaleTimeString('ja-JP') + ' に集計';
-  const rows = r.apps.map((a) => item(a.name, a.total, detail(a)));
+  const rows = r.apps.map((a) => {
+    const li = item(a.name, a.total, detail(a));
+    if (a.name !== 'ログイン情報') {
+      const b = el('button', 'データを削除…', 'del-open');
+      b.type = 'button';
+      b.addEventListener('click', () => openDelete(a));
+      li.append(b);
+    }
+    return li;
+  });
   if (r.other) rows.push(item('その他', r.other));
   if (!rows.length) rows.push(el('li', '保存データがありません。アプリを使っているブラウザで開いてください。', 'soft'));
   $('list').replaceChildren(...rows);
