@@ -433,9 +433,17 @@
     .task-main{display:flex;align-items:center;gap:16px;}
     .task-main .task-text{flex:1;min-width:0;width:auto;}
     .task-main .task-meta{flex:none;flex-wrap:nowrap;margin-top:0;justify-content:flex-end;}
+    /* 次の手順がある行は、名前の下に置き、グループ名などは行の上下中央にそろえる */
+    .task-main:has(.cl-next){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:0;}
+    .task-main .cl-next{grid-column:1;justify-self:start;}
+    .task-main:has(.cl-next) .task-meta{grid-column:2;grid-row:1 / span 2;}
   }
   /* チェックリスト（タスクの中の手順） */
   .cl-btn{appearance:none;flex:none;min-height:32px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:calc(12px*var(--fs));font-weight:700;letter-spacing:0;white-space:nowrap;cursor:pointer;}
+  .cl-next{appearance:none;display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;margin:2px 0 0;padding:2px 0;border:none;background:none;color:var(--ink-soft);font:inherit;font-size:calc(12.5px*var(--fs));text-align:left;cursor:pointer;}
+  .cl-next .nx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .cl-next .rest,.cl-next .sq{flex:none;}
+  .cl-next .sq{width:11px;height:11px;border:1.5px solid var(--ink-soft);border-radius:2px;}
   .cl-btn.all{color:var(--accent);border-color:var(--accent);}
   ul.cl{list-style:none;margin:0;padding:2px 8px 6px 48px;position:relative;background:var(--surface);border-top:1px solid var(--line);}
   .grp[data-date]:not(.is-focus) ul.task-list > li.task > ul.cl{background:var(--surface-2);}
@@ -2171,11 +2179,14 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       cl.map((c,i)=>'<li><button type="button" class="cl-item" role="checkbox" aria-checked="'+c.done+'" data-ck="'+i+'"><span class="cl-box" aria-hidden="true">'+(c.done ? '✓' : '')+'</span><span>'+escapeHtml(c.text)+'</span></button></li>').join('')+
       (clDone===cl.length && !done ? '<li class="cl-all"><span>手順がすべて終わりました</span><button type="button" class="arch-btn" data-cldone="1">完了にする</button></li>' : '')+
       '</ul>';
+    // 閉じているときは、次にやる手順を1つ出す（忘れないように。押すと手順が開く）
+    const todo = cl.filter(c=>!c.done);
+    const clNext = (done || clOpen || !todo.length) ? '' : '<button type="button" class="cl-next" data-cl="1" aria-expanded="false"><span class="sq" aria-hidden="true"></span><span class="nx">次：'+escapeHtml(todo[0].text)+'</span>'+(todo.length>1 ? '<span class="rest">ほか'+(todo.length-1)+'件</span>' : '')+'</button>';
     return '<li class="task'+(done?' done':'')+(over?' over':'')+(c.fId===it.id?' flash':'')+(grip?' can-drag':'')+(groupById(it.group)?' hasg':'')+'" data-id="'+id+'"'+(groupById(it.group)?' style="--gb:var(--c-'+groupById(it.group).color+'-fg)"':'')+'>'+
       '<div class="sw sw-l" aria-hidden="true">'+(swState('r') ? '「'+escapeHtml(swState('r').name)+'」にする' : '')+'</div><div class="sw sw-r" aria-hidden="true">'+(swState('l') ? '「'+escapeHtml(swState('l').name)+'」にする' : '')+'</div>'+
       '<div class="task-in">'+
         '<button type="button" class="chk'+(c.pId===it.id?' pop':'')+'" role="checkbox" aria-checked="'+done+'" aria-label="'+(done?'未完了に戻す：':'完了にする：')+escapeHtml(it.text)+'" data-act="toggle"><span class="box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>'+
-        '<div class="task-main">'+text+meta+'</div>'+
+        '<div class="task-main">'+text+meta+clNext+'</div>'+
         '<div class="task-side">'+time+
           // 完了した行には、その行だけをアーカイブするボタンを出す（元に戻す付き）
           (done ? '<button type="button" class="arch-btn" data-arch="'+id+'" aria-label="アーカイブ：'+escapeHtml(it.text)+'">アーカイブ</button>' : '')+clBtn+chip+(grip || (c.drag ? '<span class="drag-sp" aria-hidden="true"></span>' : ''))+menuBtn+'</div>'+
