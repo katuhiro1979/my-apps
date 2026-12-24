@@ -253,6 +253,7 @@
   .presets button{ min-width:44px; padding:0 10px; }
   .setrow{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
   .setrow button{ flex:1; min-width:140px; }
+  .setrow input[type=checkbox]{ flex:none; width:24px; min-height:24px; height:24px; padding:0; }
 
   /* 下のナビ（右端は☁ボタンの場所） */
   .nav{ position:fixed; left:0; right:0; bottom:0; padding:6px 16px calc(6px + env(safe-area-inset-bottom)); background:var(--paper); border-top:1px solid var(--line); z-index:20; }
@@ -791,7 +792,7 @@
     const body = shown.map((t) => '<span class="ln' + (t.done ? ' done' : '') + '"><span aria-hidden="true">' + (t.done ? '✓ ' : '・') + '</span><span class="vh">' + (t.done ? '完了：' : '未完了：') + '</span>' +
       (t.time ? '<span class="tt num">' + esc(t.time) + '</span>' : '<span class="tt none" aria-hidden="true">–</span>') + '<span class="tx">' + esc(t.text) + '</span></span>').join('') +
       (rest ? '<span class="ln mute">ほか ' + rest + '件</span>' : '') + (list.length ? '' : '<span class="ln mute">この日はありません</span>') +
-      (link ? '<a href="todo.html"' + (link === 'edit' ? ' target="app:todo">ToDoアプリで編集 ›' : '>ToDoを開く ›') + '</a>' : '');
+      (link ? '<a href="todo-new.html"' + (link === 'edit' ? ' target="app:todo">ToDoアプリで編集 ›' : '>ToDoを開く ›') + '</a>' : '');
     return secHtml('todo', '☑ ToDo', body);
   }
   const todoCount = (list) => list && list.length ? ' ToDo' + list.length + '件' + (list.some((t) => t.done) ? '（未完了' + list.filter((t) => !t.done).length + '件）' : '') : '';
