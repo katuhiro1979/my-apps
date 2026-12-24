@@ -60,8 +60,19 @@
     let busy = false, again = false, timer = null;
     let edited = false; // この画面を開いてから、端末内への保存があったか(読み込み時の一時的な空を、全件削除と取り違えないため)
 
+    // 同期の記録が端末に保存できているか(容量不足で保存できなかった場合と、外から消された場合を見分ける)
+    let stored = lsGet(META_KEY) !== null;
+    // 保存容量チェッカーなどで記録が消されたら、この画面の記憶も捨てる。
+    // 残すと「同期済みの端末で全件消した」と取り違えて、空でクラウドを上書きする
+    const forgetIfRemoved = () => {
+      if (!stored || lsGet(META_KEY) !== null) return false;
+      stored = false; edited = false; conflict = null; conflictNote = ""; askUpload = false; hold = false;
+      meta = { hash: null, at: null, ever: false, uid: null };
+      return true;
+    };
+
     // ever: この端末が、記録のある状態で同期したことがある印（全部消した操作と、空の新しい端末を見分ける）
-    const saveMeta = (h, at, nonEmpty) => { meta = { hash: h, at, ever: !!(meta.ever || nonEmpty), uid: uid || meta.uid || null }; lsSet(META_KEY, JSON.stringify(meta)); };
+    const saveMeta = (h, at, nonEmpty) => { meta = { hash: h, at, ever: !!(meta.ever || nonEmpty), uid: uid || meta.uid || null }; lsSet(META_KEY, JSON.stringify(meta)); stored = lsGet(META_KEY) !== null; };
     // meta と一致するか（旧形式のハッシュでも一致とみなす）
     const sameAsMeta = (json) => meta.hash === hash(json) || meta.hash === hashOld(json);
     // 上書きされる側のデータを1世代だけ端末内に退避する。退避できないときは例外にして、上書きを止める
@@ -96,6 +107,7 @@
 
     async function sync(attempt) {
       attempt = attempt || 0;
+      forgetIfRemoved();
       if (!user || conflict || askUpload || hold) return;
       if (busy) { again = true; return; }
       busy = true;
@@ -104,6 +116,7 @@
         setStatus("同期中…");
         const { data: remote, error } = await pull();
         if (error) throw error;
+        forgetIfRemoved(); // 通信中に消された場合
         const localJson = JSON.stringify(getData());
         const lh = hash(localJson);
         const has = hasData();
@@ -159,6 +172,7 @@
       render();
     }
     async function resolveWithLocal() {
+      if (forgetIfRemoved()) { sync(); return; } // 選ぶ前にデータが消されていたら、送らずに同期し直す
       const remote = conflict;
       conflict = null;
       try { backup("同期前のクラウドデータ", remote.value); }
@@ -171,6 +185,7 @@
     }
     // 別アカウントのデータを、空のクラウドへ送る（確認のあとだけ）
     async function uploadForeign() {
+      if (forgetIfRemoved()) { sync(); return; }
       askUpload = false;
       const json = JSON.stringify(getData());
       const r = await push(json, null);
