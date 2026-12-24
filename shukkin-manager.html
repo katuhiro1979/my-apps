@@ -63,8 +63,8 @@
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
   main{ max-width:720px; margin:0 auto; }
   main.narrow{ max-width:520px; } /* 今日の画面は、1日ぶんの入力だけなので幅を狭くする */
-  .hbtns{ display:flex; gap:4px; flex:none; }
-  header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
+  .hbtns{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin-left:auto; }
+  header{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
   h1{ font-size:1.25rem; margin:0; }
   h2{ font-size:1rem; margin:0 0 8px; }
   button, input, select, textarea{ font:inherit; color:inherit; }
@@ -211,7 +211,8 @@
   :root[data-fs="s"]{ font-size:87.5%; }
   :root[data-fs="l"]{ font-size:115%; }
   :root[data-fs="xl"]{ font-size:130%; }
-  #themeBtn, #fontBtn{ border-color:transparent; background:transparent; color:var(--ink-soft); font-size:.85rem; }
+  #themeBtn, #fontBtn, #helpLink{ border-color:transparent; background:transparent; color:var(--ink-soft); font-size:.85rem; }
+  #helpLink{ display:inline-flex; align-items:center; min-height:44px; padding:0 8px; text-decoration:none; white-space:nowrap; }
   .days{ list-style:none; margin:0; padding:0; }
   .day{ display:flex; align-items:center; gap:10px; width:100%; min-height:56px; padding:6px 12px; margin-bottom:6px; text-align:left; border-radius:12px; background:var(--paper); }
   .day .d{ width:3.2em; flex-shrink:0; font-weight:700; }
@@ -299,7 +300,7 @@
 <main>
   <header>
     <h1 id="ttl">出勤簿</h1>
-    <span class="hbtns"><button id="fontBtn" type="button" aria-label="文字サイズの切り替え"></button><button id="themeBtn" type="button" aria-label="表示の切り替え"></button></span>
+    <span class="hbtns"><a id="helpLink" href="shukkin-manual.html" target="app:shukkin-manual"><span aria-hidden="true">📖&nbsp;</span>使い方</a><button id="fontBtn" type="button" aria-label="文字サイズの切り替え"></button><button id="themeBtn" type="button" aria-label="表示の切り替え"></button></span>
   </header>
   <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
 
