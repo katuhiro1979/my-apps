@@ -1238,7 +1238,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     const date = q.date || dp.date || (q.time ? todayISO() : '');
     const time = date ? (q.time || (q.date ? '' : dp.time)) : '';
     const st = statusById(addStatusId) || statuses[0];
-    const it = { id:newId(), text:q.text, date, time, status:st.id, createdAt:new Date().toISOString(), doneAt: st.done ? todayISO() : '' };
+    const it = { id:newId(), text:q.text, date, time, status:st.id, createdAt:new Date().toISOString(), doneAt: st.done ? todayISO() : '', noSk:true }; // 出勤簿のToDo欄は、初期値は表示しない（編集画面でONにする）
     if(q.text.length <= 100 && q.text.indexOf('\n') < 0) it.title = q.text; // 追加欄の文字は、項目にもなる（内容は空。text は項目と同じ文字）
     if(groupById(addGroupId)) it.group = addGroupId;
     if(date && dp.until && dp.until > date) it.until = dp.until;
@@ -1901,7 +1901,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       const it = items.find(i=>i.id===id);
       if(!it){
         if(p.end < today) return; // すでに過ぎた期限は新しく作らない
-        items.push({ id, text, date:p.end, time:'', status:openSt.id, createdAt:new Date().toISOString(), doneAt:'' });
+        items.push({ id, text, date:p.end, time:'', status:openSt.id, createdAt:new Date().toISOString(), doneAt:'', noSk:true });
         changed = true; return;
       }
       if(it.deleted) return; // 自分でごみ箱へ入れたものは作り直さない
