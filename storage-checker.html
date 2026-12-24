@@ -49,7 +49,8 @@
   dialog p{margin:0 0 10px}
   #delTitle{font-size:1rem;margin:0 0 6px}
   .warn{color:var(--warning);font-size:.875rem}
-  #delBackup{width:100%;margin-bottom:10px}
+  #delBackup{width:100%;margin-top:12px;font-size:.875rem}
+  .lost{color:var(--danger);font-weight:700}
   .check{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px}
   .check input{width:1.2em;height:1.2em;margin-top:.2em}
   .end{display:flex;justify-content:flex-end;gap:8px}
@@ -85,12 +86,13 @@
   <dialog id="del" aria-labelledby="delTitle">
     <h2 id="delTitle"></h2>
     <p id="delInfo" class="soft"></p>
-    <p class="warn">このアプリを開いている他の画面は、先に閉じてください。同期を使っている場合は、削除後に開くとクラウドから戻ることがあります。どちらを使うか聞かれたら「クラウドの内容を使う」を選んでください。</p>
-    <p class="warn">保存するバックアップは、この画面からは戻せません。戻すには手作業が必要です。</p>
-    <button type="button" id="delBackup">① バックアップを保存</button>
-    <label class="check"><input type="checkbox" id="delCheck">② 保存したファイルがあることを確認した</label>
-    <div class="end"><button type="button" id="delCancel">やめる</button><button type="button" id="delRun">③ 削除する</button></div>
-    <p id="delMsg" class="warn" aria-live="polite"></p>
+    <p class="lost">元に戻せません。</p>
+    <p class="soft">同期していないデータは、バックアップ管理にも残っていません。</p>
+    <p class="warn">先に、このアプリを開いている画面を閉じてください。同期中のアプリは、次に開くとデータが戻ります。</p>
+    <label class="check"><input type="checkbox" id="delCheck">同期かバックアップが済んでいる、または消えてもよい</label>
+    <div class="end"><button type="button" id="delCancel">やめる</button><button type="button" id="delRun">削除する</button></div>
+    <button type="button" id="delBackup">この端末の分をファイルに保存(任意)</button>
+    <p id="delMsg" class="soft" aria-live="polite"></p>
   </dialog>
   <p class="soft">この端末のこのブラウザの分だけを表示します。上限の約500万文字は目安です。iPhone・iPadでホーム画面のアイコンから開くアプリは含まれません。アプリのデータは、「データを削除」を押して確認したとき以外は変更しません。外部には送信しません。<a href="storage-checker-manual.html">使い方</a></p>
 </main>
@@ -183,8 +185,7 @@ function item(name, size, ...details) {
 }
 
 // ---- アプリごとのデータ削除 ----
-let target = null;    // 削除の確認中のアプリ名
-let backedUp = null;  // バックアップを保存した時点の中身。削除の直前に照らし合わせる
+let target = null; // 削除の確認中のアプリ名
 
 // そのアプリの今の保存内容。画面の集計と同じ分け方を使う
 function appData(name) {
@@ -193,19 +194,13 @@ function appData(name) {
   return Object.fromEntries((app ? app.keys : []).sort().map((k) => [k, localStorage.getItem(k)]));
 }
 
-function resetSteps(message) {
-  backedUp = null;
-  $('delCheck').checked = false;
-  $('delCheck').disabled = true;
-  $('delRun').disabled = true;
-  $('delMsg').textContent = message || '';
-}
-
 function openDelete(app) {
   target = app.name;
   $('delTitle').textContent = app.name + 'のデータを削除';
-  $('delInfo').textContent = 'この端末のこのブラウザにある ' + man(app.total) + '文字(設定と控えを含む)を消します。元に戻せません。';
-  resetSteps();
+  $('delInfo').textContent = 'この端末のこのブラウザにある ' + man(app.total) + '文字(設定と控えを含む)を消します。';
+  $('delCheck').checked = false;
+  $('delRun').disabled = true;
+  $('delMsg').textContent = '';
   $('del').showModal();
 }
 
@@ -219,19 +214,12 @@ $('delBackup').addEventListener('click', () => {
   a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   a.download = target + '_バックアップ_' + stamp + '.json';
   document.body.append(a); a.click(); a.remove();
-  backedUp = JSON.stringify(data);
-  $('delCheck').disabled = false;
-  $('delMsg').textContent = a.download + ' を保存しました。ファイルを確認してください。';
+  $('delMsg').textContent = a.download + ' のダウンロードを始めました。このファイルは、この画面からは戻せません。';
 });
 $('delCheck').addEventListener('change', () => { $('delRun').disabled = !$('delCheck').checked; });
 $('delCancel').addEventListener('click', () => $('del').close());
 $('delRun').addEventListener('click', () => {
-  const data = appData(target);
-  if (JSON.stringify(data) !== backedUp) {
-    resetSteps('バックアップの後にデータが変わりました。もう一度バックアップを保存してください。');
-    return;
-  }
-  Object.keys(data).forEach((k) => localStorage.removeItem(k));
+  Object.keys(appData(target)).forEach((k) => localStorage.removeItem(k));
   $('del').close();
   render();
   $('checked').textContent = target + 'のデータを削除しました';
