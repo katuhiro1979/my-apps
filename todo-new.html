@@ -434,6 +434,24 @@
     .task-main .task-text{flex:1;min-width:0;width:auto;}
     .task-main .task-meta{flex:none;flex-wrap:nowrap;margin-top:0;justify-content:flex-end;}
   }
+  /* チェックリスト（タスクの中の手順） */
+  .cl-btn{appearance:none;flex:none;min-height:32px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-soft);font-size:calc(12px*var(--fs));font-weight:700;letter-spacing:0;white-space:nowrap;cursor:pointer;}
+  .cl-btn.all{color:var(--accent);border-color:var(--accent);}
+  ul.cl{list-style:none;margin:0;padding:2px 8px 6px 48px;position:relative;background:var(--surface);border-top:1px solid var(--line);}
+  .grp[data-date]:not(.is-focus) ul.task-list > li.task > ul.cl{background:var(--surface-2);}
+  li.task.hasg > ul.cl{box-shadow:inset 4px 0 0 var(--gb);}
+  .cl-item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:2px 4px;border:none;background:none;color:var(--ink);font:inherit;font-size:calc(14px*var(--fs));text-align:left;cursor:pointer;}
+  .cl-item > span:last-child{min-width:0;overflow-wrap:anywhere;}
+  .cl-box{flex:none;width:18px;height:18px;border:2px solid var(--ink-soft);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;}
+  .cl-item[aria-checked="true"]{color:var(--ink-soft);text-decoration:line-through;}
+  .cl-item[aria-checked="true"] .cl-box{background:var(--ink-soft);color:var(--surface);}
+  .cl-all{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;font-size:calc(13px*var(--fs));color:var(--ink-soft);}
+  .cl-edit{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:4px;}
+  .cl-edit li{display:flex;align-items:center;gap:4px;}
+  .cl-edit input{flex:1;min-width:0;margin:0;}
+  .cl-edit li[data-done="1"] input{text-decoration:line-through;color:var(--ink-soft);}
+  .cl-grip,.cl-del{appearance:none;flex:none;width:36px;height:36px;border:none;background:none;color:var(--ink-soft);font-size:16px;cursor:pointer;}
+  .cl-grip{cursor:grab;touch-action:none;}
 </style>
 <script>
 try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; }catch(e){}
@@ -507,6 +525,11 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   <form id="editForm">
     <label class="fld">項目（任意）<input type="text" id="editHead" maxlength="100" autocomplete="off"></label>
     <label class="fld">内容<textarea id="editText" rows="3" maxlength="500"></textarea></label>
+    <div class="fld" id="editClWrap">チェックリスト
+      <ul class="cl-edit" id="editCl"></ul>
+      <textarea id="editClAdd" rows="1" maxlength="3000" placeholder="手順を追加（Enterで次へ）" aria-label="手順を追加"></textarea>
+      <div class="hint" id="editClHint" aria-live="polite"></div>
+    </div>
     <div class="fld" id="editDpWrap">日付・時刻<div id="editDp" class="dp"></div></div>
     <div class="fld" id="editMonthlyWrap"><label class="chk-l"><input type="checkbox" id="editMonthly"> 毎月くり返す（完了すると、翌月分を作る）</label><label class="mo-day">毎月 <select id="editMonthlyDay" aria-label="毎月の日"></select> 日</label></div>
     <label class="fld">状態<select id="editStatus"></select></label>
@@ -649,6 +672,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   let saveLocked = false;            // 壊れた元データを退避できなかった印（元データを守るため、保存を止める）
   let flashId = null, popId = null;   // 追加直後の強調・完了チェックの動き用（描画のたびに消す）
   const expandedFolds = new Set();    // 開いている「完了N件」の折りたたみ
+  const expandedChecks = new Set();   // チェックリストを開いている行
   let swipedAt = 0, lpFired = 0, suppressChip = false;      // スワイプ直後・長押し直後のクリックを無視するための時刻
   try{
     const s = localStorage.getItem(SORT_KEY); if(['dateDesc','dateAsc','created','group'].includes(s)) sortMode = s;
@@ -788,7 +812,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     document.querySelectorAll('dialog.sheet[open]').forEach(d=>{
       if(d.id==='confirmDlg') return;
       // 編集中の文字が変わっているときは、入力を失わないよう閉じずに残す
-      if(d.id==='editDlg' && editingId && ($id('editHead').value+'\u0000'+$id('editText').value) !== editOrig)return;
+      if(d.id==='editDlg' && editingId && editState() !== editOrig)return;
       d.close();
     });
   }
@@ -934,6 +958,11 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     });
     return out;
   }
+  // チェックリスト: { text, done } の並び。1つのタスクに30手順、1手順100文字まで
+  const CL_MAX = 30, CL_LEN = 100, CL_HINT = '複数行を貼り付けると、1行が1手順になります。';
+  function cleanChecklist(v){
+    return (Array.isArray(v) ? v : []).map(x=>({ text:String(x && x.text!=null ? x.text : '').replace(/\s+/g,' ').trim().slice(0,CL_LEN), done:!!(x && x.done===true) })).filter(x=>x.text).slice(0,CL_MAX);
+  }
   function normalizeItems(list, stList, grList){
     const seen = new Set(), out = [];
     const ids = new Set(stList.map(s=>s.id));
@@ -962,6 +991,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       if(rec.date && Number.isInteger(it.monthly) && it.monthly>=1 && it.monthly<=31) rec.monthly = it.monthly; // 毎月くり返す日（完了すると翌月分を作る）
       if(typeof it.nx==='string' && SAFE_ID.test(it.nx)) rec.nx = it.nx; // 翌月分として作ったタスクのid（二重に作らない）
       if(it.noSk === true) rec.noSk = true; // 出勤簿のToDo欄に出さない（付いていなければ表示する）
+      const cl = cleanChecklist(it.checklist); if(cl.length) rec.checklist = cl;
       if(it.archived) rec.archived = true;
       if(it.deleted){ rec.deleted = true; rec.deletedAt = isDate(it.deletedAt) ? it.deletedAt : ''; }
       out.push(rec);
@@ -1299,6 +1329,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     if(it.roll) nw.roll = true;
     if(it.noSk) nw.noSk = true;
     if(it.until){ const dd = Math.round((new Date(it.until+'T00:00:00') - new Date(it.date+'T00:00:00')) / 864e5); const u = new Date(nd+'T00:00:00'); u.setDate(u.getDate()+dd); nw.until = localISO(u); }
+    if(it.checklist) nw.checklist = it.checklist.map(c=>({ text:c.text, done:false })); // 翌月分は、手順を引き継いでチェックを外す
     items.push(nw); it.nx = nw.id;
     placeInDay(nw); moveToTopIfNeed(nw);
     showToast('毎月のタスク：'+fmtMD(nd)+'分を作りました。', false, ()=>{
@@ -1390,8 +1421,11 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   function openEdit(id){
     const it = items.find(i=>i.id===id && !i.deleted); if(!it) return;
     editingId = id; const body0 = (it.title && it.title===it.text) ? '' : it.text; // 内容が空のときは、項目と同じ文字を text に持つ
-    editOrig = (it.title||'')+'\u0000'+body0; $id('editHead').value = it.title || '';
+    $id('editHead').value = it.title || '';
     $id('editText').value = body0;
+    $id('editCl').innerHTML = (it.checklist || []).map(clRowHtml).join('');
+    $id('editClAdd').value = ''; $id('editClHint').textContent = CL_HINT;
+    editOrig = editState();
     editDp = mountDatePicker($id('editDp'), { date: it.date, time: it.time, until: it.until, roll: it.roll });
     $id('editMonthly').checked = !!(it.monthly && it.date);
     $id('editMonthlyDay').value = String(it.monthly || (it.date ? Number(it.date.slice(8,10)) : 1));
@@ -1406,6 +1440,57 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     openDlg($id('editDlg'));
     if(finePointer()) $id('editText').focus();
   }
+  // チェックリストの編集
+  function clRowHtml(c){
+    return '<li data-done="'+(c.done ? 1 : 0)+'"><button type="button" class="cl-grip" aria-label="手順を並べ替え（ドラッグ、または上下キー）">⋮⋮</button><input type="text" maxlength="'+CL_LEN+'" value="'+escapeHtml(c.text)+'" aria-label="手順" autocomplete="off"><button type="button" class="cl-del" aria-label="手順を削除">×</button></li>';
+  }
+  // 画面の欄の内容（追加欄に書きかけの行も含める）
+  function readChecklist(){
+    const rows = Array.from($id('editCl').children).map(li=>({ text:li.querySelector('input').value, done:li.dataset.done==='1' }));
+    return cleanChecklist(rows.concat($id('editClAdd').value.split('\n').map(t=>({ text:t }))));
+  }
+  function addSteps(){
+    const box = $id('editClAdd');
+    const lines = box.value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+    const room = CL_MAX - $id('editCl').children.length;
+    $id('editCl').insertAdjacentHTML('beforeend', lines.slice(0, Math.max(0, room)).map(t=>clRowHtml({ text:t.slice(0,CL_LEN), done:false })).join(''));
+    box.value = lines.slice(Math.max(0, room)).join('\n'); // 入りきらなかった行は、欄に残して見せる
+    $id('editClHint').textContent = lines.length > room ? '手順は'+CL_MAX+'件までです。' : CL_HINT;
+  }
+  $id('editClAdd').addEventListener('keydown', function(e){
+    if(e.key!=='Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault(); addSteps();
+  });
+  $id('editClAdd').addEventListener('input', function(){ if(this.value.includes('\n')) addSteps(); }); // 複数行の貼り付けは、1行が1手順
+  $id('editCl').addEventListener('keydown', function(e){
+    const li = e.target.closest('li'); if(!li) return;
+    if(e.key==='Enter' && !e.isComposing && e.target.matches('input')){ e.preventDefault(); $id('editClAdd').focus(); return; }
+    if(e.target.matches('.cl-grip') && (e.key==='ArrowUp' || e.key==='ArrowDown')){
+      e.preventDefault();
+      if(e.key==='ArrowUp' && li.previousElementSibling) li.previousElementSibling.before(li);
+      if(e.key==='ArrowDown' && li.nextElementSibling) li.nextElementSibling.after(li);
+      e.target.focus();
+    }
+  });
+  $id('editCl').addEventListener('click', function(e){
+    const b = e.target.closest('.cl-del'); if(!b) return;
+    b.closest('li').remove(); $id('editClHint').textContent = CL_HINT; $id('editClAdd').focus();
+  });
+  let clDrag = null;
+  $id('editCl').addEventListener('pointerdown', function(e){
+    const h = e.target.closest('.cl-grip'); if(!h || e.button>0) return;
+    e.preventDefault(); clDrag = h.closest('li');
+    try{ h.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  $id('editCl').addEventListener('pointermove', function(e){
+    if(!clDrag) return;
+    const others = Array.from(this.children).filter(x=>x!==clDrag);
+    const next = others.find(x=>{ const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height/2; });
+    if(next){ if(clDrag.nextElementSibling!==next) this.insertBefore(clDrag, next); }
+    else if(this.lastElementChild!==clDrag) this.appendChild(clDrag);
+  });
+  ['pointerup','pointercancel'].forEach(n=>$id('editCl').addEventListener(n, ()=>{ clDrag = null; }));
+  const editState = ()=>$id('editHead').value+'\u0000'+$id('editText').value+'\u0000'+JSON.stringify(readChecklist());
   // 毎月くり返す欄: 日付があるときだけ使える。日付を変えたら、チェックなしのときは日を合わせる
   $id('editMonthlyDay').innerHTML = Array.from({ length:31 }, (_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
   function syncMonthly(followDate){
@@ -1446,6 +1531,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     if(dp.until) it.until = dp.until; else delete it.until;
     if(dp.roll) it.roll = true; else delete it.roll;
     if(dp.date && $id('editMonthly').checked) it.monthly = Number($id('editMonthlyDay').value); else { delete it.monthly; delete it.nx; } // 毎月くり返す日
+    const cl = readChecklist();
+    if(cl.length) it.checklist = cl; else delete it.checklist;
     const gv = $id('editGroup').value;
     if(groupById(gv)) it.group = gv; else delete it.group;
     if($id('editShukkin').checked) delete it.noSk; else it.noSk = true;
@@ -1742,7 +1829,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   function focusKey(){
     const a = document.activeElement, li = a && a.closest ? a.closest('#taskArea li.task') : null;
     if(!li) return null;
-    return { id: li.dataset.id, sel: a.dataset.act ? '[data-act="'+a.dataset.act+'"]' : (a.dataset.menu ? '[data-menu]' : (a.dataset.drag ? '[data-drag]' : null)) };
+    return { id: li.dataset.id, sel: a.dataset.act ? '[data-act="'+a.dataset.act+'"]' : (a.dataset.menu ? '[data-menu]' : (a.dataset.drag ? '[data-drag]' : (a.dataset.cl ? '[data-cl]' : (a.dataset.ck ? '[data-ck="'+a.dataset.ck+'"]' : null)))) };
   }
   function restoreFocus(k){
     if(!k || !k.sel) return;
@@ -1867,9 +1954,10 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 
+    const hay = it=>(it.text+'\n'+(it.title||'')+'\n'+(it.checklist||[]).map(c=>c.text).join('\n')).toLowerCase();
     const query = $id('searchBox').value.trim().toLowerCase();
     let filtered = items.filter(it=>{
-      if(currentTab==='trash') return !!it.deleted && (!query || it.text.toLowerCase().includes(query));
+      if(currentTab==='trash') return !!it.deleted && (!query || hay(it).includes(query));
       if(it.deleted) return false;
       if(currentTab==='archive'){ if(!it.archived) return false; }
       else {
@@ -1887,7 +1975,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
         if(groupFilter==='__none'){ if(groupById(it.group)) return false; }
         else if(it.group!==groupFilter) return false;
       }
-      if(query && !(it.text+'\n'+(it.title||'')).toLowerCase().includes(query)) return false;
+      if(query && !hay(it).includes(query)) return false;
       return true;
     });
 
@@ -2054,7 +2142,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       const dateTxt = it.date ? fmtMD(it.date)+(it.time ? ' '+it.time : '') : '日付なし';
       const label = currentTab==='trash' ? '元に戻す' : 'アーカイブから戻す';
       return '<li class="task plain'+(done?' done':'')+'" data-id="'+id+'"><div class="task-in"><div class="task-main">'+text+
-        '<div class="task-meta"><span class="chip static c-gray">'+escapeHtml(dateTxt)+'</span><span class="chip static c-'+st.color+'">'+escapeHtml(st.name)+'</span>'+groupTag(it)+'</div></div>'+
+        '<div class="task-meta"><span class="chip static c-gray">'+escapeHtml(dateTxt)+'</span><span class="chip static c-'+st.color+'">'+escapeHtml(st.name)+'</span>'+groupTag(it)+(it.checklist ? '<span class="chip static c-gray">手順 '+it.checklist.filter(c=>c.done).length+'/'+it.checklist.length+'</span>' : '')+'</div></div>'+
         '<div class="task-act"><button type="button" class="btn" data-act="restore">'+label+'</button>'+menuBtn+'</div></div></li>';
     }
     let meta = '';
@@ -2076,6 +2164,13 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     }
     const chip = '<button type="button" class="chip c-'+st.color+'" data-act="status" aria-haspopup="menu" aria-label="状態：'+escapeHtml(st.name)+'、変更">'+escapeHtml(st.name)+'</button>';
     const grip = (c.drag && !done) ? '<button type="button" class="drag" data-drag="1" aria-label="並べ替え：'+escapeHtml(it.text)+'（ドラッグ、または上下キー）"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></button>' : '';
+    // チェックリスト: 行には「2/4」だけを出し、押すと手順が開く
+    const cl = it.checklist || [], clDone = cl.filter(c=>c.done).length, clOpen = cl.length>0 && expandedChecks.has(it.id);
+    const clBtn = cl.length ? '<button type="button" class="cl-btn'+(clDone===cl.length ? ' all' : '')+'" data-cl="1" aria-expanded="'+clOpen+'" aria-label="チェックリスト '+cl.length+'件中'+clDone+'件完了">'+clDone+'/'+cl.length+' <span aria-hidden="true">'+(clOpen ? '▲' : '▼')+'</span></button>' : '';
+    const clPanel = !clOpen ? '' : '<ul class="cl">'+
+      cl.map((c,i)=>'<li><button type="button" class="cl-item" role="checkbox" aria-checked="'+c.done+'" data-ck="'+i+'"><span class="cl-box" aria-hidden="true">'+(c.done ? '✓' : '')+'</span><span>'+escapeHtml(c.text)+'</span></button></li>').join('')+
+      (clDone===cl.length && !done ? '<li class="cl-all"><span>手順がすべて終わりました</span><button type="button" class="arch-btn" data-cldone="1">完了にする</button></li>' : '')+
+      '</ul>';
     return '<li class="task'+(done?' done':'')+(over?' over':'')+(c.fId===it.id?' flash':'')+(grip?' can-drag':'')+(groupById(it.group)?' hasg':'')+'" data-id="'+id+'"'+(groupById(it.group)?' style="--gb:var(--c-'+groupById(it.group).color+'-fg)"':'')+'>'+
       '<div class="sw sw-l" aria-hidden="true">'+(swState('r') ? '「'+escapeHtml(swState('r').name)+'」にする' : '')+'</div><div class="sw sw-r" aria-hidden="true">'+(swState('l') ? '「'+escapeHtml(swState('l').name)+'」にする' : '')+'</div>'+
       '<div class="task-in">'+
@@ -2083,8 +2178,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
         '<div class="task-main">'+text+meta+'</div>'+
         '<div class="task-side">'+time+
           // 完了した行には、その行だけをアーカイブするボタンを出す（元に戻す付き）
-          (done ? '<button type="button" class="arch-btn" data-arch="'+id+'" aria-label="アーカイブ：'+escapeHtml(it.text)+'">アーカイブ</button>' : '')+chip+(grip || (c.drag ? '<span class="drag-sp" aria-hidden="true"></span>' : ''))+menuBtn+'</div>'+
-      '</div></li>';
+          (done ? '<button type="button" class="arch-btn" data-arch="'+id+'" aria-label="アーカイブ：'+escapeHtml(it.text)+'">アーカイブ</button>' : '')+clBtn+chip+(grip || (c.drag ? '<span class="drag-sp" aria-hidden="true"></span>' : ''))+menuBtn+'</div>'+
+      '</div>'+clPanel+'</li>';
   }
 
   function openStatusMenu(btn, id){
@@ -2107,6 +2202,17 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     }
     const li = e.target.closest('li.task'); if(!li) return;
     const id = li.dataset.id;
+    if(e.target.closest('[data-cl]')){
+      if(expandedChecks.has(id)) expandedChecks.delete(id); else expandedChecks.add(id);
+      render(); return;
+    }
+    const ck = e.target.closest('[data-ck]');
+    if(ck){
+      const it = items.find(i=>i.id===id), c = it && it.checklist && it.checklist[Number(ck.dataset.ck)];
+      if(c){ c.done = !c.done; commit(); }
+      return;
+    }
+    if(e.target.closest('[data-cldone]')){ toggleDone(id); return; }
     const a = e.target.closest('[data-act]');
     if(a){
       const act = a.dataset.act;
