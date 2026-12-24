@@ -533,6 +533,7 @@
         ots: (typeof r.ots === 'number' && r.ots >= 1 && r.ots <= 1440) ? Math.round(r.ots) : null, // 時間外が始まる時数（分）。null は所定7:30
         locked: !!r.locked
       };
+      if(r.unlocked === true) rec.unlocked = true; // 自動ロックを外した日（再びロックしない）
       if(rec.kind === 'leave'){ rec.clockIn = ''; rec.clockOut = ''; }
       if(!rec.clockIn || !rec.clockOut){ rec.clockIn = ''; rec.clockOut = ''; }
       out[k] = rec;
@@ -542,11 +543,13 @@
   function sanitizeState(d){
     const sr = sanitizeRecords(d && d.records);
     const lt = Number(d && d.settings && d.settings.leaveTotal);
+    const settings = { leaveTotal: Number.isFinite(lt) && lt >= 0 ? Math.min(Math.round(lt * 2) / 2, 99) : 20 };
+    if(d && d.settings && d.settings.autoLock === false) settings.autoLock = false; // 自動ロックはOFFのときだけ残す
     return { state: {
       v: 2,
       presets: sanitizePresets(d && d.presets),
       records: sr.records,
-      settings: { leaveTotal: Number.isFinite(lt) && lt >= 0 ? Math.min(Math.round(lt * 2) / 2, 99) : 20 }
+      settings: settings
     }, dropped: sr.dropped };
   }
   // 旧「出勤簿」の書き出し（settings / records / workTypeOptions / autoFillTimes / holidayTypes / specialTypes）を新しい形へ
@@ -795,11 +798,17 @@
   function refreshTodo(){ render(); if(typeof dateEdit === 'string' && dlg.open) $('#dTodo').innerHTML = todoSec(todoByDate()[dateEdit], 'edit'); }
   const presetOf = (name) => st.presets.filter((p) => p.name === name)[0] || null;
 
+  // 過ぎた日の自動ロック: 出勤日の翌朝5:00から（日をまたぐ勤務を入れ終えられるように）。記録のない日はロックしない
+  const pastLock = (ds) => { const d = toDate(ds); return Date.now() >= new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 5, 0).getTime(); };
+  const isLocked = (ds, r) => !!r && (r.locked || (st.settings.autoLock !== false && !r.unlocked && pastLock(ds)));
   // 1日の記録を更新する（ロック中は変更しない）。空になった記録は消す。undoMsg があれば「元に戻す」を出す
   function patchRec(ds, patch, undoMsg){
     const cur = st.records[ds] || { type:'', kind:'work', brk:null, deem:null, ots:null, clockIn:'', clockOut:'', otManual:null, remark:'', plan:'', locked:false };
-    if(cur.locked && !('locked' in patch)){ toast('この日は確定（ロック）されています。詳細から解除してください。'); return false; }
+    if(isLocked(ds, st.records[ds]) && !('locked' in patch)){ toast('この日は確定（ロック）されています。詳細から解除してください。'); return false; }
     const next = Object.assign({}, cur, patch);
+    // ロックを外した日と、ロックの時刻を過ぎてから新しく入力した日は、自動ではロックしない
+    if(next.locked || !pastLock(ds)) delete next.unlocked;
+    else if('locked' in patch || !st.records[ds]) next.unlocked = true;
     const empty = !next.type && !next.clockIn && !next.clockOut && !next.remark && !next.plan && next.otManual === null && !next.locked;
     const recs = Object.assign({}, st.records);
     if(empty) delete recs[ds]; else recs[ds] = next;
@@ -880,7 +889,7 @@ let nights = '', nrange = [];
   }
   function renderToday(){
     const ds = curDate, r = st.records[ds] || null, c = calc(r), isToday = ds === todayISO();
-    const locked = !!(r && r.locked), leave = r && r.kind === 'leave';
+    const locked = isLocked(ds, r), leave = r && r.kind === 'leave';
     const chipOf = (p) => '<button type="button" class="chip k-' + p.kind + hcls(p.name) + '"' + hsty(p.name) + ' data-preset="' + esc(p.id) + '" aria-pressed="' + !!(r && r.type === p.name) + '"' + (locked ? ' disabled' : '') + '>' + esc(p.name) + '</button>';
     const chipsW = st.presets.filter((p) => p.kind === 'work').map(chipOf).join(''), chipsO = st.presets.filter((p) => p.kind !== 'work').map(chipOf).join('');
     // スマホ幅用のプルダウン（選択は下のチップと同じ処理を通す）
@@ -930,7 +939,7 @@ let nights = '', nrange = [];
       const right = r ? (c.has ? '<b class="num">' + hm(c.work) + '</b>' + (brkAll(r, c) > 0 ? '<div class="num">休憩 ' + brkAll(r, c) + '分</div>' : '') + (c.ot > 0 ? '<div class="ot num">残 ' + hm(c.ot) + '</div>' : '') + (c.night > 0 ? '<div class="num">深 ' + hm(c.night) + '</div>' : '') : (r.otManual ? '<div class="ot num">残 ' + hm(r.otManual) + '</div>' : '')) : '';
       h += '<li><button type="button" class="day' + (r ? ' k-' + r.kind : '') + (w === 6 ? ' sat' : '') + (w === 0 ? ' sun' : '') + (ds === tdy ? ' today' : '') + (ds < tdy ? ' past' : '') + (r ? hcls(r.type) : '') + '"' + (r ? hsty(r.type) : '') + ' data-date="' + ds + '" aria-label="' + dayLabel(ds) + (r ? ' ' + (r.type || KINDS[r.kind]) : ' 未入力') + (r && r.plan ? ' 予定あり' : '') + todoCount(tdMap[ds]) + '">' +
         '<span class="d num">' + d + '<small>' + WD[w] + '</small></span>' +
-        '<span class="mid">' + (r ? badgeHtml(r) : '') + (r && c.has ? '<span class="tm num">' + r.clockIn + '–' + r.clockOut + '</span>' : '') + (r && r.locked ? '<span aria-hidden="true">🔒</span>' : '') +
+        '<span class="mid">' + (r ? badgeHtml(r) : '') + (r && c.has ? '<span class="tm num">' + r.clockIn + '–' + r.clockOut + '</span>' : '') + (isLocked(ds, r) ? '<span aria-hidden="true">🔒</span>' : '') +
         planSec(r) + todoSec(tdMap[ds], '', 2) + '</span>' +
         '<span class="r">' + right + '</span></button></li>';
     }
@@ -961,6 +970,8 @@ let nights = '', nrange = [];
     $('#pgSet').innerHTML =
       '<div class="card"><h2>業務内容のプリセット</h2><ul class="presets">' + pl + '</ul><button type="button" data-act="padd">プリセットを追加</button></div>' +
       '<div class="card"><h2>有給</h2><div class="fld"><label for="sLeave">1年（4月〜翌3月）の付与日数</label><input type="number" id="sLeave" min="0" max="99" step="0.5" inputmode="decimal" value="' + st.settings.leaveTotal + '"></div></div>' +
+      '<div class="card"><h2>ロック</h2><label class="setrow" style="align-items:center;gap:10px"><input type="checkbox" id="sAutoLock"' + (st.settings.autoLock !== false ? ' checked' : '') + '> 過ぎた日を自動でロックする</label>' +
+      '<p class="hint">翌朝5:00から、記録のある日を変更できないようにします。直すときは、その日の詳細でロックを外してください。</p></div>' +
       '<div class="card"><h2>ToDo</h2><label class="setrow" style="align-items:center;gap:10px"><input type="checkbox" id="sTodo"' + (todoOn() ? ' checked' : '') + '> 今日・月の画面にToDoを表示する</label>' +
       '<p class="hint">この端末だけの設定です。OFFのあいだは、ToDoの読み込み（通信）もしません。</p></div>' +
       '<div class="card"><h2>データ</h2><div class="setrow"><button type="button" data-act="export">書き出す（JSON）</button><button type="button" data-act="import">読み込む</button></div>' +
@@ -1032,6 +1043,11 @@ let nights = '', nrange = [];
       try{ if(e.target.checked) localStorage.removeItem(TODO_OFF_KEY); else localStorage.setItem(TODO_OFF_KEY, '1'); }catch(err){ toast('この端末では設定を保存できません', null, true); }
       if(e.target.checked) fetchTodoCloud(true);
       render();
+    }else if(e.target.id === 'sAutoLock'){
+      const settings = Object.assign({}, st.settings);
+      if(e.target.checked) delete settings.autoLock; else settings.autoLock = false;
+      setState(Object.assign({}, st, { settings: settings }));
+      render();
     }else if(e.target.id === 'sLeave'){
       const n = Number(e.target.value);
       if(!(n >= 0 && n <= 99)){ toast('0〜99で入力してください'); render(); return; }
@@ -1077,8 +1093,8 @@ let nights = '', nrange = [];
     $('#dPlan').value = r ? r.plan : '';
     $('#dDeem').value = r && r.deem !== null ? r.deem : '';
     $('#dTodo').innerHTML = todoSec(todoByDate()[dateEdit], 'edit');
-    $('#dLock').checked = !!(r && r.locked);
-    setDayDisabled(!!(r && r.locked));
+    $('#dLock').checked = isLocked(ds, r);
+    setDayDisabled(isLocked(ds, r));
     $('#dErr').textContent = '';
     dOrig = dSnap(); updatePv();
     dlg.showModal(); $('#dTitle').focus();
@@ -1109,7 +1125,7 @@ let nights = '', nrange = [];
   $('#dForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const cur = st.records[dateEdit];
-    if(cur && cur.locked && $('#dLock').checked){ // ロックのまま: 変更がなければ閉じる。編集があるときは、ロックを外してから保存してもらう
+    if(isLocked(dateEdit, cur) && $('#dLock').checked){ // ロックのまま: 変更がなければ閉じる。編集があるときは、ロックを外してから保存してもらう
       if(dSnap() === dOrig) closeDlg(); else dErr('#dLock', '編集した内容は、ロックを外してから保存してください。');
       return;
     }
@@ -1122,9 +1138,9 @@ let nights = '', nrange = [];
     if(r.deem !== null && !(r.deem >= 0 && r.deem <= 450)){ dErr('#dDeem', 'みなしは0〜450分で入力してください。'); return; }
     if(r.kind === 'leave'){ r.clockIn = ''; r.clockOut = ''; }
     const before = st;
-    const wasLocked = !!(cur && cur.locked);
+    const wasLocked = isLocked(dateEdit, cur);
     if(cur && wasLocked){ // ロックを解除して保存するときは、いったん外してから更新する
-      const recs = Object.assign({}, st.records); recs[dateEdit] = Object.assign({}, cur, { locked:false });
+      const recs = Object.assign({}, st.records); recs[dateEdit] = Object.assign({}, cur, { locked:false, unlocked:true });
       st = Object.assign({}, st, { records: recs });
     }
     if(!patchRec(dateEdit, r)){ st = before; dErr(null, '端末に保存できませんでした。設定→書き出しで、データを保存してください。'); return; }
@@ -1132,7 +1148,7 @@ let nights = '', nrange = [];
     toast('保存しました', () => { if(setState(before)) render(); });
   });
   $('#dClear').addEventListener('click', async () => {
-    if(st.records[dateEdit] && st.records[dateEdit].locked){ dErr(null, 'ロックされた日は空にできません。ロックを外して保存してから、空にしてください。'); return; }
+    if(isLocked(dateEdit, st.records[dateEdit])){ dErr(null, 'ロックされた日は空にできません。ロックを外して保存してから、空にしてください。'); return; }
     if(!(await askConfirm(dayLabel(dateEdit) + ' の記録を空にしますか？（元に戻せます）', '空にする', 'やめる'))) return;
     const before = st; const recs = Object.assign({}, st.records); delete recs[dateEdit];
     if(!setState(Object.assign({}, st, { records: recs }))) return;
