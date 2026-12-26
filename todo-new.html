@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>ToDo（新デザイン）</title>
-<meta name="theme-color" content="#F4F5F2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F2F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1A1A" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="todo-new-manifest.json">
 <link rel="icon" href="todo-icon-192.png">
 <link rel="apple-touch-icon" href="todo-icon-192.png">
@@ -467,6 +467,32 @@
   .cl-edit li[data-done="1"] input{text-decoration:line-through;color:var(--ink-soft);}
   .cl-grip,.cl-del{appearance:none;flex:none;width:36px;height:36px;border:none;background:none;color:var(--ink-soft);font-size:16px;cursor:pointer;}
   .cl-grip{cursor:grab;touch-action:none;}
+  /* ===== 配色: デジタル庁デザインシステムを参考（文字は4.5:1以上、操作する部品の枠は3:1以上） ===== */
+  @supports (color:light-dark(red,blue)){
+    :root:root{
+      --paper:light-dark(#f2f2f2,#1a1a1a);--surface:light-dark(#ffffff,#262626);--surface-2:light-dark(#f2f2f2,#333333);
+      --ink:light-dark(#1a1a1a,#f2f2f2);--ink-soft:light-dark(#666666,#b3b3b3);--line:light-dark(#cccccc,#4d4d4d);--line-strong:light-dark(#949494,#7f7f7f);
+      --accent:light-dark(#0017c1,#9db7f9);--accent-ink:light-dark(#ffffff,#000060);
+      --ok:light-dark(#115a36,#9bd4b5);--ok-bg:light-dark(#e6f5ec,#032213);--warn:light-dark(#6e5600,#ffe380);--warn-bg:light-dark(#fbf5e0,#604b00);
+      --danger:light-dark(#ce0000,#ff9696);--danger-bg:light-dark(#fdeeee,#620000);--danger-solid:#ce0000;
+      --c-amber-bg:light-dark(#fbf5e0,#604b00);--c-amber-fg:light-dark(#6e5600,#ffe380);
+      --c-green-bg:light-dark(#e6f5ec,#032213);--c-green-fg:light-dark(#115a36,#9bd4b5);
+      --c-blue-bg:light-dark(#e8f1fe,#000060);--c-blue-fg:light-dark(#0017c1,#c5d7fb);
+      --c-red-bg:light-dark(#fdeeee,#620000);--c-red-fg:light-dark(#ce0000,#ffbbbb);
+      --c-purple-bg:light-dark(#f1eafa,#21004b);--c-purple-fg:light-dark(#5109ad,#ddc2ff);
+      --c-pink-bg:light-dark(#f3e5f4,#3b003b);--c-pink-fg:light-dark(#8b008b,#ffaeff);
+      --c-teal-bg:light-dark(#e9f7f9,#003741);--c-teal-fg:light-dark(#006173,#99f2ff);
+      --c-gray-bg:light-dark(#e6e6e6,#333333);--c-gray-fg:light-dark(#333333,#cccccc);
+    }
+  }
+  /* 入力欄や押すボタンの枠は、はっきり見える濃さにする（区切り線やカードの枠は薄いまま） */
+  .field,.fld input:not([type=file]):not([type=checkbox]),.fld select,.fld textarea,.dp-inputs input,.st-row .st-top input,.st-row select,
+  .btn:not(.primary):not(.danger),.chip-btn:not([aria-pressed="true"]),.gbar button:not([aria-pressed="true"]),.stat,.addbox{border-color:var(--line-strong,var(--line));}
+  /* キーボードで選んでいる部品の目印（黒の枠＋黄） */
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.menu-item:focus-visible{outline:3px solid #000000;outline-offset:2px;box-shadow:0 0 0 2px #ffd43d;}
+  .addrow .field:focus-visible{outline:none;box-shadow:none;}
+  .sw-l{background:#ce0000;}
+  .sw-r{background:#6e5600;}
 </style>
 <script>
 try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; }catch(e){}

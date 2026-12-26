@@ -7,8 +7,8 @@
   "scope": "todo-new.html",
   "display": "standalone",
   "launch_handler": { "client_mode": "focus-existing" },
-  "background_color": "#FAFAFB",
-  "theme_color": "#5E6AD2",
+  "background_color": "#F2F2F2",
+  "theme_color": "#0017C1",
   "icons": [
     {
       "src": "todo-icon-192.png",
