@@ -31,7 +31,7 @@
     --maxw:640px;
     --fs:1; /* 文字サイズの倍率（メニューの「文字サイズ」で変更。この端末だけ） */
     --shadow-lg:0 8px 28px rgba(27,35,51,.22); --shadow:0 1px 2px rgba(16,24,40,.06);
-    --radius:10px; --radius-s:8px;
+    --radius:12px; --radius-s:8px;
     --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px;
     --font:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
   }
@@ -173,9 +173,9 @@
   .line .mvb:disabled{ opacity:.35; }
   .line .ln-del{ border:0; background:transparent; box-shadow:none; padding:0 8px; min-width:44px; font-size:.875rem; }
   /* 状態チップ: オンのとき色が付く（積み込み=青、返却=緑） */
-  .line .chk2:has(.ck-load:checked){ background:color-mix(in oklch, var(--tint) 55%, var(--paper)); }
+  .line .chk2{ border-color:transparent; background:transparent; } /* 外側の枠は付けない（チェックと文字だけ） */
   .line .chk2 .ck-load{ accent-color:color-mix(in oklch, var(--accent) 70%, var(--ink-soft)); }
-  .line .chk2:has(.ck-ret:checked){ background:var(--ok-bg); color:var(--ok); }
+  .line .chk2:has(.ck-ret:checked){ color:var(--ok); font-weight:700; }
   .line .chk2 .ck-ret{ accent-color:var(--ok); }
   .line .chk2.dis{ opacity:.7; }
   .line .ln-sub{ display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
@@ -293,6 +293,26 @@
     .printonly tr.grprow th{ background:#f2f2f2; padding-left:16px; font-weight:normal; }
     .printonly h2{ padding:0; margin:0 0 6px; }
   }
+  /* ===== 部品の形と文字（デジタル庁デザインシステムを参考） ===== */
+  /* 文字は14px（.875rem）以上 */
+  #equipList .cardbtn .soft, #equipList .cardbtn .tag, #pgProj .cardbtn[data-open] .prog, #pgProj .cardbtn[data-open] .tag,
+  .line .ln-eqnote, .line .ln-notebtn, .subhead{ font-size:.875rem; }
+  #equipList .cardbtn .tags{ min-width:0; }
+  #equipList .cardbtn .tags .tag{ max-width:100%; overflow:hidden; text-overflow:ellipsis; } /* 長い名前は「…」で省く */
+  /* 絞り込み: 丸い形。選んだものは、薄い青の地と「✓」（色だけで区別しない） */
+  .chip{ border-radius:99px; }
+  .chip[aria-pressed="true"]{ background:var(--tint); color:var(--accent); border-color:var(--accent); }
+  .chip[aria-pressed="true"]::before{ content:'✓ '; content:'✓ ' / ''; }
+  @media (hover:hover){ button.chip[aria-pressed="true"]:not([disabled]):hover{ background:var(--tint); } }
+  /* 文字だけのボタンは下線を付ける */
+  #prMore{ border-color:transparent; background:transparent; box-shadow:none; color:var(--accent); text-decoration:underline; }
+  .line .ln-eqlink{ color:var(--accent); text-decoration:underline; text-decoration-color:currentColor; }
+  .line .ln-del{ text-decoration:underline; }
+  /* 「使用中」の印は、枠でも分かるようにする */
+  .tag[data-inuse]{ border:1px solid currentColor; border-radius:8px; }
+  /* 検索欄の見出し */
+  .searchlbl{ display:block; font-size:.875rem; font-weight:700; margin-bottom:2px; }
+  #pgEquip .bar2{ align-items:flex-end; }
 </style>
 </head>
 <body>
@@ -1221,7 +1241,7 @@
     const sorters = { name: (a, b) => jc(a.name, b.name), place: emptyLast((e) => e.place), maker: emptyLast((e) => e.maker), qty: (a, b) => b.qty - a.qty };
     if(sorters[view.eqSort]) list.sort(sorters[view.eqSort]);
     // 検索欄と追加ボタンは一度だけ作る。一覧の部分（#eqBody）だけを作り直す
-    if(!$('#eqBody')) root.innerHTML = '<div class="bar2"><div class="grow"><input class="search" id="eqQ" type="search" placeholder="機材を探す（名前・メーカー・型番）" aria-label="機材を探す" value="' + esc(view.q) + '" autocomplete="off" data-fk="eqQ"></div>' +
+    if(!$('#eqBody')) root.innerHTML = '<div class="bar2"><div class="grow"><label class="searchlbl" for="eqQ">機材を検索（名前・メーカー・型番）</label><input class="search" id="eqQ" type="search"  value="' + esc(view.q) + '" autocomplete="off" data-fk="eqQ"></div>' +
       '<button type="button" class="primary" id="eqAdd" data-fk="eqAdd">＋ 機材を追加</button></div><div id="eqBody"></div>';
     let h = '';
     if(state.categories.length){
