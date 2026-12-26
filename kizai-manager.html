@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>機材リスト</title>
-<meta name="theme-color" content="#FAFAFB" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F2F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1A1A" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,13 +21,13 @@
   /* ===== デザイントークン（ダークの値は2か所。変えるときは両方を同じに直す） ===== */
   :root{
     color-scheme:light dark;
-    --bg:#FAFAFB; --paper:#FFFFFF; --surface-2:#F1F2F5; /* ライトはToDoアプリ（新デザイン）の配色に合わせている */
-    --ink:#16171A; --ink-soft:#62656F; --line:#E6E7EB; --field-line:#8A93A5;
-    --accent:#5E6AD2; --on-accent:#FFFFFF; --tint:#E6E8FA; --focus:#4B57C0;
-    --danger:#B3281C; --ok:#1A6E49; --warn:#8A5209;
-    --danger-bg:color-mix(in oklch, var(--danger) 14%, var(--paper));
-    --ok-bg:color-mix(in oklch, var(--ok) 14%, var(--paper));
-    --warn-bg:color-mix(in oklch, var(--warn) 16%, var(--paper));
+    /* 配色はデジタル庁デザインシステムの色を参考にしている（青900・グレー・赤900・緑900・橙900） */
+    --bg:#F2F2F2; --paper:#FFFFFF; --surface-2:#E6E6E6;
+    --ink:#1A1A1A; --ink-soft:#4D4D4D; --line:#CCCCCC; --field-line:#767676;
+    --accent:#0017C1; --on-accent:#FFFFFF; --tint:#E8F1FE;
+    --focus:#000000; --focus-ring:#FFD43D; /* キーボード操作の枠は、黄と黒の二重 */
+    --danger:#CE0000; --ok:#115A36; --warn:#AC3E00;
+    --danger-bg:#FDEEEE; --ok-bg:#E6F5EC; --warn-bg:#FFEEE2;
     --maxw:640px;
     --fs:1; /* 文字サイズの倍率（メニューの「文字サイズ」で変更。この端末だけ） */
     --shadow-lg:0 8px 28px rgba(27,35,51,.22); --shadow:0 1px 2px rgba(16,24,40,.06);
@@ -37,26 +37,23 @@
   }
   @media (prefers-color-scheme:dark){
     :root:not([data-theme="light"]){
-      --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
-      --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440; --field-line:#6B7588;
-      --accent:#8FB8F0; --on-accent:#0E1116; --tint:#1E2A3D; --focus:#6FA8FF;
-      --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+      --bg:#1A1A1A; --paper:#262626; --surface-2:#333333;
+      --ink:#F2F2F2; --ink-soft:#B3B3B3; --line:#4D4D4D; --field-line:#949494;
+      --accent:#9DB7F9; --on-accent:#000060; --tint:#00118F; --focus:#000000;
+      --danger:#FF9696; --ok:#71C598; --warn:#FFA66D;
+      --danger-bg:#4A1F1F; --ok-bg:#15331F; --warn-bg:#432A14;
       --shadow-lg:0 8px 28px rgba(0,0,0,.6);
     }
   }
   :root[data-theme="light"]{ color-scheme:light; }
   :root[data-theme="dark"]{
     color-scheme:dark;
-    --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
-    --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440; --field-line:#6B7588;
-    --accent:#8FB8F0; --on-accent:#0E1116; --tint:#1E2A3D; --focus:#6FA8FF;
-    --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+    --bg:#1A1A1A; --paper:#262626; --surface-2:#333333;
+    --ink:#F2F2F2; --ink-soft:#B3B3B3; --line:#4D4D4D; --field-line:#949494;
+    --accent:#9DB7F9; --on-accent:#000060; --tint:#00118F; --focus:#000000;
+    --danger:#FF9696; --ok:#71C598; --warn:#FFA66D;
+    --danger-bg:#4A1F1F; --ok-bg:#15331F; --warn-bg:#432A14;
     --shadow-lg:0 8px 28px rgba(0,0,0,.6);
-  }
-  @supports not (background:color-mix(in oklch, red, blue)){
-    :root{ --danger-bg:#FCEBEB; --ok-bg:#E3F3EA; --warn-bg:#F8EBD6; }
-    @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; } }
-    :root[data-theme="dark"]{ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; }
   }
 
   html{ font-size:calc(100% * var(--fs)); -webkit-text-size-adjust:100%; }
@@ -74,8 +71,10 @@
   button.primary{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   button.danger{ color:var(--danger); }
   button[disabled]{ opacity:.45; cursor:default; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; box-shadow:0 0 0 2px var(--focus-ring, #FFD43D); }
   button:active{ transform:scale(.98); }
+  /* 操作のボタン（主ボタン・削除以外）と絞り込みは、青の枠と青の文字 */
+  .acts button:not(.primary):not(.danger), .chip{ border-color:var(--accent); color:var(--accent); }
   @media (hover:hover){ button:not(.primary):not([disabled]):hover{ background:var(--surface-2); } button.primary:hover{ filter:brightness(1.08); } }
   .vh{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .notice{ display:flex; align-items:flex-start; gap:8px; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--danger); border-radius:10px; background:var(--danger-bg); color:var(--danger); font-size:.9rem; }
@@ -229,7 +228,7 @@
   /* 下のナビ（部品集 19） */
   .nav{ position:fixed; left:50%; transform:translateX(-50%); width:min(var(--maxw), calc(100% - 24px)); bottom:calc(12px + env(safe-area-inset-bottom)); height:56px; display:flex; gap:2px; padding:4px; background:var(--paper); border:1px solid var(--line); border-radius:99px; box-shadow:var(--shadow-lg); z-index:20; }
   .nav button{ flex:1; min-height:0; padding:0; border:0; border-radius:99px; background:none; color:var(--ink-soft); font-size:.9rem; }
-  .nav button[aria-current="page"]{ background:var(--tint); color:var(--ink); font-weight:700; }
+  .nav button[aria-current="page"]{ background:var(--tint); color:var(--accent); font-weight:700; }
   /* ☁の同期ボタンは、上のバーへ移す（cloud-sync.js は書き換えない） */
   body #cs-btn{ top:calc(16px + env(safe-area-inset-top, 0px)); bottom:auto; right:calc(max(16px, (100% - var(--maxw)) / 2) + 52px + var(--fsw, 0px) + 6px); z-index:26; }
   body #cs-panel{ top:calc(68px + env(safe-area-inset-top, 0px)); bottom:auto; right:max(16px, calc((100% - var(--maxw)) / 2)); }
@@ -1632,7 +1631,7 @@
     $('#themeBtn').setAttribute('aria-label', '表示の切り替え（現在: ' + THEME_LABEL[t].slice(2) + '。押すと' + THEME_LABEL[THEME_NEXT[t]].slice(2) + '）');
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       const dark = (m.getAttribute('media') || '').indexOf('dark') >= 0;
-      m.setAttribute('content', t === 'light' ? '#FAFAFB' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#FAFAFB')));
+      m.setAttribute('content', t === 'light' ? '#F2F2F2' : (t === 'dark' ? '#1A1A1A' : (dark ? '#1A1A1A' : '#F2F2F2')));
     });
   }
   // 文字サイズ（この端末だけ。データには入れない）。標準は今までの大きさ
