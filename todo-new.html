@@ -352,6 +352,13 @@
   .sec h4{margin:0 0 8px;font-size:calc(14px*var(--fs));}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap;}
   .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  /* タスクの名前（担当者や相手）の札と、編集画面の「前に使った名前」 */
+  .chip.who{max-width:12em;gap:4px;}
+  .chip.who svg{flex:none;}
+  .chip.who .wn{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .who-list{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+  .who-list[hidden]{display:none;}
+  .who-cap{font-size:calc(12.5px*var(--fs));font-weight:400;}
   /* 状態の管理 */
   .st-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px;}
   .st-row{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px;display:grid;gap:8px;}
@@ -532,6 +539,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   <h3 id="editTitle" tabindex="-1" autofocus>タスクを編集</h3>
   <form id="editForm">
     <label class="fld">項目（任意）<input type="text" id="editHead" maxlength="100" autocomplete="off"></label>
+    <div class="fld"><label for="editWho">名前（任意）</label><input type="text" id="editWho" maxlength="20" autocomplete="off"><div class="who-list" id="editWhoList" role="group" aria-label="前に使った名前" hidden></div></div>
     <label class="fld">内容<textarea id="editText" rows="3" maxlength="500"></textarea></label>
     <div class="fld" id="editClWrap">チェックリスト
       <ul class="cl-edit" id="editCl"></ul>
@@ -971,6 +979,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   function cleanChecklist(v){
     return (Array.isArray(v) ? v : []).map(x=>({ text:String(x && x.text!=null ? x.text : '').replace(/\s+/g,' ').trim().slice(0,CL_LEN), done:!!(x && x.done===true) })).filter(x=>x.text).slice(0,CL_MAX);
   }
+  function cleanWho(v){ return typeof v==='string' ? v.replace(/\s+/g,' ').trim().slice(0,20) : ''; }
   function normalizeItems(list, stList, grList){
     const seen = new Set(), out = [];
     const ids = new Set(stList.map(s=>s.id));
@@ -999,6 +1008,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       if(rec.date && Number.isInteger(it.monthly) && it.monthly>=1 && it.monthly<=31) rec.monthly = it.monthly; // 毎月くり返す日（完了すると翌月分を作る）
       if(typeof it.nx==='string' && SAFE_ID.test(it.nx)) rec.nx = it.nx; // 翌月分として作ったタスクのid（二重に作らない）
       if(it.noSk === true) rec.noSk = true; // 出勤簿のToDo欄に出さない（付いていなければ表示する）
+      const who = cleanWho(it.who); if(who) rec.who = who; // 名前（担当者や相手）
       const cl = cleanChecklist(it.checklist); if(cl.length) rec.checklist = cl;
       if(it.archived) rec.archived = true;
       if(it.deleted){ rec.deleted = true; rec.deletedAt = isDate(it.deletedAt) ? it.deletedAt : ''; }
@@ -1333,6 +1343,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     const nd = monthlyNext(it);
     const nw = { id:newId(), text:it.text, date:nd, time:it.time||'', status:firstOpenId(), createdAt:new Date().toISOString(), doneAt:'', monthly:it.monthly };
     if(it.title) nw.title = it.title;
+    if(it.who) nw.who = it.who;
     if(it.group && groupById(it.group)) nw.group = it.group;
     if(it.roll) nw.roll = true;
     if(it.noSk) nw.noSk = true;
@@ -1430,6 +1441,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     const it = items.find(i=>i.id===id && !i.deleted); if(!it) return;
     editingId = id; const body0 = (it.title && it.title===it.text) ? '' : it.text; // 内容が空のときは、項目と同じ文字を text に持つ
     $id('editHead').value = it.title || '';
+    $id('editWho').value = it.who || '';
+    renderWhoList();
     $id('editText').value = body0;
     $id('editCl').innerHTML = (it.checklist || []).map(clRowHtml).join('');
     $id('editClAdd').value = ''; $id('editClHint').textContent = CL_HINT;
@@ -1498,7 +1511,25 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     else if(this.lastElementChild!==clDrag) this.appendChild(clDrag);
   });
   ['pointerup','pointercancel'].forEach(n=>$id('editCl').addEventListener(n, ()=>{ clDrag = null; }));
-  const editState = ()=>$id('editHead').value+'\u0000'+$id('editText').value+'\u0000'+JSON.stringify(readChecklist());
+  // 前に使った名前（新しく作ったタスクの順に、10件まで）。押すと欄に入り、もう一度押すと空になる
+  function usedNames(){
+    const list = items.filter(i=>i.who && !i.deleted).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+    return Array.from(new Set(list.map(i=>i.who))).slice(0,10);
+  }
+  function renderWhoList(){
+    const names = usedNames(), v = cleanWho($id('editWho').value), el = $id('editWhoList');
+    el.hidden = !names.length;
+    el.innerHTML = '<span class="who-cap">前に使った名前</span>' + names.map(n=>'<button type="button" class="chip-btn" data-who="'+escapeHtml(n)+'" aria-pressed="'+(v===n)+'">'+escapeHtml(n)+'</button>').join('');
+  }
+  $id('editWho').addEventListener('input', renderWhoList);
+  $id('editWhoList').addEventListener('click', function(e){
+    const b = e.target.closest('[data-who]'); if(!b) return;
+    const n = b.dataset.who;
+    $id('editWho').value = cleanWho($id('editWho').value)===n ? '' : n;
+    renderWhoList();
+    const nb = this.querySelector('[data-who="'+CSS.escape(n)+'"]'); if(nb) nb.focus();
+  });
+  const editState = ()=>$id('editWho').value+'\u0000'+$id('editHead').value+'\u0000'+$id('editText').value+'\u0000'+JSON.stringify(readChecklist());
   // 毎月くり返す欄: 日付があるときだけ使える。日付を変えたら、チェックなしのときは日を合わせる
   $id('editMonthlyDay').innerHTML = Array.from({ length:31 }, (_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
   function syncMonthly(followDate){
@@ -1536,6 +1567,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
     it.text = text; it.date = dp.date; it.time = dp.time;
     const head = $id('editHead').value.replace(/\s+/g,' ').trim().slice(0,100);
     if(head) it.title = head; else delete it.title; // 項目（新デザインのみ。text は今までの内容のまま）
+    const who = cleanWho($id('editWho').value); if(who) it.who = who; else delete it.who;
     if(dp.until) it.until = dp.until; else delete it.until;
     if(dp.roll) it.roll = true; else delete it.roll;
     if(dp.date && $id('editMonthly').checked) it.monthly = Number($id('editMonthlyDay').value); else { delete it.monthly; delete it.nx; } // 毎月くり返す日
@@ -1651,6 +1683,8 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
   const groupById = id=>groups.find(g=>g.id===id);
   // 他のアプリ（定期券・会員証）と連動しているタスクの印
   const linkTag = it=>{ const s = LINK_SRC.find(x=>String(it.id).startsWith(x.prefix)); return s ? '<button type="button" class="chip c-gray" data-act="linkinfo" aria-label="連動の説明を見る">🔗 '+(s.prefix==='teiki_' ? '定期券' : '会員証')+'と連動中</button>' : ''; };
+  const PERSON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  const whoTag = it=>it.who ? '<span class="chip static c-gray who" title="'+escapeHtml(it.who)+'">'+PERSON+'<span class="sr-only">名前：</span><span class="wn">'+escapeHtml(it.who)+'</span></span>' : '';
   const groupTag = it=>{ const g = groupById(it.group); return g ? '<span class="gtag" style="--gc:var(--c-'+g.color+'-fg)">'+escapeHtml(g.name)+'</span>' : ''; };
   function groupErr(m){ $id('groupErr').textContent = m || ''; }
   function openGroupMgr(){ groupErr(''); renderGroupMgr(); openDlg($id('groupDlg')); }
@@ -1962,7 +1996,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 
-    const hay = it=>(it.text+'\n'+(it.title||'')+'\n'+(it.checklist||[]).map(c=>c.text).join('\n')).toLowerCase();
+    const hay = it=>(it.text+'\n'+(it.title||'')+'\n'+(it.who||'')+'\n'+(it.checklist||[]).map(c=>c.text).join('\n')).toLowerCase();
     const query = $id('searchBox').value.trim().toLowerCase();
     let filtered = items.filter(it=>{
       if(currentTab==='trash') return !!it.deleted && (!query || hay(it).includes(query));
@@ -2150,7 +2184,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
       const dateTxt = it.date ? fmtMD(it.date)+(it.time ? ' '+it.time : '') : '日付なし';
       const label = currentTab==='trash' ? '元に戻す' : 'アーカイブから戻す';
       return '<li class="task plain'+(done?' done':'')+'" data-id="'+id+'"><div class="task-in"><div class="task-main">'+text+
-        '<div class="task-meta"><span class="chip static c-gray">'+escapeHtml(dateTxt)+'</span><span class="chip static c-'+st.color+'">'+escapeHtml(st.name)+'</span>'+groupTag(it)+(it.checklist ? '<span class="chip static c-gray">手順 '+it.checklist.filter(c=>c.done).length+'/'+it.checklist.length+'</span>' : '')+'</div></div>'+
+        '<div class="task-meta"><span class="chip static c-gray">'+escapeHtml(dateTxt)+'</span><span class="chip static c-'+st.color+'">'+escapeHtml(st.name)+'</span>'+whoTag(it)+groupTag(it)+(it.checklist ? '<span class="chip static c-gray">手順 '+it.checklist.filter(c=>c.done).length+'/'+it.checklist.length+'</span>' : '')+'</div></div>'+
         '<div class="task-act"><button type="button" class="btn" data-act="restore">'+label+'</button>'+menuBtn+'</div></div></li>';
     }
     let meta = '';
@@ -2162,7 +2196,7 @@ try{ var t=localStorage.getItem('todo-theme'); if(t==='light'||t==='dark') docum
         meta = '<div class="task-meta"><button type="button" class="chip date'+cls+'" data-act="edit" aria-label="日付を変更">'+escapeHtml((over ? '期限切れ・' : '')+(rel || fmtMD(it.date))+(it.time ? ' '+it.time : ''))+'</button></div>';
       } else meta = '<div class="task-meta"><button type="button" class="chip date" data-act="edit" aria-label="日付を設定">日付なし</button></div>';
     }
-    const gt = (c.hideGroup ? '' : groupTag(it)) + (it.until ? '<span class="chip static c-gray">'+escapeHtml('〜'+fmtMD(it.until))+'</span>' : '') + (it.roll ? '<span class="chip static c-gray">繰越</span>' : '') + (it.monthly ? '<span class="chip static c-gray">'+escapeHtml('毎月'+it.monthly+'日')+'</span>' : '') + linkTag(it);
+    const gt = whoTag(it) + (c.hideGroup ? '' : groupTag(it)) + (it.until ? '<span class="chip static c-gray">'+escapeHtml('〜'+fmtMD(it.until))+'</span>' : '') + (it.roll ? '<span class="chip static c-gray">繰越</span>' : '') + (it.monthly ? '<span class="chip static c-gray">'+escapeHtml('毎月'+it.monthly+'日')+'</span>' : '') + linkTag(it);
     if(gt) meta = meta ? meta.replace('</div>', gt+'</div>') : '<div class="task-meta">'+gt+'</div>';
     const hasTime = !c.showDate && it.time;
     const time = hasTime ? '<span class="task-time s">'+escapeHtml(it.time)+'</span>' : '';
