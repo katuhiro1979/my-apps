@@ -476,7 +476,21 @@
   .history-item .h-delete:hover{ color:var(--danger); }
   .history-item .h-save{ font-weight:700; color:var(--ok); }
   .history-item .h-input{ flex:1; min-width:0; min-height:40px; }
-  .history-add{ display:flex; gap:8px; align-items:center; margin-top:12px; }
+  .history-add{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  /* 実施記録ごとの備考。行の中では下の段に全幅で出す */
+  .history-item{ flex-wrap:wrap; }
+  .history-item .h-note{
+    flex-basis:100%; margin:0 0 4px; padding:4px 8px; border-radius:var(--r-s); background:var(--surface-2);
+    font-size:calc(13px*var(--fs)); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  .history-item.editing{ padding-top:10px; }
+  .history-item.editing .h-input{ flex-basis:100%; }
+  .history-item.editing .h-btns{ margin-left:auto; }
+  .history-item .h-note-input, .history-add textarea{
+    flex-basis:100%; width:100%; min-height:60px; padding:8px 12px; resize:vertical;
+    border:1px solid var(--line); border-radius:var(--r-s);
+    font-family:inherit; font-size:calc(16px*var(--fs)); line-height:1.5; color:var(--ink); background:var(--surface-2);
+  }
   .history-add input{ flex:1; min-width:0; }
   .btn-secondary{
     background:none; border:1px solid var(--line); border-radius:999px;
@@ -693,6 +707,7 @@
     <div class="history-add">
       <input type="date" id="historyAddDate" aria-label="追加する実施日">
       <button type="button" class="btn-secondary" id="historyAddBtn">実施日を追加</button>
+      <textarea id="historyAddNote" rows="2" maxlength="500" placeholder="備考（任意）" aria-label="追加する実施日の備考"></textarea>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn-secondary" id="historyCloseBtn">閉じる</button>
@@ -1431,8 +1446,26 @@
       duration: (isFinite(durNum) && durNum >= 0) ? durNum : 0,
       topOver: t.topOver !== false,
       note: typeof t.note === 'string' ? t.note.slice(0, 500) : '',
-      history: Array.isArray(t.history) ? t.history.filter(isValidDateStr) : []
+      history: Array.isArray(t.history) ? t.history.filter(isValidDateStr) : [],
+      historyNotes: sanitizeNotes(t.historyNotes)
     };
+  }
+
+  // 実施記録の備考（日付→文字列）。日付の一覧とは別に持つので、古いデータもそのまま読める
+  function sanitizeNotes(notes){
+    const out = {};
+    if(!notes || typeof notes !== 'object' || Array.isArray(notes)) return out;
+    Object.keys(notes).forEach(d => {
+      if(isValidDateStr(d) && typeof notes[d] === 'string' && notes[d].trim()) out[d] = notes[d].slice(0, 500);
+    });
+    return out;
+  }
+
+  // 備考を設定する（空なら消す）
+  function setHistoryNote(t, date, note){
+    if(!t.historyNotes) t.historyNotes = {};
+    if(note) t.historyNotes[date] = note;
+    else delete t.historyNotes[date];
   }
 
   // ---------- Modal ----------
@@ -1550,6 +1583,8 @@
   // ---------- History modal ----------
   function openHistory(id){
     historyTaskId = id;
+    $('#historyAddDate').value = '';
+    $('#historyAddNote').value = '';
     renderHistoryList();
     returnTarget = () => document.querySelector(`.ticket[data-id="${id}"] .more-btn`);
     historyOverlay.classList.add('show');
@@ -1578,9 +1613,11 @@
       const days = Math.round((new Date(sorted[i] + 'T00:00:00') - new Date(sorted[i+1] + 'T00:00:00')) / 86400000);
       return `<span class="h-gap">前回から${days}日</span>`;
     };
+    const noteOf = (d) => (t.historyNotes && t.historyNotes[d]) || '';
     listBox.innerHTML = sorted.map((dateStr, i) => dateStr === editingHistoryDate ? `
-      <div class="history-item" data-date="${dateStr}">
+      <div class="history-item editing" data-date="${dateStr}">
         <input type="date" class="h-input" value="${dateStr}" aria-label="実施日を修正">
+        <textarea class="h-note-input" rows="2" maxlength="500" placeholder="備考（任意）" aria-label="備考を修正">${escapeHtml(noteOf(dateStr))}</textarea>
         <span class="h-btns">
           <button type="button" class="h-save">保存</button>
           <button type="button" class="h-cancel">取消</button>
@@ -1593,6 +1630,7 @@
           <button type="button" class="h-edit">修正</button>
           <button type="button" class="h-delete">削除</button>
         </span>
+        ${noteOf(dateStr) ? `<div class="h-note">${escapeHtml(noteOf(dateStr))}</div>` : ''}
       </div>
     `).join('');
     const dateOf = (e) => e.target.closest('.history-item').dataset.date;
@@ -1614,7 +1652,7 @@
     listBox.querySelectorAll('.h-save').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const item = e.target.closest('.history-item');
-        updateHistoryEntry(item.dataset.date, item.querySelector('.h-input').value);
+        updateHistoryEntry(item.dataset.date, item.querySelector('.h-input').value, item.querySelector('.h-note-input').value.trim());
       });
     });
   }
@@ -1638,7 +1676,7 @@
     render();
   }
 
-  function updateHistoryEntry(oldDate, newDate){
+  function updateHistoryEntry(oldDate, newDate, note){
     const t = tasks.find(x => x.id === historyTaskId);
     if(!t || !Array.isArray(t.history)) return;
     if(!isValidDateStr(newDate)){
@@ -1653,6 +1691,8 @@
     const idx = t.history.indexOf(oldDate);
     if(idx === -1) return;
     t.history[idx] = newDate;
+    setHistoryNote(t, oldDate, '');
+    setHistoryNote(t, newDate, note);
     syncLastNext(t, prevLatest);
     editingHistoryDate = null;
     commitHistoryChange();
@@ -1672,8 +1712,10 @@
     }
     const prevLatest = latestOf(t.history);
     t.history.push(dateStr);
+    setHistoryNote(t, dateStr, $('#historyAddNote').value.trim());
     syncLastNext(t, prevLatest);
     $('#historyAddDate').value = '';
+    $('#historyAddNote').value = '';
     commitHistoryChange();
   }
 
@@ -1683,6 +1725,7 @@
     if(!t || !Array.isArray(t.history)) return;
     const prevLatest = latestOf(t.history);
     const idx = t.history.indexOf(dateStr);
+    setHistoryNote(t, dateStr, '');
     if(idx !== -1) t.history.splice(idx, 1);
     syncLastNext(t, prevLatest);
     commitHistoryChange();
@@ -1768,14 +1811,20 @@
     if(editingId){
       const existing = tasks.find(t => t.id === editingId);
       data.history = existing && Array.isArray(existing.history) ? [...existing.history] : [];
+      data.historyNotes = { ...(existing && existing.historyNotes) };
       if(existing && existing.last !== data.last){
         // 前回実施日の修正を履歴にも反映する
         data.history = data.history.filter(d => d !== existing.last);
+        // 前回実施日の備考も、新しい日付へ移す
+        const moved = data.historyNotes[existing.last];
+        if(moved && !data.historyNotes[data.last]) data.historyNotes[data.last] = moved;
+        delete data.historyNotes[existing.last];
         if(!data.history.includes(data.last)) data.history.push(data.last);
       }
       tasks = tasks.map(t => t.id === editingId ? data : t);
     }else{
       data.history = data.last ? [data.last] : [];
+      data.historyNotes = {};
       tasks.push(data);
     }
     // 同じ担当者のタスクは色をそろえる
