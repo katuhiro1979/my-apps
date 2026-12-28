@@ -28,7 +28,7 @@
     --warn-bg:#FAEEDA; --danger-bg:#FCEBEB;
     --shadow-lg:0 8px 28px rgba(27,35,51,.22);
     --radius:14px;
-    --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
+    --font:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo UI",system-ui,sans-serif;
   }
   @media (prefers-color-scheme:dark){
     :root:not([data-theme="light"]){
@@ -144,6 +144,7 @@
   .dlg .head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .dlg h2:focus{ outline:none; }
   #closeBtn{ width:44px; padding:0; font-size:1.3rem; border:0; background:transparent; }
+  #copyBtn{ margin-left:auto; min-height:44px; padding:0 12px; font-size:.9rem; }
   .dlg .body{ overflow:auto; overscroll-behavior:contain; padding:0 16px 8px; }
   .dlg h2{ font-size:1.1rem; margin:0 0 8px; }
   .grp{ font-size:.8rem; font-weight:700; letter-spacing:.04em; color:var(--ink-soft); margin:14px 0 6px; }
@@ -222,7 +223,7 @@
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form class="dlg" id="form" novalidate>
-    <div class="head"><h2 id="dlgTitle" tabindex="-1">家電を追加</h2><button type="button" id="closeBtn" aria-label="閉じる">×</button></div>
+    <div class="head"><h2 id="dlgTitle" tabindex="-1">家電を追加</h2><button type="button" id="copyBtn" hidden>コピー</button><button type="button" id="closeBtn" aria-label="閉じる">×</button></div>
     <div class="body">
     <div class="grp">基本</div>
     <div class="fld"><label for="fName">名前（必須）</label><input id="fName" maxlength="60" autocomplete="off" placeholder="例: 冷蔵庫"></div>
@@ -668,6 +669,7 @@
     setRepairEditing(null);
     $('#err').textContent = '';
     $('#delBtn').hidden = !it;
+    $('#copyBtn').hidden = !it;
     $('#replBox').hidden = !it;
     if(!(it && it.status === 'replaced')) $('#fReplaced').value = todayISO(); // 買い替えた日の初期値は今日
     if(it) $('#statusBtn').textContent = it.status === 'using' ? '保存して買い替え済みにする' : '保存して使用中に戻す';
@@ -678,6 +680,23 @@
     dlg.showModal();
     if(it) $('#dlgTitle').focus(); else $('#fName').focus();
   }
+  // コピー: 今の入力内容を引き継いだ「追加」画面に切り替える（保存するまで増えない。修理履歴と買い替えは引き継がない）
+  function copyItem(){
+    const suffix = '（コピー）';
+    editId = null; editStatus = 'using'; editBaseJson = '';
+    $('#dlgTitle').textContent = '家電を追加';
+    $('#fName').value = $('#fName').value.slice(0, 60 - suffix.length) + suffix;
+    $('#fReplaced').value = todayISO();
+    draftRepairs = [];
+    $('#rDate').value = todayISO(); $('#rCost').value = ''; $('#rNote').value = '';
+    setRepairEditing(null); renderRepairs();
+    $('#err').textContent = ''; clearInvalid();
+    $('#delBtn').hidden = true; $('#copyBtn').hidden = true; $('#replBox').hidden = true;
+    editOrig = ''; // 閉じるときに、破棄の確認を出す
+    $('#form .body').scrollTop = 0;
+    $('#fName').focus();
+  }
+  $('#copyBtn').addEventListener('click', copyItem);
   // 同期・他タブの更新で内容が入れ替わるとき、編集中でなければ画面を閉じる（入力中の内容は残す）
   function closeOpenSheets(){
     if(dlg.open && snap() === editOrig) closeDlg();
