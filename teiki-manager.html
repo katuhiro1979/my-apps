@@ -6,9 +6,6 @@
 <title>定期券マネージャー</title>
 <link rel="icon" href="teiki-icon-192.png">
 <link rel="apple-touch-icon" href="teiki-icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg: #F4F5F7;
@@ -27,7 +24,7 @@
   body{
     background:var(--bg);
     color:var(--ink);
-    font-family:'Noto Sans JP', sans-serif;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
     line-height:1.6;
     min-height:100vh;
   }
@@ -128,7 +125,7 @@
     font-weight:700;
     min-width:110px;
     text-align:center;
-    font-family:'Space Mono', monospace;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
   }
   .cal-nav{
     width:26px; height:26px;
@@ -170,7 +167,7 @@
   .cal-day.today{ box-shadow:inset 0 0 0 1.5px var(--ink); }
   .cal-day .cal-num{
     font-size:10.5px;
-    font-family:'Space Mono', monospace;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
     color:var(--ink-soft);
     text-align:center;
   }
@@ -220,7 +217,7 @@
     white-space:nowrap;
   }
   .summary-cell .value{
-    font-family:'Space Mono', monospace;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
     font-size:17px;
     font-weight:700;
   }
@@ -369,7 +366,7 @@
     display:flex;
     align-items:center;
     gap:10px;
-    font-family:'Space Mono', monospace;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
     font-size:12.5px;
     color:var(--ink-soft);
     margin-bottom:4px;
@@ -422,7 +419,7 @@
   }
   .meta-row b{
     color:var(--ink);
-    font-family:'Space Mono', monospace;
+    font-family:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
     font-weight:700;
   }
 
@@ -446,6 +443,11 @@
   }
   .icon-btn:hover{ color:var(--ink); }
   .icon-btn.danger:hover{ color:var(--danger); }
+
+  /* ---------- 更新履歴 ---------- */
+  .history-list{ list-style:none; margin:0; padding:0; max-height:50vh; overflow-y:auto; }
+  .history-list li{ padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .history-list small{ display:block; color:var(--ink-soft); }
 
   /* ---------- Modal ---------- */
   .overlay{
@@ -627,6 +629,16 @@
   <div class="list" id="list"></div>
 </div>
 
+<div class="overlay" id="historyOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <h2 id="historyTitle">更新履歴</h2>
+    <ul class="history-list" id="historyList"></ul>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="historyClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="overlay">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle">定期券を追加</h2>
@@ -781,7 +793,7 @@
     if(!DATE_RE.test(p.start) || !DATE_RE.test(p.end)) return null;
     const period = Number(p.period);
     const price = Number(p.price);
-    return {
+    const out = {
       id: (typeof p.id === 'string' && /^[\w-]+$/.test(p.id)) ? p.id : newId(),
       member,
       color: COLOR_RE.test(p.color) ? p.color : COLORS[0],
@@ -791,6 +803,33 @@
       end: p.end,
       price: Number.isFinite(price) && price >= 0 ? price : 0
     };
+    // 更新履歴（ある場合だけ持たせる。区間と日付が読めないものは除く）
+    if(Array.isArray(p.history)){
+      out.history = p.history
+        .filter(h => h && String(h.route || '').trim() && DATE_RE.test(h.start) && DATE_RE.test(h.end))
+        .map(h => ({
+          savedAt: DATE_RE.test(h.savedAt) ? h.savedAt : '',
+          route: String(h.route).trim(),
+          start: h.start,
+          period: String(Number(h.period) > 0 ? Number(h.period) : 1),
+          end: h.end,
+          price: Number(h.price) >= 0 ? Number(h.price) : 0
+        }));
+    }
+    return out;
+  }
+
+  // 区間・期間・金額が変わる保存のときは、直前の内容を履歴の先頭に残す（最大50件）
+  function withHistory(old, next){
+    if(!old) return next;
+    const changed = ['route','start','period','end','price'].some(k => String(old[k]) !== String(next[k]));
+    let history = old.history || [];
+    if(changed){
+      const snap = { savedAt: todayISO(), route: old.route, start: old.start, period: old.period, end: old.end, price: old.price };
+      history = [snap, ...history].slice(0, 50);
+    }
+    if(history.length) next.history = history;
+    return next;
   }
 
   function backupCurrent(){
@@ -1253,6 +1292,7 @@
         <div class="ticket-actions">
           <button class="icon-btn edit-btn" aria-label="${escapeHtml(p.member)}の定期券を編集">編集</button>
           <button class="icon-btn danger delete-btn" aria-label="${escapeHtml(p.member)}の定期券を削除">削除</button>
+          <button class="icon-btn history-btn" aria-label="${escapeHtml(p.member)}の定期券の更新履歴">履歴</button>
         </div>
       </div>`;
     }).join('');
@@ -1262,6 +1302,9 @@
         const id = e.target.closest('.ticket').dataset.id;
         openEdit(id);
       });
+    });
+    listEl.querySelectorAll('.history-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => openHistory(e.target.closest('.ticket').dataset.id));
     });
     listEl.querySelectorAll('.delete-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -1422,6 +1465,35 @@
     render();
   }
 
+  // ---------- 更新履歴 ----------
+  const historyOverlay = $('#historyOverlay');
+  let historyFocus = null;
+  function openHistory(id){
+    const p = passes.find(x => x.id === id);
+    if(!p) return;
+    $('#historyTitle').textContent = `${p.member}の更新履歴`;
+    const rows = (p.history || []).map(h => `<li>
+      <b>${fmtDate(h.start)} 〜 ${fmtDate(h.end)}</b><br>
+      ${escapeHtml(h.route)}　${escapeHtml(h.period)}ヶ月　${fmtYen(h.price)}
+      ${h.savedAt ? `<small>${fmtDate(h.savedAt)}に変更</small>` : ''}</li>`);
+    $('#historyList').innerHTML = rows.join('') || '<li>まだ履歴はありません。「編集」で区間・日付・金額を変えて保存すると、変更前の内容がここに残ります。</li>';
+    historyFocus = document.activeElement;
+    historyOverlay.classList.add('show');
+    $('#historyClose').focus();
+  }
+  function closeHistory(){
+    historyOverlay.classList.remove('show');
+    if(historyFocus && document.contains(historyFocus)) historyFocus.focus();
+    historyFocus = null;
+  }
+  $('#historyClose').addEventListener('click', closeHistory);
+  historyOverlay.addEventListener('click', (e) => { if(e.target === historyOverlay) closeHistory(); });
+  document.addEventListener('keydown', (e) => {
+    if(!historyOverlay.classList.contains('show')) return;
+    if(e.key === 'Escape') closeHistory();
+    if(e.key === 'Tab') e.preventDefault(); // 操作できるのは「閉じる」だけ
+  });
+
   // ---------- Events ----------
   $('#openAdd').addEventListener('click', openAdd);
   $('#sortSelect').addEventListener('change', (e) => {
@@ -1464,7 +1536,7 @@
       return;
     }
     if(editingId){
-      passes = passes.map(p => p.id === editingId ? data : p);
+      passes = passes.map(p => p.id === editingId ? withHistory(p, data) : p);
     }else{
       passes.push(data);
     }
