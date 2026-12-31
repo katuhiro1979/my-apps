@@ -221,8 +221,8 @@
   .stickybar .prog{ margin:0; }
   .chipwrap{ position:relative; }
   /* 機材を選ぶ画面・機材タブは、ボタンを折り返して全部見せる（横に隠れると読めない） */
-  .filters{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:2px 0 10px; }
-  .filters label{ display:flex; align-items:center; gap:6px; min-width:0; font-size:.85rem; white-space:nowrap; }
+  .filters{ display:grid; grid-template-columns:repeat(auto-fit, minmax(10em,1fr)); gap:8px; padding:2px 0 10px; }
+  .filters label{ display:flex; align-items:center; gap:6px; min-width:0; font-size:1.15rem; white-space:nowrap; }
   .filters select{ flex:1; min-width:0; min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
   .filters[hidden]{ display:none; }
 
