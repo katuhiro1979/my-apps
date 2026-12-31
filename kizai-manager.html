@@ -256,6 +256,8 @@
   .fld input[aria-invalid="true"], .fld select[aria-invalid="true"]{ border-color:var(--danger); }
   .pickrow, .setrow, .trashrow{ display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
   .pickrow .nm, .setrow .nm, .trashrow .nm{ flex:1; min-width:0; word-break:break-word; }
+  #pickList .pickrow{ padding:3px 0; }
+  #pickList .pickrow button{ min-height:36px; }
   /* 一覧表のプレビュー: A4の用紙に印刷したときと同じ体裁（白い用紙・黒い罫線・10pt）。狭い画面では用紙幅を画面に合わせる */
   .prevtable{ background:#fff; color:#000; width:min(210mm,100%); margin:0 auto; padding:min(12mm,3vw); box-sizing:border-box; box-shadow:0 1px 6px rgba(0,0,0,.3); overflow-x:auto; }
   .eqstat{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; } .eqstat p{ margin:0; }
