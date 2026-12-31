@@ -221,8 +221,11 @@
   .stickybar .prog{ margin:0; }
   .chipwrap{ position:relative; }
   /* 機材を選ぶ画面・機材タブは、ボタンを折り返して全部見せる（横に隠れると読めない） */
-  #pickDlg .chips, #eqBody .chips{ flex-wrap:wrap; overflow-x:visible; }
-  #pickDlg .chip, #eqBody .chip{ max-width:100%; white-space:normal; overflow-wrap:anywhere; } /* 長い名前でも画面の幅を超えない */
+  .filters{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:2px 0 10px; }
+  .filters label{ display:flex; align-items:center; gap:6px; min-width:0; font-size:.85rem; white-space:nowrap; }
+  .filters select{ flex:1; min-width:0; min-height:44px; padding:4px 8px; border:1px solid var(--field-line); border-radius:var(--radius-s); background:var(--bg); color:var(--ink); }
+  .filters[hidden]{ display:none; }
+
   .chipwrap.more::after{ content:''; position:absolute; right:0; top:0; bottom:10px; width:36px; pointer-events:none; background:linear-gradient(to right, transparent, var(--bg)); }
   .donetoggle{ display:block; width:100%; margin:4px 0 10px; border-radius:var(--radius-s); }
   /* 下のナビ（部品集 19） */
@@ -419,8 +422,7 @@
   <h2 id="pickTitle" tabindex="-1">機材を選ぶ</h2>
   <div class="dbody">
     <input class="search" id="pickQ" type="search" placeholder="名前・メーカー・型番で探す" aria-label="探す" autocomplete="off">
-    <div class="chipwrap" id="pickCatChips" hidden></div>
-    <div class="chipwrap" id="pickGrpChips" hidden></div>
+    <div class="filters" id="pickFilters" hidden></div>
     <div id="pickList"></div>
   </div>
   <div class="dfoot"><span class="vh" id="pickLive" role="status" aria-live="polite"></span><button type="button" class="primary" id="pickClose">閉じる</button></div>
@@ -1227,6 +1229,13 @@
     toast('案件を削除しました', () => { if(patchProj(p.id, (q) => Object.assign({}, q, { deleted: false }))) render(); });
   });
 
+  // カテゴリ・グループの絞り込み（プルダウン）。項目が増えても高さが変わらない
+  function filterHtml(pre, cat, grp, groups){
+    const sel = (id, label, cur, names) => '<label>' + label + ' <select id="' + pre + id + '" data-fk="' + pre + id + '"' + (names.length ? '' : ' disabled') + '><option value="">すべて</option>' +
+      names.map((n) => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>';
+    return sel('Cat', 'カテゴリ', cat, state.categories) + sel('Grp', 'グループ', grp, groups);
+  }
+
   // --- 機材 ---
   function renderEquip(){
     const root = $('#pgEquip');
@@ -1244,14 +1253,7 @@
     if(!$('#eqBody')) root.innerHTML = '<div class="bar2"><div class="grow"><label class="searchlbl" for="eqQ">機材を検索（名前・メーカー・型番）</label><input class="search" id="eqQ" type="search"  value="' + esc(view.q) + '" autocomplete="off" data-fk="eqQ"></div>' +
       '<button type="button" class="primary" id="eqAdd" data-fk="eqAdd">＋ 機材を追加</button></div><div id="eqBody"></div>';
     let h = '';
-    if(state.categories.length){
-      h += '<div class="chipwrap"><div class="chips" role="group" aria-label="カテゴリで絞り込む"><button type="button" class="chip" data-cat="" aria-pressed="' + (!view.cat) + '" data-fk="c-all">すべて</button>' +
-        state.categories.map((c, i) => '<button type="button" class="chip" data-cat="' + esc(c) + '" aria-pressed="' + (view.cat === c) + '" data-fk="c-' + i + '">' + esc(c) + '</button>').join('') + '</div></div>';
-    }
-    if(gl.length){
-      h += '<div class="chipwrap"><div class="chips" role="group" aria-label="グループで絞り込む"><button type="button" class="chip" data-grp="" aria-pressed="' + (!view.group) + '" data-fk="g-all">すべて</button>' +
-        gl.map((g, i) => '<button type="button" class="chip" data-grp="' + esc(g) + '" aria-pressed="' + (view.group === g) + '" data-fk="g-' + i + '">' + esc(g) + '</button>').join('') + '</div></div>';
-    }
+    if(state.categories.length) h += '<div class="filters" role="group" aria-label="絞り込み">' + filterHtml('eqf', view.cat, view.group, gl) + '</div>';
     h += '<div class="eqstat"><p class="soft" role="status">全' + all.length + '件' + ((view.q || view.cat || view.eqUsed) ? '・表示' + list.length + '件' : '') + '</p>' +
       '<button type="button" class="chip" id="eqUsed" aria-pressed="' + !!view.eqUsed + '" data-fk="eqUsed">使用中だけ</button>' +
       '<label class="sortsel">並び順 <select id="eqSort" data-fk="eqSort">' + [['reg', '登録順'], ['name', '名前順'], ['place', '保管場所順'], ['maker', 'メーカー順'], ['qty', '数量の多い順']].map((o) => '<option value="' + o[0] + '"' + (view.eqSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>';
@@ -1272,20 +1274,21 @@
       });
     }else h += list.map(card).join('');
     $('#eqBody').innerHTML = h + '</div>';
-    const cs = $('#eqBody .chips');
-    if(cs){ const upd = () => cs.parentElement.classList.toggle('more', cs.scrollLeft + cs.clientWidth < cs.scrollWidth - 2); upd(); cs.addEventListener('scroll', upd, { passive: true }); }
   }
   $('#pgEquip').addEventListener('input', (e) => { if(e.target.id === 'eqQ'){ view.q = e.target.value; render(); } });
-  $('#pgEquip').addEventListener('change', (e) => { if(e.target.id === 'eqSort'){ view.eqSort = e.target.value; render(); } });
+  $('#pgEquip').addEventListener('change', (e) => {
+    const t = e.target;
+    if(t.id === 'eqSort') view.eqSort = t.value;
+    else if(t.id === 'eqfCat'){ view.cat = t.value; view.group = ''; }
+    else if(t.id === 'eqfGrp') view.group = t.value;
+    else return;
+    render();
+  });
   $('#pgEquip').addEventListener('keydown', (e) => { if(e.target.id === 'eqQ' && e.key === 'Escape' && view.q){ view.q = ''; render(); } });
   $('#pgEquip').addEventListener('click', (e) => {
     const t = e.target;
     if(t.closest('#eqAdd')) return openEquip(null);
     if(t.closest('#eqUsed')){ view.eqUsed = !view.eqUsed; render(); return; }
-    const chip = t.closest('[data-cat]');
-    if(chip){ view.cat = chip.dataset.cat; view.group = ''; render(); return; }
-    const gc = t.closest('[data-grp]');
-    if(gc){ view.group = gc.dataset.grp; render(); return; }
     const c = t.closest('[data-eq]');
     if(c) openEquip(c.dataset.eq);
   });
@@ -1466,11 +1469,9 @@
     if(pickCat && !state.categories.includes(pickCat)) pickCat = '';
     const gl = pickCat ? groupsOf(pickCat) : [];
     if(pickGrp && !gl.includes(pickGrp)) pickGrp = '';
-    const chips = (attr, cur, names, label) => '<div class="chips" role="group" aria-label="' + label + 'で絞り込む"><button type="button" class="chip" data-' + attr + '="" aria-pressed="' + (!cur) + '">すべて</button>' +
-      names.map((c) => '<button type="button" class="chip" data-' + attr + '="' + esc(c) + '" aria-pressed="' + (cur === c) + '">' + esc(c) + '</button>').join('') + '</div>';
-    $('#pickCatChips').hidden = !(isEq && state.categories.length); $('#pickGrpChips').hidden = !(isEq && gl.length);
-    if(!$('#pickCatChips').hidden) $('#pickCatChips').innerHTML = chips('pcat', pickCat, state.categories, 'カテゴリ');
-    if(!$('#pickGrpChips').hidden) $('#pickGrpChips').innerHTML = chips('pgrp', pickGrp, gl, 'グループ');
+    const fbox = $('#pickFilters');
+    fbox.hidden = !(isEq && state.categories.length);
+    fbox.innerHTML = fbox.hidden ? '' : filterHtml('pkf', pickCat, pickGrp, gl);
     if(pickMode === 'proj-set'){
       box.innerHTML = state.sets.length ? state.sets.map((s) =>
         '<div class="pickrow"><span class="nm"><b>' + esc(s.name) + '</b><span class="soft"> ' + s.lines.length + '種類</span></span><button type="button" class="primary" data-pset="' + esc(s.id) + '">追加</button></div>').join('') : '<p class="hint">セットがありません。</p>';
@@ -1487,13 +1488,14 @@
     }).join('') : (aliveOf(state.equipment).length ? '<p class="hint">条件に合う機材がありません。</p>' : '<p class="hint">機材がありません。機材タブで先に登録してください。</p>')) + (list.length > 100 ? '<p class="hint">先頭の100件だけ表示しています。絞り込んでください。</p>' : '');
   }
   $('#pickQ').addEventListener('input', renderPick);
-  // カテゴリ・グループの絞り込み。押したあとも、押したボタンにフォーカスを戻す
-  $('#pickDlg').addEventListener('click', (e) => {
-    const c = e.target.closest('[data-pcat]'), g = e.target.closest('[data-pgrp]');
-    if(!c && !g) return;
-    if(c){ pickCat = c.dataset.pcat; pickGrp = ''; } else pickGrp = g.dataset.pgrp;
+  // カテゴリ・グループの絞り込み。選んだあとも、同じプルダウンにフォーカスを戻す
+  $('#pickDlg').addEventListener('change', (e) => {
+    const id = e.target.id;
+    if(id === 'pkfCat'){ pickCat = e.target.value; pickGrp = ''; }
+    else if(id === 'pkfGrp') pickGrp = e.target.value;
+    else return;
     renderPick();
-    const pressed = document.querySelector(c ? '#pickCatChips [aria-pressed=true]' : '#pickGrpChips [aria-pressed=true]'); if(pressed) pressed.focus();
+    $('#' + id).focus();
   });
   $('#pickClose').addEventListener('click', () => $('#pickDlg').close());
   $('#pickList').addEventListener('click', (e) => {
