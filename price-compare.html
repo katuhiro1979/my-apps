@@ -83,6 +83,7 @@
   .fs button{ min-width:44px; padding:0 10px; }
   .fs button[aria-pressed="true"], .fs button[aria-pressed="true"]:hover{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   .bar{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px; }
+  .bar a{ display:inline-flex; align-items:center; min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); color:inherit; text-decoration:none; }
   .add{ display:flex; gap:8px; margin-bottom:16px; }
   .add input{ flex:1; min-width:0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
   .add input:focus-visible{ border-color:var(--accent); }
@@ -121,6 +122,7 @@
   .offer{ display:flex; align-items:stretch; gap:6px; margin-top:6px; }
   .offer .edit-offer{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:6px 10px; text-align:left; overflow-wrap:anywhere; }
   .offer .site{ font-weight:700; }
+  .offer .ptitle{ flex-basis:100%; }
   .offer .real{ margin-left:auto; font-size:1.1rem; font-weight:700; }
   .offer .sub{ flex-basis:100%; color:var(--ink-soft); font-size:.875rem; white-space:pre-wrap; }
   .offer a{ display:flex; align-items:center; justify-content:center; flex:none; min-width:48px; min-height:44px; border:1px solid var(--line); border-radius:var(--radius-s); color:inherit; font-size:.9rem; }
@@ -181,6 +183,7 @@
     <button id="exportBtn" type="button">書き出し（JSON）</button>
     <button id="importBtn" type="button">読み込み</button>
     <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <a href="price-compare-manual.html" target="_blank" rel="noopener"><span aria-hidden="true">📖&nbsp;</span>使い方</a>
   </div>
 
   <form class="add" id="addForm">
@@ -200,7 +203,10 @@
 <dialog class="form" id="offerDlg" aria-labelledby="offerTitle">
   <form id="offerForm" novalidate>
     <h2 id="offerTitle">候補</h2>
-    <label class="f"><span>サイト</span><select id="oSite"><option value="mercari">メルカリ</option><option value="yfleama">Yahoo!フリマ</option><option value="yauction">ヤフオク</option></select></label>
+    <label class="f"><span>サイト</span><select id="oSite"><option value="mercari">メルカリ</option><option value="yfleama">Yahoo!フリマ</option><option value="yauction">ヤフオク</option><option value="amazon">Amazon</option><option value="rakuten">楽天市場</option><option value="yshopping">Yahoo!ショッピング</option><option value="other">その他（店の名前を入力）</option></select></label>
+    <label class="f" id="fSiteName"><span>店の名前</span><input id="oSiteName" list="siteNames" maxlength="30" autocomplete="off"></label>
+    <datalist id="siteNames"></datalist>
+    <label class="f"><span>出品の商品名（任意）</span><input id="oTitle" maxlength="100" autocomplete="off"></label>
     <label class="f"><span>価格（円）</span><input id="oPrice" inputmode="numeric" autocomplete="off"></label>
     <label class="f" id="fPriceType"><span>価格の種類</span><select id="oPriceType"><option value="current">現在価格</option><option value="buynow">即決価格</option></select></label>
     <label class="f" id="fEndDate"><span>終了日（任意）</span><input id="oEndDate" type="date"></label>
@@ -271,7 +277,7 @@
     if(!x || typeof x.name !== 'string' || !x.name.trim()) return null;
     return { id: String(x.id || Date.now() + Math.random()), name: x.name.slice(0, 100), memo: typeof x.memo === 'string' ? x.memo.slice(0, 500) : '', done: !!x.done, offers: (Array.isArray(x.offers) ? x.offers : []).map(sanitizeOffer).filter(Boolean).slice(0, MAX_OFFERS) };
   }
-  const SITES = { mercari:'メルカリ', yfleama:'Yahoo!フリマ', yauction:'ヤフオク' };
+  const SITES = { mercari:'メルカリ', yfleama:'Yahoo!フリマ', yauction:'ヤフオク', amazon:'Amazon', rakuten:'楽天市場', yshopping:'Yahoo!ショッピング', other:'その他' };
   const CONDITIONS = { unknown:'状態不明', new:'未使用', used:'中古' };
   const MAX_YEN = 99999999;
   const MAX_OFFERS = 50;
@@ -283,7 +289,7 @@
     const auction = x.site === 'yauction';
     const inc = x.shipIncluded !== false;
     const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-    return {
+    const o = {
       id: String(x.id || Date.now() + Math.random()),
       site: x.site,
       price: x.price,
@@ -299,6 +305,11 @@
       checkedAt: isDate(x.checkedAt) ? x.checkedAt : '',
       gone: !!x.gone
     };
+    // 任意の項目は、値があるときだけ持つ（以前のデータの形を変えないため）
+    const siteName = text(x.siteName, 30).trim(), title = text(x.title, 100).trim();
+    if(x.site === 'other' && siteName) o.siteName = siteName;
+    if(title) o.title = title;
+    return o;
   }
   // 検証して、id の重複を振り直す（重複すると片方の編集でもう片方が消えるため）。端末・クラウド・ファイルの読み込みはすべてこれを通す
   function sanitizeList(arr){
@@ -445,11 +456,14 @@
   const SEARCH = {
     mercari: 'https://jp.mercari.com/search?keyword=',
     yfleama: 'https://paypayfleamarket.yahoo.co.jp/search/',
-    yauction: 'https://auctions.yahoo.co.jp/search/search?p='
+    yauction: 'https://auctions.yahoo.co.jp/search/search?p=',
+    amazon: 'https://www.amazon.co.jp/s?k=',
+    rakuten: 'https://search.rakuten.co.jp/search/mall/',
+    yshopping: 'https://shopping.yahoo.co.jp/search?p='
   };
-  const searchUrl = (site, name) => SEARCH[site] + encodeURIComponent(name.toWellFormed ? name.toWellFormed() : name);
+  const searchUrl = (site, name) => SEARCH[site] + encodeURIComponent(name.toWellFormed ? name.toWellFormed() : name) + (site === 'rakuten' ? '/' : '');
   function searchHtml(name){
-    return '<div class="searches">' + Object.keys(SITES).map((k) =>
+    return '<div class="searches">' + Object.keys(SEARCH).map((k) =>
       '<a class="search" href="' + esc(searchUrl(k, name)) + '" target="_blank" rel="noopener noreferrer">' + SITES[k] + 'で検索</a>').join('') + '</div>';
   }
   // r は順位内の行（順位外は null）。note は順位外の理由
@@ -469,8 +483,8 @@
       o.memo
     ].filter(Boolean).join('・');
     return '<div class="offer' + (!r ? ' excluded' : (r.best ? ' best-row' : '')) + '" data-offer="' + esc(o.id) + '"><button type="button" class="edit-offer">' +
-      '<span class="site">' + SITES[o.site] + '</span>' + mark +
-      '<span class="real">' + yen(real === null ? o.price : real) + '</span><span class="sub">' + esc(sub) + '</span></button>' +
+      '<span class="site">' + esc(o.siteName || SITES[o.site]) + '</span>' + mark +
+      '<span class="real">' + yen(real === null ? o.price : real) + '</span>' + (o.title ? '<span class="ptitle">' + esc(o.title) + '</span>' : '') + '<span class="sub">' + esc(sub) + '</span></button>' +
       (isUrl(o.url) ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">開く</a>' : '') + '</div>';
   }
   function offersHtml(list){
@@ -546,10 +560,11 @@
     const t = String(text).normalize('NFKC').replace(/[,\s円¥]/g, '');
     return /^\d+$/.test(t) ? Number(t) : null;
   }
-  const FIELDS = ['#oSite', '#oPrice', '#oPriceType', '#oEndDate', '#oShipInc', '#oShipping', '#oCoupon', '#oQty', '#oCondition', '#oUrl', '#oMemo', '#oChecked', '#oGone'];
+  const FIELDS = ['#oSite', '#oSiteName', '#oTitle', '#oPrice', '#oPriceType', '#oEndDate', '#oShipInc', '#oShipping', '#oCoupon', '#oQty', '#oCondition', '#oUrl', '#oMemo', '#oChecked', '#oGone'];
   const snapshot = (sels) => JSON.stringify(sels.map((q) => { const el = $(q); return el.type === 'checkbox' ? el.checked : el.value; }));
   function showParts(){
     const auction = $('#oSite').value === 'yauction';
+    $('#fSiteName').hidden = $('#oSite').value !== 'other';
     $('#fPriceType').hidden = !auction;
     $('#fEndDate').hidden = !auction;
     $('#fShipping').hidden = $('#oShipInc').checked;
@@ -573,6 +588,12 @@
     clearInvalid();
     $('#offerTitle').textContent = (o ? '候補を編集：' : '候補を追加：') + item.name;
     $('#oSite').value = o ? o.site : 'mercari';
+    $('#oSiteName').value = (o && o.siteName) || '';
+    $('#oTitle').value = (o && o.title) || '';
+    // これまでに入れた店の名前を、候補として出す
+    const names = new Set();
+    items.forEach((it) => it.offers.forEach((x) => { if(x.siteName) names.add(x.siteName); }));
+    $('#siteNames').innerHTML = Array.from(names).map((n) => '<option value="' + esc(n) + '"></option>').join('');
     $('#oPrice').value = o ? o.price : '';
     $('#oPriceType').value = o && o.priceType ? o.priceType : 'current';
     $('#oEndDate').value = o ? o.endDate : '';
@@ -593,6 +614,7 @@
   }
   // 入力値を読む。問題があれば、その欄を示して null
   function readForm(){
+    if($('#oSite').value === 'other' && !$('#oSiteName').value.trim()){ showErr('#oSiteName', '店の名前を入れてください'); return null; }
     const price = toInt($('#oPrice').value);
     if(!isInt(price, 1, MAX_YEN)){ showErr('#oPrice', '価格を1円以上の数字で入れてください'); return null; }
     const inc = $('#oShipInc').checked;
@@ -617,7 +639,7 @@
     let checkedAt = $('#oChecked').value;
     // 価格や送料を直して、確認日を触っていなければ、今日にする
     if(old && checkedAt === old.checkedAt && (price !== old.price || shipping !== old.shipping)) checkedAt = todayISO();
-    return sanitizeOffer({ id: editing.offerId || 'o' + Date.now(), site: $('#oSite').value, price: price, shipIncluded: inc, shipping: shipping, coupon: coupon, qty: qty,
+    return sanitizeOffer({ id: editing.offerId || 'o' + Date.now(), site: $('#oSite').value, siteName: $('#oSiteName').value, title: $('#oTitle').value, price: price, shipIncluded: inc, shipping: shipping, coupon: coupon, qty: qty,
       priceType: $('#oPriceType').value, endDate: $('#oEndDate').value, condition: $('#oCondition').value, url: url, memo: $('#oMemo').value, checkedAt: checkedAt, gone: $('#oGone').checked });
   }
   const withOffers = (itemId, fn) => items.map((x) => (x.id === itemId ? Object.assign({}, x, { offers: fn(x.offers) }) : x));
