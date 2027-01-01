@@ -871,7 +871,8 @@
   function setItems(next){
     const before = items;
     items = next;
-    if(!save()){ items = before; return false; }
+    // 保存中に別タブの内容を取り込んだときは戻さない（戻すと、次の保存で別タブの変更が消える）
+    if(!save()){ if(items === next) items = before; return false; }
     loadFailed = false; // 正常に保存できたので、「破損で空になった」状態は終わり
     return true;
   }
