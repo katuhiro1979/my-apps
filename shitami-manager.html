@@ -406,10 +406,14 @@
       schedule: L(x.schedule, sSched, 200), days: Array.from(new Set((Array.isArray(x.days) ? x.days : []).filter(isDate))).slice(0, 60), dayNames: dayNameMap(x.dayNames), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
   }
   const sSite = (x) => { const b = named(x); return b && { id: b.id, name: b.name, point: P(x.point) }; };
+  // 伝送タブの欄。順番は全案件で共通
+  const SECTIONS = [['mobile', '携帯（映像伝送）'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']];
+  const sOrder = (v) => Array.from(new Set(Array.isArray(v) ? v : [])).filter((k) => SECTIONS.some((x) => x[0] === k));
   function sanitizeState(d){
     if(!d || typeof d !== 'object' || !Array.isArray(d.cases)) throw new Error('形式が正しくありません');
     for(const k of ['templates', 'sites', 'staff']) if(d[k] !== undefined && !Array.isArray(d[k])) throw new Error('形式が正しくありません');
-    return { v: 1, cases: L(d.cases, sCase, 500), templates: L(d.templates, named, 200), sites: L(d.sites, sSite, 200), staff: L(d.staff, named, 200) };
+    const order = sOrder(d.radioOrder);
+    return Object.assign({ v: 1, cases: L(d.cases, sCase, 500), templates: L(d.templates, named, 200), sites: L(d.sites, sSite, 200), staff: L(d.staff, named, 200) }, order.length ? { radioOrder: order } : {});
   }
   // 元データにある値が、検証で変わった・落ちたか（後から足した欄が無いだけなら false）
   function differs(o, c){
@@ -847,6 +851,10 @@
     ip: (x) => [x.place || '場所未入力', x.type].filter(Boolean).join('　'),
     starlink: (x) => x.place || '場所未入力', liveu: (x) => [x.place || '場所未入力', x.model].filter(Boolean).join('　'),
     members: (x) => [x.name, x.role].filter(Boolean).join('　') };
+  // 保存に無い欄（後から足した欄など）は、後ろに続ける
+  const radioOrder = () => sOrder((state.radioOrder || []).concat(SECTIONS.map((x) => x[0])));
+  const saveOrder = (order) => setState(Object.assign({}, state, { radioOrder: order }));
+  const sectionTitle = (k) => SECTIONS.find((x) => x[0] === k)[1];
   // 持ち物は、同じカテゴリ・グループの中だけで動かす
   const sameGroup = (kind, a, b) => kind !== 'items' || ((a.category || '') === (b.category || '') && (a.group || '') === (b.group || ''));
   function neighbor(list, kind, i, step){
@@ -854,6 +862,13 @@
     return -1;
   }
   function moveRow(kind, id, step){
+    if(kind === 'section'){
+      const order = radioOrder(), i = order.indexOf(id), j = i + step;
+      if(j < 0 || j >= order.length) return;
+      order[i] = order[j]; order[j] = id;
+      saveOrder(order);
+      return;
+    }
     patchCase(view.caseId, (c) => {
       const list = c[kind].slice(), i = list.findIndex((x) => x.id === id), j = i < 0 ? -1 : neighbor(list, kind, i, step);
       if(j < 0) return c;
@@ -861,25 +876,31 @@
       return Object.assign({}, c, { [kind]: list });
     });
   }
+  const sortRow = (kind, id, g, name, canUp, canDown) => '<li class="sort-row" data-kind="' + kind + '" data-id="' + esc(id) + '" data-g="' + esc(g) + '"><span class="grip" aria-hidden="true">≡</span><span>' + esc(name) + '</span>' +
+    [[-1, '▲', '上へ', 'up', canUp], [1, '▼', '下へ', 'down', canDown]].map(([step, mark, label, key, can]) => '<button type="button" data-move="' + step + '" data-f="' + key + '-' + esc(id) + '" aria-label="' + label + ': ' + esc(name) + '"' + (can ? '' : ' disabled') + '>' + mark + '</button>').join('') + '</li>';
   function renderSort(c, tab){
-    return SORT_LISTS[tab].map(([kind, title]) => {
+    let lists = SORT_LISTS[tab], head = '';
+    if(tab === 'radio'){
+      const order = radioOrder();
+      head = '<h3>欄の順番</h3><ul>' + order.map((k, i) => sortRow('section', k, 'section', sectionTitle(k), i > 0, i < order.length - 1)).join('') + '</ul>';
+      lists = order.map((k) => [k, sectionTitle(k)]);
+    }
+    return head + lists.map(([kind, title]) => {
       const list = c[kind];
       if(!list.length) return '';
       const row = (x) => {
-        const i = list.indexOf(x), name = sortName[kind](x);
+        const i = list.indexOf(x);
         // data-g が同じ行どうしだけを、ドラッグで入れ替える
         const g = kind === 'items' ? JSON.stringify([kind, x.category || '', x.group || '']) : kind;
-        return '<li class="sort-row" data-kind="' + kind + '" data-id="' + esc(x.id) + '" data-g="' + esc(g) + '"><span class="grip" aria-hidden="true">≡</span><span>' + esc(name) + '</span>' +
-          [[-1, '▲', '上へ', 'up'], [1, '▼', '下へ', 'down']].map(([step, mark, label, key]) => '<button type="button" data-move="' + step + '" data-f="' + key + '-' + esc(x.id) + '" aria-label="' + label + ': ' + esc(name) + '"' + (neighbor(list, kind, i, step) < 0 ? ' disabled' : '') + '>' + mark + '</button>').join('') + '</li>';
+        return sortRow(kind, x.id, g, sortName[kind](x), neighbor(list, kind, i, -1) >= 0, neighbor(list, kind, i, 1) >= 0);
       };
       const rows = kind === 'items' ? groupItems(list).map((g) => g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)) : list.map(row);
       return (title ? '<h3>' + title + '</h3>' : '') + '<ul>' + rows.join('') + '</ul>';
     }).join('');
   }
-
   function tabHtml(c, k){
     if(k === 'day') return RENDER.day(c); // 当日は予定が時刻順なので、並べ替えボタンはスタッフの見出しの横に置く
-    const canSort = (SORT_LISTS[k] || []).some(([kind]) => c[kind].length > 1);
+    const canSort = k === 'radio' || (SORT_LISTS[k] || []).some(([kind]) => c[kind].length > 1);
     if(!canSort) return RENDER[k](c);
     const on = view.sort === k;
     return '<div class="sortbar"><button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button></div>' + (on ? renderSort(c, k) : RENDER[k](c));
@@ -912,6 +933,7 @@
     const kind = d.row.dataset.kind;
     const order = Array.from(d.row.parentNode.children).filter((e) => e.dataset.g === d.row.dataset.g).map((e) => e.dataset.id);
     if(order.join() === d.start) return;
+    if(kind === 'section'){ saveOrder(order); return; }
     patchCase(view.caseId, (c) => {
       const byId = new Map(c[kind].map((x) => [x.id, x])), moved = new Set(order);
       const queue = order.map((id) => byId.get(id)).filter(Boolean);
@@ -1011,10 +1033,16 @@
     return '<h3>LiveU</h3>' + (c.liveu.length ? c.liveu.map((x) => card('liveu', x.id, esc([x.place || '場所未入力', x.model].filter(Boolean).join(' / ')), judgeHtml(x.judge), [luValues(x), luLines(x) ? '回線: ' + luLines(x) : '', esc(x.memo)])).join('') : empty('まだ記録がありません')) +
       '<div class="bar"><button type="button" id="luAdd">＋ LiveU</button></div>';
   }
-  function renderRadio(c){
+  function renderMobile(c){
     return '<h3>携帯（映像伝送）</h3>' + (c.mobile.length ? c.mobile.map((m) => card('mobile', m.id, esc([m.place || '場所未入力', m.carrier].filter(Boolean).join(' / ')), judgeHtml(m.judge), [speed(m), esc(m.memo)])).join('') : empty('まだ記録がありません')) +
-      '<div class="bar"><button type="button" id="mobAdd">＋ キャリア</button></div>' + renderIp(c) + renderStarlink(c) + renderLiveu(c) +
-      '<h3>FPU</h3>' + (c.fpu.length ? c.fpu.map((f) => card('fpu', f.id, esc((f.place || '送信場所未入力') + (f.siteName ? ' → ' + f.siteName : '')), judgeHtml(f.judge), [
+      '<div class="bar"><button type="button" id="mobAdd">＋ キャリア</button></div>';
+  }
+  function renderRadio(c){
+    const draw = { mobile: renderMobile, ip: renderIp, starlink: renderStarlink, liveu: renderLiveu, fpu: renderFpu };
+    return radioOrder().map((k) => draw[k](c)).join('');
+  }
+  function renderFpu(c){
+    return '<h3>FPU</h3>' + (c.fpu.length ? c.fpu.map((f) => card('fpu', f.id, esc((f.place || '送信場所未入力') + (f.siteName ? ' → ' + f.siteName : '')), judgeHtml(f.judge), [
         esc(fpuDirection(f)), esc([f.band, f.level !== null ? '受信レベル ' + f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join('　')), esc(f.memo)])).join('') : empty('まだ記録がありません')) +
       '<div class="bar"><button type="button" id="fpuAdd">＋ FPU</button></div>';
   }
@@ -1189,17 +1217,19 @@
     // 予定は日ごとに表を分け、見出し（日付の帯）を thead に入れる。ページをまたいでも、帯が次のページに出る
     const dayTables = (c) => scheduleGroups(c).filter((g) => g.list.length).map((g) => '<table class="days' + (g.main ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
       g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
+    const radioSheet = {
+      mobile: () => '<h2>伝送（携帯）</h2>' + table(['場所', '回線', '速度', '判定', 'メモ'], c.mobile.map((m) => [m.place, m.carrier, speed(m), JUDGE[m.judge] || '', m.memo])),
+      ip: () => '<h2>伝送（IP）</h2>' + table(['場所', '回線', '速度', '遅延・損失・固定IP', '判定', 'メモ'], c.ip.map((x) => [x.place, [x.type, x.line].filter(Boolean).join(' / '), speed(x), ipQuality(x), JUDGE[x.judge] || '', x.memo])),
+      starlink: () => '<h2>伝送（Starlink）</h2>' + table(['場所', '速度', '遅延・損失・視界', '判定', 'メモ'], c.starlink.map((x) => [x.place, speed(x), slQuality(x), JUDGE[x.judge] || '', x.memo])),
+      liveu: () => '<h2>伝送（LiveU）</h2>' + table(['場所', '機種', '使う回線', 'ビットレート・遅延', '判定', 'メモ'], c.liveu.map((x) => [x.place, x.model, luLines(x), luValues(x), JUDGE[x.judge] || '', x.memo])),
+      fpu: () => '<h2>伝送（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
+        [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) };
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
       '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
       '<h2>持ち物</h2>' + itemTable(c.items) +
-      '<h2>伝送（携帯）</h2>' + table(['場所', '回線', '速度', '判定', 'メモ'], c.mobile.map((m) => [m.place, m.carrier, speed(m), JUDGE[m.judge] || '', m.memo])) +
-      '<h2>伝送（IP）</h2>' + table(['場所', '回線', '速度', '遅延・損失・固定IP', '判定', 'メモ'], c.ip.map((x) => [x.place, [x.type, x.line].filter(Boolean).join(' / '), speed(x), ipQuality(x), JUDGE[x.judge] || '', x.memo])) +
-      '<h2>伝送（Starlink）</h2>' + table(['場所', '速度', '遅延・損失・視界', '判定', 'メモ'], c.starlink.map((x) => [x.place, speed(x), slQuality(x), JUDGE[x.judge] || '', x.memo])) +
-      '<h2>伝送（LiveU）</h2>' + table(['場所', '機種', '使う回線', 'ビットレート・遅延', '判定', 'メモ'], c.liveu.map((x) => [x.place, x.model, luLines(x), luValues(x), JUDGE[x.judge] || '', x.memo])) +
-      '<h2>伝送（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
-        [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) +
+      radioOrder().map((k) => radioSheet[k]()).join('') +
       '<h2>距離</h2>' + table(['経路', '地図（高低差なし）', '実測', '必要な長さ', 'メモ'], c.routes.map((r) => [r.name, r.points.length > 1 ? routeLength(r.points) + ' m' : '', r.measured !== null ? r.measured + ' m' : '', neededText(r), r.memo])) +
       '<h2>予定</h2>' + dayTables(c) +
       '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role]));
