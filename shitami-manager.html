@@ -188,6 +188,13 @@
     #printArea thead{ display:table-header-group; }
     #printArea tr{ break-inside:avoid; }
   }
+  .pair{ display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+  .pair .field{ min-width:0; } .pair input{ width:100%; min-width:0; }
+  li.cat, div.cat{ list-style:none; font-weight:700; margin:12px 0 2px; overflow-wrap:anywhere; }
+  li.grp, div.grp{ list-style:none; color:var(--ink-soft); margin:6px 0 2px 8px; overflow-wrap:anywhere; }
+  .sheet tr.cat td, .sheet tr.grp td{ font-weight:700; break-after:avoid; }
+  .sheet tr.cat td{ background:#eee; }
+  #pg-items li.cat, #pg-items li.grp{ background:none; border:0; box-shadow:none; padding:0; min-height:0; display:block; }
 </style>
 </head>
 <body>
@@ -344,7 +351,7 @@
   }
   const ID = (x) => String(x.id || newId());
   const named = (x) => { const name = S(x.name, 100); return name ? { id: ID(x), name: name } : null; };
-  const sItem = (x) => { const b = named(x); return b && { id: b.id, name: b.name, done: !!x.done }; };
+  const sItem = (x) => { const b = named(x); if(!b) return b; const o = { id: b.id, name: b.name, done: !!x.done }; if(S(x.category, 20)){ o.category = S(x.category, 20); if(S(x.group, 20)) o.group = S(x.group, 20); } return o; };
   const sMobile = (x) => ({ id: ID(x), place: S(x.place, 100), carrier: oneOf(x.carrier, CARRIERS), up: N(x.up, 0, 100000), down: N(x.down, 0, 100000), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) });
   const sFpu = (x) => ({ id: ID(x), place: S(x.place, 100), point: P(x.point), siteId: S(x.siteId, 60), siteName: S(x.siteName, 100), sitePoint: P(x.sitePoint), band: S(x.band, 100), level: N(x.level, -200, 200), sight: oneOf(x.sight, SIGHT), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) });
   const sPair = (p) => Array.isArray(p) && P({ lat: p[0], lng: p[1] }) ? [p[0], p[1]] : null;
@@ -528,6 +535,8 @@
       if(f.type === 'select') input = '<select id="' + id + '">' + f.options.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
       else if(f.type === 'textarea') input = '<textarea id="' + id + '" rows="3" maxlength="500">' + esc(val) + '</textarea>';
       else input = '<input id="' + id + '" type="' + (f.type || 'text') + '" value="' + esc(val) + '" maxlength="100" autocomplete="off"' + (f.numeric ? ' inputmode="decimal"' : '') + '>';
+      // pair を付けた2項目は横に並べる
+      if(f.pair) return (f.pair === 'start' ? '<div class="pair">' : '') + '<label class="field"><span>' + esc(f.label) + '</span>' + input + '</label>' + (f.pair === 'end' ? '</div>' : '');
       return '<label class="field"><span>' + esc(f.label) + '</span>' + input + '</label>' +
         (f.mapPick ? '<div class="bar"><button type="button" data-pick="' + id + '">地図で選ぶ</button></div>' : '');
     }).join('');
@@ -611,7 +620,7 @@
     const c = curCase(); if(!c) return;
     const re = (list) => list.map((x) => Object.assign({}, x, { id: newId() }));
     const seed = Object.assign({}, c, { id: newId(), name: /（コピー）$/.test(c.name) ? c.name : c.name + '（コピー）', date: '',
-      items: c.items.map((i) => ({ id: newId(), name: i.name, done: false })), mobile: [], fpu: [],
+      items: c.items.map((i) => Object.assign({}, i, { id: newId(), done: false })), mobile: [], fpu: [],
       routes: re(c.routes), schedule: re(c.schedule), members: re(c.members) });
     addCase('案件をコピー', seed);
   }
@@ -639,11 +648,31 @@
       dd('会場の地点', pointText(c.point)) + dd('中継車の駐車位置', c.parking) + dd('電源', c.power) + dd('搬入経路', c.access) + dd('メモ', c.memo) + '</dl></div>' +
       '<div class="bar"><button type="button" class="primary" id="infoEdit">編集</button><button type="button" id="caseCopy">コピー</button><button type="button" class="danger" id="caseDel">ゴミ箱へ</button></div>';
   }
+  // 分類ごとに並べ、見出し（cat・grp）をはさむ。順番は最初に出てきた順で、分類の無いものは「その他」として最後。
+  // どれにも分類が無ければ、見出しは出さない
+  function groupItems(items){
+    if(!items.some((i) => i.category)) return items.map((i) => ({ item: i }));
+    const cats = new Map();
+    items.forEach((i) => {
+      const c = i.category || '', g = i.group || '';
+      if(!cats.has(c)) cats.set(c, new Map([['', []]]));
+      if(!cats.get(c).has(g)) cats.get(c).set(g, []);
+      cats.get(c).get(g).push(i);
+    });
+    const out = [];
+    Array.from(cats.keys()).sort((a, b) => !a - !b).forEach((c) => {
+      out.push({ cat: c || 'その他' });
+      cats.get(c).forEach((list, g) => { if(g) out.push({ grp: g }); list.forEach((i) => out.push({ item: i })); });
+    });
+    return out;
+  }
   function renderItems(c){
     const done = c.items.filter((i) => i.done).length;
-    return (c.items.length ? '<p>' + done + '/' + c.items.length + ' 準備</p><ul>' + c.items.map((i) =>
+    const row = (i) =>
       '<li class="item-row' + (i.done ? ' done' : '') + '" data-id="' + esc(i.id) + '"><label class="chk"><input type="checkbox" data-f="item-' + esc(i.id) + '"' + (i.done ? ' checked' : '') + ' aria-label="準備: ' + esc(i.name) + '"></label>' +
-      '<button type="button" class="item-name" data-f="name-' + esc(i.id) + '">' + esc(i.name) + '</button></li>').join('') + '</ul>' : empty('まだ持ち物がありません')) +
+      '<button type="button" class="item-name" data-f="name-' + esc(i.id) + '">' + esc(i.name) + '</button></li>';
+    return (c.items.length ? '<p>' + done + '/' + c.items.length + ' 準備</p><ul>' + groupItems(c.items).map((g) =>
+      g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)).join('') + '</ul>' : empty('まだ持ち物がありません')) +
       '<div class="bar"><button type="button" class="primary" id="tplAdd">定番から追加</button><button type="button" id="itemAdd">＋ 追加</button><button type="button" id="kizaiAdd">機材リストから追加</button><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
   }
   // 定番を案件へ足す。同じ名前があるものは足さない
@@ -664,14 +693,22 @@
     const text = (v) => (typeof v === 'string' ? v.trim().slice(0, 100) : '');
     try{
       const d = JSON.parse(localStorage.getItem('kizai-data-v1'));
-      const equip = new Map(arr(d && d.equipment).filter((e) => !e.deleted).map((e) => [e.id, text(e.name)]));
+      const equip = new Map(arr(d && d.equipment).filter((e) => !e.deleted).map((e) => [e.id, e]));
+      // 機材リストのカテゴリ・グループの順（一覧に無いものは後ろ。分類なしは最後）
+      const cats = (Array.isArray(d && d.categories) ? d.categories : []).map(text), groups = arr(d && d.groups).map((g) => text(g.category) + '\n' + text(g.name));
+      const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? list.length : i; };
+      const order = (a, b) => (!a.category - !b.category) || rank(cats, a.category) - rank(cats, b.category) || a.category.localeCompare(b.category) ||
+        (!!a.group - !!b.group) || rank(groups, a.category + '\n' + a.group) - rank(groups, b.category + '\n' + b.group) || a.group.localeCompare(b.group);
       return arr(d && d.projects).filter((p) => !p.deleted && text(p.name)).map((p, i) => {
         const sum = new Map(); // 同じ機材が複数の行にあるときは、数量を足す
         arr(p.lines).forEach((l) => {
-          const name = equip.get(l.equipId) || text(l.nameSnap);
-          if(name) sum.set(name, Math.min(9999, (sum.get(name) || 0) + Math.max(1, Math.floor(Number(l.qty)) || 1)));
+          const e = equip.get(l.equipId) || {}, name = text(e.name) || text(l.nameSnap);
+          if(!name) return;
+          const category = text(e.category).slice(0, 20), line = sum.get(name) || { name: name, qty: 0, category: category, group: category ? text(e.group).slice(0, 20) : '' };
+          line.qty = Math.min(9999, line.qty + Math.max(1, Math.floor(Number(l.qty)) || 1));
+          sum.set(name, line);
         });
-        return { id: String(p.id || i), name: text(p.name), date: text(p.date), lines: Array.from(sum, ([name, qty]) => ({ name: name, qty: qty })) };
+        return { id: String(p.id || i), name: text(p.name), date: text(p.date), lines: Array.from(sum.values()).sort(order) };
       }).sort((a, b) => b.date.localeCompare(a.date));
     }catch(e){ return []; }
   }
@@ -679,10 +716,12 @@
     const c = state.cases.find((x) => x.id === kizai.caseId);
     const have = new Set((c ? c.items : []).map((i) => baseName(i.name)));
     const p = kizai.projects.find((x) => x.id === $('#kizaiProj').value);
-    $('#kizaiList').innerHTML = p.lines.length ? p.lines.map((l, i) => {
+    const boxes = (l, i) => {
       const used = have.has(l.name);
       return '<label style="display:flex;gap:8px;align-items:center;min-height:44px;overflow-wrap:anywhere"><input type="checkbox" value="' + i + '"' + (used ? ' disabled' : ' checked') + ' style="flex:none;width:22px;height:22px"><span>' + esc(l.name) + ' ×' + l.qty + (used ? '（追加済み）' : '') + '</span></label>';
-    }).join('') : empty('この案件には機材がありません');
+    };
+    $('#kizaiList').innerHTML = p.lines.length ? groupItems(p.lines).map((g) =>
+      g.cat !== undefined ? '<div class="cat">■ ' + esc(g.cat) + '</div>' : g.grp !== undefined ? '<div class="grp">' + esc(g.grp) + '</div>' : boxes(g.item, p.lines.indexOf(g.item))).join('') : empty('この案件には機材がありません');
   }
   function openKizai(){
     const c = curCase(); if(!c) return;
@@ -705,7 +744,7 @@
     const have = new Set(c.items.map((i) => baseName(i.name)));
     const picked = Array.from($('#kizaiList').querySelectorAll('input:checked'), (b) => p.lines[Number(b.value)]).filter((l) => !have.has(l.name));
     if(!picked.length){ $('#kizaiErr').textContent = '追加する機材を選んでください。'; return; }
-    const add = picked.slice(0, Math.max(0, 200 - c.items.length)).map((l) => sItem({ id: newId(), name: l.name + ' ×' + l.qty, done: false }));
+    const add = picked.slice(0, Math.max(0, 200 - c.items.length)).map((l) => sItem({ id: newId(), name: l.name + ' ×' + l.qty, done: false, category: l.category, group: l.group }));
     const msg = add.length + '件を追加しました' + (add.length < picked.length ? '。持ち物は200件までのため、残りは追加していません' : '');
     $('#kizaiDlg').close();
     if(add.length) changeCase(c.id, (x) => Object.assign({}, x, { items: x.items.concat(add) }), msg);
@@ -799,8 +838,11 @@
         esc(fpuDirection(f)), esc([f.band, f.level !== null ? '受信レベル ' + f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join('　')), esc(f.memo)])).join('') : empty('まだ記録がありません')) +
       '<div class="bar"><button type="button" id="fpuAdd">＋ FPUの記録</button></div>';
   }
+  // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
+  function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
+  const routeName = (v) => (v.from.trim() ? v.from.trim() + '→' + v.to.trim() : v.to.trim());
   function renderDist(c){
-    return (c.routes.length ? c.routes.map((r) => '<div class="card" data-kind="routes" data-id="' + esc(r.id) + '"><div class="ttl">' + esc(r.name || '経路') + '</div>' +
+    return (c.routes.length ? c.routes.map((r) => '<div class="card" data-kind="routes" data-id="' + esc(r.id) + '"><div class="ttl">' + esc(r.name.replace('→', ' → ') || '経路') + '</div>' +
       '<div class="soft">' + (r.points.length > 1 ? '地図上の距離（高低差を含まない） ' + routeLength(r.points) + ' m' : '地図: まだなぞっていません') + '</div>' +
       '<div class="soft">' + (r.measured !== null ? '実測 ' + r.measured + ' m' : '実測: 未入力') + (r.extra ? '　足す長さ ' + r.extra + ' m' : '') + '</div>' +
       '<div>必要な長さ <span class="big">' + neededText(r) + '</span></div>' + (r.memo ? '<div class="soft pre">' + esc(r.memo) + '</div>' : '') +
@@ -843,10 +885,11 @@
       return sFpu(Object.assign({}, r, v, copied, { point: parsePoint(v.point), level: toNumber(v.level, true) }));
     } };
   SPECS.routes = { title: '経路', blank: () => sRoute({ id: newId() }),
-    fields: (r) => [{ key: 'name', label: '経路の名前（例: 中継車→カメラ1）', value: r.name }, { key: 'measured', label: '実測値（m）', value: r.measured, numeric: true },
+    fields: (r) => [{ key: 'from', label: '出発（A地点）', value: routeEnds(r.name)[0], pair: 'start' }, { key: 'to', label: '到着（B地点）', value: routeEnds(r.name)[1], pair: 'end' }, { key: 'measured', label: '実測値（m）', value: r.measured, numeric: true },
       { key: 'extra', label: '足す長さ（建物内・階段・余長、m）', value: r.extra || '', numeric: true }, { key: 'memo', label: 'メモ', type: 'textarea', value: r.memo }],
-    validate: (v) => need(v, 'name', '経路の名前') || badNum(v, 'measured', '実測値', false, 1000000) || badNum(v, 'extra', '足す長さ', false, 1000000),
-    fromForm: (r, v) => sRoute(Object.assign({}, r, v, { measured: toNumber(v.measured), extra: toNumber(v.extra) })) };
+    validate: (v) => (!v.from.trim() && !v.to.trim() ? ['from', '出発か到着の、どちらかを入力してください。'] : null) ||
+      (routeName(v).length > 100 ? ['to', '出発と到着は、合わせて99字までにしてください。'] : null) || badNum(v, 'measured', '実測値', false, 1000000) || badNum(v, 'extra', '足す長さ', false, 1000000),
+    fromForm: (r, v) => sRoute(Object.assign({}, r, v, { name: routeName(v), measured: toNumber(v.measured), extra: toNumber(v.extra) })) };
   SPECS.schedule = { title: '予定', blank: () => sSched({ id: newId() }),
     fields: (r) => [{ key: 'day', label: '日', type: 'select', value: r.day, options: [['main', '当日'], ['prep', '前日']] }, { key: 'time', label: '時刻', type: 'time', value: r.time },
       { key: 'content', label: '内容', value: r.content }, { key: 'memo', label: 'メモ', type: 'textarea', value: r.memo }],
@@ -875,10 +918,13 @@
   function buildSheet(c){
     const table = (heads, rows) => (rows.length ? '<table><thead><tr>' + heads.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
+    const itemTable = (items) => (items.length ? '<table><thead><tr><th>準備</th><th>名前</th></tr></thead><tbody>' + groupItems(items).map((g) =>
+      g.item ? '<tr><td>' + (g.item.done ? '✓' : '□') + '</td><td>' + esc(g.item.name) + '</td></tr>' :
+        '<tr class="' + (g.cat !== undefined ? 'cat' : 'grp') + '"><td colspan="2">' + esc(g.cat !== undefined ? '■ ' + g.cat : '　' + g.grp) + '</td></tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
-      '<h2>持ち物</h2>' + table(['準備', '名前'], c.items.map((i) => [i.done ? '✓' : '□', i.name])) +
+      '<h2>持ち物</h2>' + itemTable(c.items) +
       '<h2>電波（携帯）</h2>' + table(['場所', '回線', '速度', '判定', 'メモ'], c.mobile.map((m) => [m.place, m.carrier, speed(m), JUDGE[m.judge] || '', m.memo])) +
       '<h2>電波（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
         [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) +
@@ -920,11 +966,13 @@
         table.tBodies[0].append(row);
         if(!full() || page.children.length === 1 && table.tBodies[0].rows.length === 1) return;
         row.remove();
+        const carry = []; // 直前の分類の見出し行
+        for(let last = table.tBodies[0].rows; last.length && last[last.length - 1].className; ){ const h = last[last.length - 1]; carry.unshift(h); h.remove(); }
         const moveHead = !table.tBodies[0].rows.length && head && head.parentNode === page ? head : null;
         if(!table.tBodies[0].rows.length) table.remove();
         page = newPage();
         if(moveHead) page.append(moveHead);
-        table = newTable(); table.tBodies[0].append(row);
+        table = newTable(); table.tBodies[0].append(...carry, row);
       });
       head = null;
     });
