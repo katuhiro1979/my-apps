@@ -205,7 +205,7 @@
   @media (min-width:640px){ .stats{ grid-template-columns:1fr 1fr 1fr 2fr; align-items:start; } }
   .check-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:0; background:none; padding:6px 8px; overflow-wrap:anywhere; }
   .check-name > span{ max-width:100%; } li.done .check-title{ color:var(--ink-soft); text-decoration:line-through; }
-  @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 0; min-width:0; padding:0 2px; font-size:.8125rem; } }
+  @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 auto; min-width:0; padding:0 2px; font-size:min(.8125rem, 3.7vw); } }
   .sortbar{ display:flex; justify-content:flex-end; margin-bottom:6px; }
   .sort-row{ display:flex; align-items:center; gap:6px; padding:6px 8px; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); }
   .sort-row > span:not(.grip){ flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -258,7 +258,7 @@
     <h2 id="caseTitle"></h2>
     <div class="soft" id="caseSub"></div>
     <div class="tabs" role="group" aria-label="表示する内容">
-      <button type="button" data-tab="info">概要</button><button type="button" data-tab="check">確認</button><button type="button" data-tab="items">持ち物</button><button type="button" data-tab="radio">伝送</button><button type="button" data-tab="dist">距離</button><button type="button" data-tab="day">当日</button>
+      <button type="button" data-tab="info">概要</button><button type="button" data-tab="check">確認</button><button type="button" data-tab="items">持ち物</button><button type="button" data-tab="radio">伝送</button><button type="button" data-tab="dist">距離</button><button type="button" data-tab="day">スケジュール</button>
     </div>
     <div id="pg-info"></div><div id="pg-check"></div><div id="pg-items"></div><div id="pg-radio"></div><div id="pg-dist"></div><div id="pg-day"></div>
   </section>
@@ -393,7 +393,7 @@
     return { id: ID(x), name: name, date: isDate(x.date) ? x.date : '', hasPrep: !!x.hasPrep, venue: S(x.venue, 100), address: S(x.address, 100),
       parking: S(x.parking, 100), power: S(x.power, 100), access: S(x.access, 500), memo: S(x.memo, 500), point: P(x.point),
       items: L(x.items, sItem, 200), mobile: L(x.mobile, sMobile, 200), fpu: L(x.fpu, sFpu, 200), ip: L(x.ip, sIp, 200), routes: L(x.routes, sRoute, 200),
-      schedule: L(x.schedule, sSched, 200), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
+      schedule: L(x.schedule, sSched, 200), days: Array.from(new Set((Array.isArray(x.days) ? x.days : []).filter(isDate))).slice(0, 60), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
   }
   const sSite = (x) => { const b = named(x); return b && { id: b.id, name: b.name, point: P(x.point) }; };
   function sanitizeState(d){
@@ -654,7 +654,7 @@
     const re = (list) => list.map((x) => Object.assign({}, x, { id: newId() }));
     const seed = Object.assign({}, c, { id: newId(), name: /（コピー）$/.test(c.name) ? c.name : c.name + '（コピー）', date: '',
       items: c.items.map((i) => Object.assign({}, i, { id: newId(), done: false })), mobile: [], fpu: [], ip: [],
-      routes: re(c.routes), schedule: re(c.schedule).map((x) => { delete x.date; return x; }), members: re(c.members),
+      routes: re(c.routes), schedule: re(c.schedule).map((x) => { delete x.date; return x; }), days: [], members: re(c.members),
       checks: re(c.checks).map((x) => Object.assign(x, { answer: '', done: false })) });
     addCase('案件をコピー', seed);
   }
@@ -1020,20 +1020,32 @@
   // 日付順のまとまり。日付の無いもの（中継日が未定）は、最後に「前日」「当日」で分ける
   function scheduleGroups(c){
     const map = new Map();
+    const noteOf = (date) => (!date || !c.date ? '' : date === c.date ? ' 中継日' : date === addDays(c.date, -1) ? ' 前日' : '');
+    // 予定の無い日（「日を追加」で作った日）も、見出しを出す
+    (c.days || []).forEach((date) => map.set(date, { date: date, label: mmdd(date) + '（' + weekday(date) + '）' + noteOf(date), list: [] }));
     c.schedule.forEach((x) => {
       const date = schedDate(c, x), key = date || (x.day === 'prep' ? '~0' : '~1');
       if(!map.has(key)){
-        const note = !date || !c.date ? '' : date === c.date ? ' 中継日' : date === addDays(c.date, -1) ? ' 前日' : '';
-        map.set(key, { label: date ? mmdd(date) + '（' + weekday(date) + '）' + note : (x.day === 'prep' ? '前日' : '当日'), list: [] });
+        map.set(key, { date: date, label: date ? mmdd(date) + '（' + weekday(date) + '）' + noteOf(date) : (x.day === 'prep' ? '前日' : '当日'), list: [] });
       }
       map.get(key).list.push(x);
     });
-    return Array.from(map.keys()).sort().map((k) => ({ label: map.get(k).label, list: map.get(k).list.sort(byTime) }));
+    return Array.from(map.keys()).sort().map((k) => ({ date: map.get(k).date, label: map.get(k).label, list: map.get(k).list.sort(byTime) }));
+  }
+  // 予定より先に、日の見出しだけを作る
+  function addDay(){
+    const c = curCase(); if(!c) return;
+    const used = scheduleGroups(c).map((g) => g.date).filter(Boolean);
+    openForm({ title: '日を追加', fields: [{ key: 'date', label: '日付', type: 'date', value: used.length ? addDays(used[used.length - 1], 1) : c.date }],
+      alive: () => state.cases.some((x) => x.id === c.id && !x.deleted),
+      validate: (v) => (!v.date ? ['date', '日付を選んでください。'] : scheduleGroups(curCase()).some((g) => g.date === v.date) ? ['date', 'その日はもうあります。'] : null),
+      onSave: (v) => patchCase(c.id, (x) => Object.assign({}, x, { days: x.days.concat(v.date) })) });
   }
   function renderDay(c){
     const groups = scheduleGroups(c);
-    return (groups.length ? groups.map((g) => '<h3>' + g.label + '</h3>' + g.list.map((x) => card('schedule', x.id, esc((x.time || '時刻未定') + '　' + x.content), '', [esc(x.memo)])).join('')).join('') : empty('予定はありません')) +
-      '<div class="bar"><button type="button" class="primary" id="schedAdd">＋ 予定を追加</button></div>' + staffHtml(c);
+    return (groups.length ? groups.map((g) => '<h3>' + g.label + '</h3>' + (g.list.length ? g.list.map((x) => card('schedule', x.id, esc((x.time || '時刻未定') + '　' + x.content), '', [esc(x.memo)])).join('') :
+      empty('まだ予定はありません') + '<div class="bar"><button type="button" data-dayadd="' + g.date + '">この日に予定を追加</button><button type="button" data-daydel="' + g.date + '">この日を削除</button></div>')).join('') : empty('予定はありません')) +
+      '<div class="bar"><button type="button" class="primary" id="schedAdd">＋ 予定を追加</button><button type="button" id="dayAdd">＋ 日を追加</button></div>' + staffHtml(c);
   }
   function staffHtml(c){
     const canSort = c.members.length > 1, on = canSort && view.sort === 'day';
@@ -1127,7 +1139,7 @@
       g.item ? '<tr><td>' + (g.item.done ? '✓' : '□') + '</td><td>' + esc(g.item.name) + '</td></tr>' :
         '<tr class="' + (g.cat !== undefined ? 'cat' : 'grp') + '"><td colspan="2">' + esc(g.cat !== undefined ? '■ ' + g.cat : '　' + g.grp) + '</td></tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
     // 予定は日ごとに表を分け、見出し（日付の帯）を thead に入れる。ページをまたいでも、帯が次のページに出る
-    const dayTables = (c) => scheduleGroups(c).map((g) => '<table class="days' + (g.label.endsWith('中継日') || g.label === '当日' ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
+    const dayTables = (c) => scheduleGroups(c).filter((g) => g.list.length).map((g) => '<table class="days' + (g.label.endsWith('中継日') || g.label === '当日' ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
       g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
@@ -1436,12 +1448,14 @@
     itemAdd: () => editRow('items', null, SPECS.items), tplAdd: () => addFromTemplates(view.caseId), kizaiAdd: openKizai,
     mobAdd: () => editRow('mobile', null, SPECS.mobile), ipAdd: () => editRow('ip', null, SPECS.ip), fpuAdd: () => editRow('fpu', null, SPECS.fpu), routeAdd: () => editRow('routes', null, SPECS.routes),
     checkAdd: () => editRow('checks', null, SPECS.checks),
-    schedAdd: () => editRow('schedule', null, SPECS.schedule), memberAdd: () => editRow('members', null, SPECS.members) };
+    schedAdd: () => editRow('schedule', null, SPECS.schedule), dayAdd: addDay, memberAdd: () => editRow('members', null, SPECS.members) };
   $('#pgCase').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if(!b) return;
     if(ACTIONS[b.id]){ ACTIONS[b.id](); return; }
     if(b.id === 'sortBtn'){ view.sort = view.sort === view.tab ? '' : view.tab; render(); return; }
     if(b.dataset.move){ const r = b.closest('.sort-row'); moveRow(r.dataset.kind, r.dataset.id, Number(b.dataset.move)); return; }
+    if(b.dataset.dayadd){ editRow('schedule', null, SPECS.schedule, { date: b.dataset.dayadd }); return; }
+    if(b.dataset.daydel){ changeCase(view.caseId, (x) => Object.assign({}, x, { days: x.days.filter((d) => d !== b.dataset.daydel) }), '削除しました'); return; }
     const item = b.closest('.item-row');
     if(item && b.classList.contains('item-name')) editRow('items', item.dataset.id, SPECS.items);
     const row = b.closest('[data-kind]');
