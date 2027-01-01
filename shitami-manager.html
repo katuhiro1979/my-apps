@@ -198,6 +198,11 @@
   #prevSizes{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0 0 8px; }
   #prevSizes button{ flex:1 1 52px; min-height:44px; padding-left:4px; padding-right:4px; }
   #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  #editDlg .dfoot{ flex-wrap:wrap; }
+  body.wide main{ max-width:max(var(--maxw), 960px); }
+  .stats{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:6px; }
+  .stats > div{ min-width:0; overflow-wrap:anywhere; } .stats span.soft{ display:block; font-size:.875rem; }
+  @media (min-width:640px){ .stats{ grid-template-columns:1fr 1fr 1fr 2fr; align-items:start; } }
 </style>
 </head>
 <body>
@@ -253,7 +258,7 @@
     <h2 id="editTitle" tabindex="-1"></h2>
     <div id="fields"></div>
     <p class="err" id="fErr" role="alert"></p>
-    <div class="dfoot"><button type="button" class="danger" id="fDel">削除</button><button type="button" id="fCancel">キャンセル</button><button type="submit" class="primary" id="fSave">保存</button></div>
+    <div class="dfoot"><button type="button" class="danger" id="fDel">削除</button><button type="button" id="fCancel">キャンセル</button><button type="button" id="fNext">保存して次へ</button><button type="submit" class="primary" id="fSave">保存</button></div>
   </form>
 </dialog>
 
@@ -360,7 +365,7 @@
   const sFpu = (x) => ({ id: ID(x), place: S(x.place, 100), point: P(x.point), siteId: S(x.siteId, 60), siteName: S(x.siteName, 100), sitePoint: P(x.sitePoint), band: S(x.band, 100), level: N(x.level, -200, 200), sight: oneOf(x.sight, SIGHT), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) });
   const sPair = (p) => Array.isArray(p) && P({ lat: p[0], lng: p[1] }) ? [p[0], p[1]] : null;
   const sRoute = (x) => ({ id: ID(x), name: S(x.name, 100), points: Array.isArray(x.points) ? x.points.map(sPair).filter(Boolean).slice(0, 200) : [], measured: N(x.measured, 0, 1000000), extra: N(x.extra, 0, 1000000) || 0, memo: S(x.memo, 500) });
-  const sSched = (x) => ({ id: ID(x), day: x.day === 'prep' ? 'prep' : 'main', time: isTime(x.time) ? x.time : '', content: S(x.content, 100), memo: S(x.memo, 500) });
+  const sSched = (x) => Object.assign({ id: ID(x), day: x.day === 'prep' ? 'prep' : 'main', time: isTime(x.time) ? x.time : '', content: S(x.content, 100), memo: S(x.memo, 500) }, isDate(x.date) ? { date: x.date } : {});
   const sMember = (x) => ({ id: ID(x), staffId: S(x.staffId, 60), name: S(x.name, 100), role: S(x.role, 100) });
   function sCase(x){
     const name = S(x.name, 100);
@@ -548,6 +553,7 @@
     $('#editTitle').textContent = opt.title;
     $('#fErr').textContent = '';
     $('#fDel').hidden = !opt.onDelete;
+    $('#fNext').hidden = !opt.next;
     form = { fields: opt.fields, opt: opt, orig: '', base: opt.current ? JSON.stringify(opt.current()) : null };
     form.orig = JSON.stringify(readForm());
     $('#editDlg').showModal();
@@ -561,9 +567,12 @@
   $('#fCancel').addEventListener('click', askClose);
   $('#editDlg').addEventListener('cancel', (e) => { e.preventDefault(); askClose(); });
   $('#fDel').addEventListener('click', () => { const fn = form.opt.onDelete; closeForm(); fn(); });
-  let committing = false;
+  let committing = false, goNext = false;
+  // Enter キーは「保存」のまま。「保存して次へ」は、押した印を付けて同じ保存を通す
+  $('#fNext').addEventListener('click', () => { if(committing) return; goNext = true; $('#editForm').requestSubmit($('#fSave')); });
   $('#editForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const more = goNext; goNext = false;
     if(committing || !form) return;
     committing = true;
     try{
@@ -582,7 +591,7 @@
         if(JSON.stringify(now) !== f.base && !(await askConfirm('編集中に、別の画面や端末で更新されました。上書きしますか？', '上書きする', '入力に戻る'))) return;
       }
       $('#noticeMsg').textContent = '';
-      if(f.opt.onSave(v) !== false) closeForm();
+      if(f.opt.onSave(v) !== false){ closeForm(); if(more && f.opt.next) f.opt.next(v); }
       else $('#fErr').textContent = $('#noticeMsg').textContent || '保存できませんでした。入力は残っています。';
     }finally{ committing = false; }
   });
@@ -625,7 +634,7 @@
     const re = (list) => list.map((x) => Object.assign({}, x, { id: newId() }));
     const seed = Object.assign({}, c, { id: newId(), name: /（コピー）$/.test(c.name) ? c.name : c.name + '（コピー）', date: '',
       items: c.items.map((i) => Object.assign({}, i, { id: newId(), done: false })), mobile: [], fpu: [],
-      routes: re(c.routes), schedule: re(c.schedule), members: re(c.members) });
+      routes: re(c.routes), schedule: re(c.schedule).map((x) => { delete x.date; return x; }), members: re(c.members) });
     addCase('案件をコピー', seed);
   }
   function deleteCase(){
@@ -756,16 +765,22 @@
   });
 
   // 案件の中の一覧（持ち物・電波・経路・予定・スタッフ）の追加と編集
-  function editRow(kind, id, spec){
+  function editRow(kind, id, spec, keep){
     const c = curCase(); if(!c) return;
     const find = () => { const x = curCase(); return x ? x[kind].find((r) => r.id === id) || null : null; };
     const old = id ? find() : null;
     // 上限を超えた分は、開き直すと消えるため、追加の前に止める
     if(!id && c[kind].length >= 200){ toast('1つの一覧は200件までです。', null, true); return; }
-    const row = old || spec.blank();
+    const row = old || Object.assign(spec.blank(), keep);
     openForm({ title: spec.title + (old ? 'を編集' : 'を追加'), fields: spec.fields(row), validate: spec.validate,
       current: old ? find : null,
       alive: () => state.cases.some((x) => x.id === c.id && !x.deleted),
+      next: !old && spec.next ? (v) => {
+        const carry = {};
+        spec.next.forEach((k) => { if(v[k]) carry[k] = v[k]; });
+        editRow(kind, null, spec, carry);
+        toast('追加しました');
+      } : null,
       onSave: (v) => {
         const next = spec.fromForm(row, v);
         const ok = patchCase(c.id, (x) => Object.assign({}, x, { [kind]: old ? x[kind].map((r) => (r.id === id ? next : r)) : x[kind].concat(next) }));
@@ -785,6 +800,7 @@
     const c = view.page === 'case' ? curCase() : null;
     if(!c) view.page = 'list';
     document.body.classList.toggle('has-print', !!c);
+    document.body.classList.toggle('wide', !!c && view.tab === 'dist');
     $('#pgList').hidden = !!c; $('#pgCase').hidden = !c;
     if(!c) renderList();
     else{
@@ -842,22 +858,46 @@
         esc(fpuDirection(f)), esc([f.band, f.level !== null ? '受信レベル ' + f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join('　')), esc(f.memo)])).join('') : empty('まだ記録がありません')) +
       '<div class="bar"><button type="button" id="fpuAdd">＋ FPUの記録</button></div>';
   }
+  // 線・足す長さ・メモを引き継いで、追加の画面を開く（実測値は別の区間で誤りのもとになるので空）
+  function copyRoute(id){
+    const c = curCase(), r = c && c.routes.find((x) => x.id === id);
+    if(r) editRow('routes', null, SPECS.routes, { name: r.name, points: r.points.map((p) => p.slice()), extra: r.extra, memo: r.memo });
+  }
   // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
   function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
   const routeName = (v) => (v.from.trim() ? v.from.trim() + '→' + v.to.trim() : v.to.trim());
   function renderDist(c){
     return (c.routes.length ? c.routes.map((r) => '<div class="card" data-kind="routes" data-id="' + esc(r.id) + '"><div class="ttl">' + esc(r.name.replace('→', ' → ') || '経路') + '</div>' +
-      '<div class="soft">' + (r.points.length > 1 ? '地図上の距離（高低差を含まない） ' + routeLength(r.points) + ' m' : '地図: まだなぞっていません') + '</div>' +
-      '<div class="soft">' + (r.measured !== null ? '実測 ' + r.measured + ' m' : '実測: 未入力') + (r.extra ? '　足す長さ ' + r.extra + ' m' : '') + '</div>' +
-      '<div>必要な長さ <span class="big">' + neededText(r) + '</span></div>' + (r.memo ? '<div class="soft pre">' + esc(r.memo) + '</div>' : '') +
-      '<div class="acts"><button type="button" data-map data-f="map-' + esc(r.id) + '">地図でなぞる</button><button type="button" data-edit data-f="edit-' + esc(r.id) + '">実測値・編集</button></div></div>').join('') : empty('まだ経路がありません')) +
+      '<div class="stats">' + [['地図（高低差なし）', r.points.length > 1 ? routeLength(r.points) + ' m' : '未なぞり'], ['実測', r.measured !== null ? r.measured + ' m' : '未入力'], ['足す長さ', r.extra ? r.extra + ' m' : '－']]
+        .map((x) => '<div><span class="soft">' + x[0] + '</span><b>' + x[1] + '</b></div>').join('') + '<div><span class="soft">必要な長さ</span><span class="big">' + neededText(r) + '</span></div></div>' +
+      (r.memo ? '<div class="soft pre">' + esc(r.memo) + '</div>' : '') +
+      '<div class="acts"><button type="button" data-map data-f="map-' + esc(r.id) + '">地図でなぞる</button><button type="button" data-edit data-f="edit-' + esc(r.id) + '">実測値・編集</button><button type="button" data-copy data-f="copy-' + esc(r.id) + '">コピー</button></div></div>').join('') : empty('まだ経路がありません')) +
       '<div class="bar"><button type="button" class="primary" id="routeAdd">＋ 経路を追加</button></div>';
   }
   const byTime = (a, b) => (!a.time - !b.time) || a.time.localeCompare(b.time);
-  const daySchedule = (c, day) => c.schedule.filter((x) => x.day === day).sort(byTime);
+  // 予定の日付。日付を持たない予定は、中継日（前日は、その前の日）とする。中継日も無ければ空
+  function addDays(iso, n){
+    const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  const schedDate = (c, x) => x.date || (c.date ? (x.day === 'prep' ? addDays(c.date, -1) : c.date) : '');
+  const weekday = (iso) => '日月火水木金土'[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
+  // 日付順のまとまり。日付の無いもの（中継日が未定）は、最後に「前日」「当日」で分ける
+  function scheduleGroups(c){
+    const map = new Map();
+    c.schedule.forEach((x) => {
+      const date = schedDate(c, x), key = date || (x.day === 'prep' ? '~0' : '~1');
+      if(!map.has(key)){
+        const note = !date || !c.date ? '' : date === c.date ? ' 中継日' : date === addDays(c.date, -1) ? ' 前日' : '';
+        map.set(key, { label: date ? mmdd(date) + '（' + weekday(date) + '）' + note : (x.day === 'prep' ? '前日' : '当日'), list: [] });
+      }
+      map.get(key).list.push(x);
+    });
+    return Array.from(map.keys()).sort().map((k) => ({ label: map.get(k).label, list: map.get(k).list.sort(byTime) }));
+  }
   function renderDay(c){
-    const group = (day, label) => { const list = daySchedule(c, day); return '<h3>' + label + '</h3>' + (list.length ? list.map((x) => card('schedule', x.id, esc((x.time || '時刻未定') + '　' + x.content), '', [esc(x.memo)])).join('') : empty('予定はありません')); };
-    return (c.hasPrep || daySchedule(c, 'prep').length ? group('prep', '前日') : '') + group('main', '当日') +
+    const groups = scheduleGroups(c);
+    return (groups.length ? groups.map((g) => '<h3>' + g.label + '</h3>' + g.list.map((x) => card('schedule', x.id, esc((x.time || '時刻未定') + '　' + x.content), '', [esc(x.memo)])).join('')).join('') : empty('予定はありません')) +
       '<div class="bar"><button type="button" class="primary" id="schedAdd">＋ 予定を追加</button></div><h3>スタッフ</h3>' +
       (c.members.length ? c.members.map((m) => card('members', m.id, esc(m.name), '<span class="soft">' + esc(m.role) + '</span>', [])).join('') : empty('まだ登録がありません')) +
       '<div class="bar"><button type="button" id="memberAdd">＋ スタッフ</button><button type="button" data-mgr="staff">名簿の管理</button></div>';
@@ -894,10 +934,22 @@
     validate: (v) => (!v.from.trim() && !v.to.trim() ? ['from', '出発か到着の、どちらかを入力してください。'] : null) ||
       (routeName(v).length > 100 ? ['to', '出発と到着は、合わせて99字までにしてください。'] : null) || badNum(v, 'measured', '実測値', false, 1000000) || badNum(v, 'extra', '足す長さ', false, 1000000),
     fromForm: (r, v) => sRoute(Object.assign({}, r, v, { name: routeName(v), measured: toNumber(v.measured), extra: toNumber(v.extra) })) };
-  SPECS.schedule = { title: '予定', blank: () => sSched({ id: newId() }),
-    fields: (r) => [{ key: 'day', label: '日', type: 'select', value: r.day, options: [['main', '当日'], ['prep', '前日']] }, { key: 'time', label: '時刻', type: 'time', value: r.time },
-      { key: 'content', label: '内容', value: r.content }, { key: 'memo', label: 'メモ', type: 'textarea', value: r.memo }],
-    validate: (v) => need(v, 'content', '内容'), fromForm: (r, v) => sSched(Object.assign({}, r, v)) };
+  SPECS.schedule = { title: '予定', next: ['date', 'day'], // 「保存して次へ」で残す項目
+    blank: () => { const c = curCase(); return Object.assign(sSched({ id: newId() }), c && c.date ? { date: c.hasPrep ? addDays(c.date, -1) : c.date } : {}); },
+    fields: (r) => {
+      const c = curCase();
+      return [{ key: 'date', label: '日付', type: 'date', value: schedDate(c, r) }]
+        .concat(c.date ? [] : [{ key: 'day', label: '日（日付を入れない場合）', type: 'select', value: r.day, options: [['main', '当日'], ['prep', '前日']] }])
+        .concat([{ key: 'time', label: '時刻', type: 'time', value: r.time }, { key: 'content', label: '内容', value: r.content }, { key: 'memo', label: 'メモ', type: 'textarea', value: r.memo }]);
+    },
+    validate: (v) => (curCase() && curCase().date && !v.date ? ['date', '日付を選んでください。'] : null) || need(v, 'content', '内容'),
+    fromForm: (r, v) => {
+      const c = curCase();
+      // 日付の無い予定は、表示していた日付のままなら、日付を持たせない（中継日の変更に合わせて動く）
+      const date = !r.date && v.date === schedDate(c, r) ? '' : v.date;
+      const day = date && c.date ? (date < c.date ? 'prep' : 'main') : (v.day || r.day);
+      return sSched(Object.assign({}, r, v, { date: date, day: day }));
+    } };
   const memberName = (v) => v.name || (state.staff.find((x) => x.id === v.staffId) || {}).name || '';
   SPECS.members = { title: 'スタッフ', blank: () => sMember({ id: newId() }),
     fields: (r) => {
@@ -933,7 +985,7 @@
       '<h2>電波（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
         [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) +
       '<h2>距離</h2>' + table(['経路', '地図（高低差なし）', '実測', '必要な長さ', 'メモ'], c.routes.map((r) => [r.name, r.points.length > 1 ? routeLength(r.points) + ' m' : '', r.measured !== null ? r.measured + ' m' : '', neededText(r), r.memo])) +
-      '<h2>予定</h2>' + table(['日', '時刻', '内容', 'メモ'], daySchedule(c, 'prep').concat(daySchedule(c, 'main')).map((x) => [x.day === 'prep' ? '前日' : '当日', x.time, x.content, x.memo])) +
+      '<h2>予定</h2>' + table(['日', '時刻', '内容', 'メモ'], [].concat(...scheduleGroups(c).map((g) => g.list.map((x) => [g.label, x.time, x.content, x.memo])))) +
       '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role]));
   }
   let pageTitle = null;
@@ -1237,6 +1289,7 @@
     if(item && b.classList.contains('item-name')) editRow('items', item.dataset.id, SPECS.items);
     const row = b.closest('[data-kind]');
     if(row && b.hasAttribute('data-map')) traceRoute(row.dataset.id);
+    else if(row && b.hasAttribute('data-copy')) copyRoute(row.dataset.id);
     else if(row) editRow(row.dataset.kind, row.dataset.id, SPECS[row.dataset.kind]);
   });
   $('#pg-items').addEventListener('change', (e) => {
