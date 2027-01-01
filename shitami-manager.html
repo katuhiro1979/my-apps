@@ -142,7 +142,7 @@
   .pre{ white-space:pre-wrap; overflow-wrap:anywhere; }
   button.cardbtn{ display:block; width:100%; text-align:left; padding:10px 14px; margin-bottom:10px; border-radius:var(--radius); }
   .tabs{ display:flex; gap:4px; padding:4px; background:var(--surface-2); border-radius:99px; margin:8px 0 12px; overflow-x:auto; scrollbar-width:none; }
-  .tabs button{ flex:1 0 auto; border:0; border-radius:99px; background:none; padding:0 8px; font-size:.875rem; white-space:nowrap; }
+  .tabs button{ flex:1 0 auto; border:0; border-radius:99px; background:none; padding:0 6px; font-size:.875rem; white-space:nowrap; }
   .tabs button[aria-pressed="true"], .tabs button[aria-pressed="true"]:hover{ background:var(--accent); color:var(--on-accent); font-weight:700; }
   dl{ margin:0 0 12px; } dt{ color:var(--ink-soft); font-size:.875rem; } dd{ margin:0 0 8px; white-space:pre-wrap; }
   .big{ font-size:1.25rem; font-weight:700; }
@@ -203,6 +203,19 @@
   .stats{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:6px; }
   .stats > div{ min-width:0; overflow-wrap:anywhere; } .stats span.soft{ display:block; font-size:.875rem; }
   @media (min-width:640px){ .stats{ grid-template-columns:1fr 1fr 1fr 2fr; align-items:start; } }
+  .check-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:0; background:none; padding:6px 8px; overflow-wrap:anywhere; }
+  .check-name > span{ max-width:100%; } li.done .check-title{ color:var(--ink-soft); text-decoration:line-through; }
+  @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 0; min-width:0; padding:0 2px; font-size:.8125rem; } }
+  .sortbar{ display:flex; justify-content:flex-end; margin-bottom:6px; }
+  .sort-row{ display:flex; align-items:center; gap:6px; padding:6px 8px; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); }
+  .sort-row > span{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .sort-row button{ flex:none; min-width:44px; min-height:44px; padding:0; }
+  .sort-row button:disabled{ opacity:.35; }
+  #pgCase ul li.cat, #pgCase ul li.grp{ list-style:none; }
+  .sheet table.days{ table-layout:fixed; }
+  .sheet table.days + table.days{ margin-top:8px; border-top:4px solid #000; }
+  .sheet table.days tr.day th{ background:#6b6b6b; color:#fff; font-weight:700; }
+  .sheet table.days.main tr.day th{ background:#0B5C75; }
 </style>
 </head>
 <body>
@@ -241,9 +254,9 @@
     <h2 id="caseTitle"></h2>
     <div class="soft" id="caseSub"></div>
     <div class="tabs" role="group" aria-label="表示する内容">
-      <button type="button" data-tab="info">概要</button><button type="button" data-tab="items">持ち物</button><button type="button" data-tab="radio">電波</button><button type="button" data-tab="dist">距離</button><button type="button" data-tab="day">当日</button>
+      <button type="button" data-tab="info">概要</button><button type="button" data-tab="check">確認</button><button type="button" data-tab="items">持ち物</button><button type="button" data-tab="radio">電波</button><button type="button" data-tab="dist">距離</button><button type="button" data-tab="day">当日</button>
     </div>
-    <div id="pg-info"></div><div id="pg-items"></div><div id="pg-radio"></div><div id="pg-dist"></div><div id="pg-day"></div>
+    <div id="pg-info"></div><div id="pg-check"></div><div id="pg-items"></div><div id="pg-radio"></div><div id="pg-dist"></div><div id="pg-day"></div>
   </section>
 </main>
 
@@ -366,6 +379,7 @@
   const sPair = (p) => Array.isArray(p) && P({ lat: p[0], lng: p[1] }) ? [p[0], p[1]] : null;
   const sRoute = (x) => ({ id: ID(x), name: S(x.name, 100), points: Array.isArray(x.points) ? x.points.map(sPair).filter(Boolean).slice(0, 200) : [], measured: N(x.measured, 0, 1000000), extra: N(x.extra, 0, 1000000) || 0, memo: S(x.memo, 500) });
   const sSched = (x) => Object.assign({ id: ID(x), day: x.day === 'prep' ? 'prep' : 'main', time: isTime(x.time) ? x.time : '', content: S(x.content, 100), memo: S(x.memo, 500) }, isDate(x.date) ? { date: x.date } : {});
+  const sCheck = (x) => ({ id: ID(x), content: S(x.content, 200), to: S(x.to, 100), answer: S(x.answer, 500), done: !!x.done });
   const sMember = (x) => ({ id: ID(x), staffId: S(x.staffId, 60), name: S(x.name, 100), role: S(x.role, 100) });
   function sCase(x){
     const name = S(x.name, 100);
@@ -373,7 +387,7 @@
     return { id: ID(x), name: name, date: isDate(x.date) ? x.date : '', hasPrep: !!x.hasPrep, venue: S(x.venue, 100), address: S(x.address, 100),
       parking: S(x.parking, 100), power: S(x.power, 100), access: S(x.access, 500), memo: S(x.memo, 500), point: P(x.point),
       items: L(x.items, sItem, 200), mobile: L(x.mobile, sMobile, 200), fpu: L(x.fpu, sFpu, 200), routes: L(x.routes, sRoute, 200),
-      schedule: L(x.schedule, sSched, 200), members: L(x.members, sMember, 200), deleted: !!x.deleted };
+      schedule: L(x.schedule, sSched, 200), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
   }
   const sSite = (x) => { const b = named(x); return b && { id: b.id, name: b.name, point: P(x.point) }; };
   function sanitizeState(d){
@@ -634,7 +648,8 @@
     const re = (list) => list.map((x) => Object.assign({}, x, { id: newId() }));
     const seed = Object.assign({}, c, { id: newId(), name: /（コピー）$/.test(c.name) ? c.name : c.name + '（コピー）', date: '',
       items: c.items.map((i) => Object.assign({}, i, { id: newId(), done: false })), mobile: [], fpu: [],
-      routes: re(c.routes), schedule: re(c.schedule).map((x) => { delete x.date; return x; }), members: re(c.members) });
+      routes: re(c.routes), schedule: re(c.schedule).map((x) => { delete x.date; return x; }), members: re(c.members),
+      checks: re(c.checks).map((x) => Object.assign(x, { answer: '', done: false })) });
     addCase('案件をコピー', seed);
   }
   function deleteCase(){
@@ -793,8 +808,57 @@
     items: { title: '持ち物', blank: () => ({ id: newId(), name: '', done: false }), fields: (r) => [{ key: 'name', label: '名前', value: r.name }],
       validate: (v) => need(v, 'name', '名前'), fromForm: (r, v) => sItem(Object.assign({}, r, v)) },
   };
-  const RENDER = { info: renderInfo, items: renderItems, radio: () => '', dist: () => '', day: () => '' };
+  SPECS.checks = { title: '確認事項', next: [], blank: () => sCheck({ id: newId() }),
+    fields: (r) => [{ key: 'content', label: '内容', value: r.content }, { key: 'to', label: '確認先', value: r.to }, { key: 'answer', label: '回答', type: 'textarea', value: r.answer }],
+    validate: (v) => need(v, 'content', '内容'), fromForm: (r, v) => sCheck(Object.assign({}, r, v)) };
+  function renderCheck(c){
+    const done = c.checks.filter((x) => x.done).length;
+    return (c.checks.length ? '<p>' + done + '/' + c.checks.length + ' 確認済み</p><ul>' + c.checks.map((x) =>
+      '<li class="item-row check-row' + (x.done ? ' done' : '') + '" data-kind="checks" data-id="' + esc(x.id) + '"><label class="chk"><input type="checkbox" data-f="check-' + esc(x.id) + '"' + (x.done ? ' checked' : '') + ' aria-label="確認済み: ' + esc(x.content) + '"></label>' +
+      '<button type="button" class="check-name" data-f="cname-' + esc(x.id) + '"><span class="check-title">' + esc(x.content) + '</span>' +
+      (x.to ? '<span class="soft">確認先：' + esc(x.to) + '</span>' : '') + (x.answer ? '<span class="soft pre">回答：' + esc(x.answer) + '</span>' : '') + '</button></li>').join('') + '</ul>' : empty('まだ確認事項がありません')) +
+      '<div class="bar"><button type="button" class="primary" id="checkAdd">＋ 確認事項を追加</button></div>';
+  }
+  const RENDER = { check: renderCheck, info: renderInfo, items: renderItems, radio: () => '', dist: () => '', day: () => '' };
 
+  // ---------- 並べ替え ----------
+  const SORT_LISTS = { items: [['items', '']], radio: [['mobile', '携帯（映像伝送）'], ['fpu', 'FPU']], dist: [['routes', '']] };
+  const sortName = { items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
+    fpu: (x) => (x.place || '送信場所未入力') + (x.siteName ? ' → ' + x.siteName : ''), routes: (x) => x.name.replace('→', ' → ') || '経路' };
+  // 持ち物は、同じカテゴリ・グループの中だけで動かす
+  const sameGroup = (kind, a, b) => kind !== 'items' || ((a.category || '') === (b.category || '') && (a.group || '') === (b.group || ''));
+  function neighbor(list, kind, i, step){
+    for(let j = i + step; j >= 0 && j < list.length; j += step) if(sameGroup(kind, list[i], list[j])) return j;
+    return -1;
+  }
+  function moveRow(kind, id, step){
+    patchCase(view.caseId, (c) => {
+      const list = c[kind].slice(), i = list.findIndex((x) => x.id === id), j = i < 0 ? -1 : neighbor(list, kind, i, step);
+      if(j < 0) return c;
+      const t = list[i]; list[i] = list[j]; list[j] = t;
+      return Object.assign({}, c, { [kind]: list });
+    });
+  }
+  function renderSort(c, tab){
+    return SORT_LISTS[tab].map(([kind, title]) => {
+      const list = c[kind];
+      if(!list.length) return '';
+      const row = (x) => {
+        const i = list.indexOf(x), name = sortName[kind](x);
+        return '<li class="sort-row" data-kind="' + kind + '" data-id="' + esc(x.id) + '"><span>' + esc(name) + '</span>' +
+          [[-1, '▲', '上へ', 'up'], [1, '▼', '下へ', 'down']].map(([step, mark, label, key]) => '<button type="button" data-move="' + step + '" data-f="' + key + '-' + esc(x.id) + '" aria-label="' + label + ': ' + esc(name) + '"' + (neighbor(list, kind, i, step) < 0 ? ' disabled' : '') + '>' + mark + '</button>').join('') + '</li>';
+      };
+      const rows = kind === 'items' ? groupItems(list).map((g) => g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)) : list.map(row);
+      return (title ? '<h3>' + title + '</h3>' : '') + '<ul>' + rows.join('') + '</ul>';
+    }).join('');
+  }
+
+  function tabHtml(c, k){
+    const canSort = (SORT_LISTS[k] || []).some(([kind]) => c[kind].length > 1);
+    if(!canSort) return RENDER[k](c);
+    const on = view.sort === k;
+    return '<div class="sortbar"><button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button></div>' + (on ? renderSort(c, k) : RENDER[k](c));
+  }
   function render(){
     const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
     const c = view.page === 'case' ? curCase() : null;
@@ -807,9 +871,14 @@
       $('#caseTitle').textContent = c.name;
       $('#caseSub').textContent = mmdd(c.date) + (c.venue ? '　' + c.venue : '');
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === view.tab)));
-      Object.keys(RENDER).forEach((k) => { const el = $('#pg-' + k); el.hidden = k !== view.tab; el.innerHTML = k === view.tab ? RENDER[k](c) : ''; });
+      Object.keys(RENDER).forEach((k) => { const el = $('#pg-' + k); el.hidden = k !== view.tab; el.innerHTML = k === view.tab ? tabHtml(c, k) : ''; });
     }
-    if(focusKey){ const el = document.querySelector('[data-f="' + CSS.escape(focusKey) + '"]'); if(el) el.focus(); }
+    if(focusKey){
+      let el = document.querySelector('[data-f="' + CSS.escape(focusKey) + '"]');
+      // 端まで動かして押せなくなったら、反対向きのボタンへ移す
+      if(el && el.disabled) el = el.parentNode.querySelector('button:not([disabled])');
+      if(el) el.focus();
+    }
     if($('#mgrDlg').open) renderMgr();
     if($('#prevDlg').open) renderPreview();
   }
@@ -977,15 +1046,19 @@
     const itemTable = (items) => (items.length ? '<table><thead><tr><th>準備</th><th>名前</th></tr></thead><tbody>' + groupItems(items).map((g) =>
       g.item ? '<tr><td>' + (g.item.done ? '✓' : '□') + '</td><td>' + esc(g.item.name) + '</td></tr>' :
         '<tr class="' + (g.cat !== undefined ? 'cat' : 'grp') + '"><td colspan="2">' + esc(g.cat !== undefined ? '■ ' + g.cat : '　' + g.grp) + '</td></tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
+    // 予定は日ごとに表を分け、見出し（日付の帯）を thead に入れる。ページをまたいでも、帯が次のページに出る
+    const dayTables = (c) => scheduleGroups(c).map((g) => '<table class="days' + (g.label.endsWith('中継日') || g.label === '当日' ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
+      g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
+      '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
       '<h2>持ち物</h2>' + itemTable(c.items) +
       '<h2>電波（携帯）</h2>' + table(['場所', '回線', '速度', '判定', 'メモ'], c.mobile.map((m) => [m.place, m.carrier, speed(m), JUDGE[m.judge] || '', m.memo])) +
       '<h2>電波（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
         [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) +
       '<h2>距離</h2>' + table(['経路', '地図（高低差なし）', '実測', '必要な長さ', 'メモ'], c.routes.map((r) => [r.name, r.points.length > 1 ? routeLength(r.points) + ' m' : '', r.measured !== null ? r.measured + ' m' : '', neededText(r), r.memo])) +
-      '<h2>予定</h2>' + table(['日', '時刻', '内容', 'メモ'], [].concat(...scheduleGroups(c).map((g) => g.list.map((x) => [g.label, x.time, x.content, x.memo])))) +
+      '<h2>予定</h2>' + dayTables(c) +
       '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role]));
   }
   let pageTitle = null;
@@ -1016,7 +1089,7 @@
         return;
       }
       const thead = el.tHead, rows = Array.from(el.tBodies[0].rows);
-      const newTable = () => { const t = el.cloneNode(false); if(thead) t.append(thead.cloneNode(true)); t.append(document.createElement('tbody')); page.append(t); return t; };
+      const newTable = () => { const t = el.cloneNode(false); const cols = el.querySelector('colgroup'); if(cols) t.append(cols.cloneNode(true)); if(thead) t.append(thead.cloneNode(true)); t.append(document.createElement('tbody')); page.append(t); return t; };
       let table = newTable();
       rows.forEach((row) => {
         table.tBodies[0].append(row);
@@ -1267,10 +1340,10 @@
   // ---------- 操作 ----------
   $('#backBtn').addEventListener('click', () => { view.page = 'list'; view.trash = false; render(); });
   $('#trashBtn').addEventListener('click', () => { view.trash = !view.trash; render(); });
-  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => { view.tab = b.dataset.tab; render(); }));
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => { view.tab = b.dataset.tab; view.sort = ''; render(); }));
   $('#caseList').addEventListener('click', async (e) => {
     const row = e.target.closest('.case-row');
-    if(row){ view.page = 'case'; view.caseId = row.dataset.id; view.tab = 'info'; render(); window.scrollTo(0, 0); return; }
+    if(row){ view.page = 'case'; view.caseId = row.dataset.id; view.tab = 'info'; view.sort = ''; render(); window.scrollTo(0, 0); return; }
     const r = e.target.closest('[data-restore]');
     if(r){ if(!state.cases.some((c) => c.deleted && c.id !== r.dataset.restore)) view.trash = false; patchCase(r.dataset.restore, (c) => Object.assign({}, c, { deleted: false })); return; }
     const p = e.target.closest('[data-purge]');
@@ -1281,16 +1354,24 @@
   const ACTIONS = { infoEdit: editCase, caseCopy: copyCase, caseDel: deleteCase,
     itemAdd: () => editRow('items', null, SPECS.items), tplAdd: () => addFromTemplates(view.caseId), kizaiAdd: openKizai,
     mobAdd: () => editRow('mobile', null, SPECS.mobile), fpuAdd: () => editRow('fpu', null, SPECS.fpu), routeAdd: () => editRow('routes', null, SPECS.routes),
+    checkAdd: () => editRow('checks', null, SPECS.checks),
     schedAdd: () => editRow('schedule', null, SPECS.schedule), memberAdd: () => editRow('members', null, SPECS.members) };
   $('#pgCase').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if(!b) return;
     if(ACTIONS[b.id]){ ACTIONS[b.id](); return; }
+    if(b.id === 'sortBtn'){ view.sort = view.sort === view.tab ? '' : view.tab; render(); return; }
+    if(b.dataset.move){ const r = b.closest('.sort-row'); moveRow(r.dataset.kind, r.dataset.id, Number(b.dataset.move)); return; }
     const item = b.closest('.item-row');
     if(item && b.classList.contains('item-name')) editRow('items', item.dataset.id, SPECS.items);
     const row = b.closest('[data-kind]');
     if(row && b.hasAttribute('data-map')) traceRoute(row.dataset.id);
     else if(row && b.hasAttribute('data-copy')) copyRoute(row.dataset.id);
     else if(row) editRow(row.dataset.kind, row.dataset.id, SPECS[row.dataset.kind]);
+  });
+  $('#pg-check').addEventListener('change', (e) => {
+    const row = e.target.closest('.check-row'); if(!row) return;
+    const on = e.target.checked;
+    patchCase(view.caseId, (c) => Object.assign({}, c, { checks: c.checks.map((x) => (x.id === row.dataset.id ? Object.assign({}, x, { done: on }) : x)) }));
   });
   $('#pg-items').addEventListener('change', (e) => {
     const row = e.target.closest('.item-row'); if(!row) return;
