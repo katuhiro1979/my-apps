@@ -214,14 +214,32 @@
   #pgCase ul li.cat, #pgCase ul li.grp{ list-style:none; }
   .sheet table.days{ table-layout:fixed; }
   .sheet table.days + table.days{ margin-top:8px; border-top:4px solid #000; }
-  .sheet table.days tr.day th{ background:#6b6b6b; color:#fff; font-weight:700; }
-  .sheet table.days.main tr.day th{ background:#0B5C75; }
+  .sheet table.days tr.day th{ background:#fff; color:#000; font-weight:700; }
   .sort-row .grip{ flex:none; width:44px; min-height:44px; display:flex; align-items:center; justify-content:center; font-size:1.25rem; color:var(--ink-soft); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
   .sort-row.dragging{ outline:2px solid var(--accent); background:var(--tint); }
   .sort-row.dragging .grip{ cursor:grabbing; }
   .sorthead{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .sorthead h3{ min-width:0; overflow-wrap:anywhere; }
   .sorthead button{ flex:none; }
+  .sheet table.carrier, .sheet table.link{ table-layout:fixed; }
+  .sheet table.carrier td, .sheet table.link td{ overflow-wrap:anywhere; }
+  .sheet table td.ctr{ text-align:center; }
+  .sheet table.link tr.cat td{ background:#fff; }
+  .sheet p.foot{ margin:2px 0 0; }
+  .infohead{ display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  .bigdate{ font-size:1.5rem; font-weight:700; }
+  .tag{ font-size:.8125rem; padding:2px 8px; border-radius:var(--radius-s); background:var(--tint); color:var(--accent); }
+  .venue{ font-size:1.0625rem; font-weight:700; margin-top:4px; overflow-wrap:anywhere; }
+  #pg-info .soft{ overflow-wrap:anywhere; }
+  .infoline{ display:flex; gap:10px; padding:10px 0; }
+  .infoline + .infoline{ border-top:1px solid var(--line); }
+  .infoline svg{ flex:none; width:22px; height:22px; fill:none; stroke:var(--accent); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .infoline > div{ min-width:0; }
+  .infolabel{ font-weight:700; }
+  .infovalue{ white-space:pre-wrap; overflow-wrap:anywhere; }
+  .sheet table.fpu{ table-layout:fixed; }
+  .sheet table.fpu td{ overflow-wrap:anywhere; }
+  .sheet table.fpu th, .sheet table.fpu td{ padding-left:3px; padding-right:3px; }
 </style>
 </head>
 <body>
@@ -694,9 +712,19 @@
         '<span class="soft">' + esc(c.venue) + (c.hasPrep ? '（前日準備あり）' : '') + '</span></button>').join('');
   }
   const dd = (label, value) => '<dt>' + label + '</dt><dd>' + (value ? esc(value) : '－') + '</dd>';
+  // 概要の印（線画）
+  const INFO_ICONS = {
+    parking: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+    power: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+    access: '<path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10"/>',
+    memo: '<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>'
+  };
+  const infoLine = (key, label, value) => '<div class="infoline"><svg viewBox="0 0 24 24" aria-hidden="true">' + INFO_ICONS[key] + '</svg><div><div class="infolabel">' + label + '</div><div class="infovalue">' + (value ? esc(value) : '－') + '</div></div></div>';
   function renderInfo(c){
-    return '<div class="card"><dl>' + dd('中継日', c.date ? c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '') : '') + dd('会場', c.venue) + dd('住所', c.address) +
-      dd('会場の地点', pointText(c.point)) + dd('中継車の駐車位置', c.parking) + dd('電源', c.power) + dd('搬入経路', c.access) + dd('メモ', c.memo) + '</dl></div>' +
+    return '<div class="card"><div class="infohead"><span class="bigdate">' + (c.date ? mmdd(c.date) + '（' + weekday(c.date) + '）' : '日付未定') + '</span>' + (c.hasPrep ? '<span class="tag">前日準備あり</span>' : '') + '</div>' +
+      '<div class="venue">' + (c.venue ? esc(c.venue) : '会場未入力') + '</div>' + (c.address ? '<div class="soft">' + esc(c.address) + '</div>' : '') + (c.point ? '<div class="soft">' + esc(pointText(c.point)) + '</div>' : '') + '</div>' +
+      '<div class="card">' + infoLine('parking', '中継車の駐車位置', c.parking) + infoLine('power', '電源', c.power) + infoLine('access', '搬入経路', c.access) + '</div>' +
+      '<div class="card">' + infoLine('memo', 'メモ', c.memo) + '</div>' +
       '<div class="bar"><button type="button" class="primary" id="infoEdit">編集</button><button type="button" id="caseCopy">コピー</button><button type="button" class="danger" id="caseDel">ゴミ箱へ</button></div>';
   }
   // 分類ごとに並べ、見出し（cat・grp）をはさむ。順番は最初に出てきた順で、分類の無いものは「その他」として最後。
@@ -1217,19 +1245,57 @@
     // 予定は日ごとに表を分け、見出し（日付の帯）を thead に入れる。ページをまたいでも、帯が次のページに出る
     const dayTables = (c) => scheduleGroups(c).filter((g) => g.list.length).map((g) => '<table class="days' + (g.main ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
       g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
+    // 携帯は場所ごとに1行。回線会社を横に並べ、メモは表の下に注で出す
+    const carrierTable = () => {
+      if(!c.mobile.length) return '<p>記録なし</p>';
+      const names = CARRIERS.concat('').filter((n) => c.mobile.some((m) => (m.carrier || '') === n) || (n && !CARRIERS.includes(n)));
+      const cols = names.concat(Array.from(new Set(c.mobile.map((m) => m.carrier || ''))).filter((n) => !names.includes(n)));
+      const notes = [], places = Array.from(new Set(c.mobile.map((m) => m.place)));
+      const value = (m) => {
+        const speeds = m.up === null && m.down === null ? '' : (m.up === null ? '—' : m.up) + ' / ' + (m.down === null ? '—' : m.down);
+        const mark = m.memo ? '※' + notes.push(m.memo) : '';
+        return [speeds, m.judge, mark].filter(Boolean).join(' ') || '記録あり';
+      };
+      const rows = places.map((p) => '<tr><td>' + esc(p) + '</td>' + cols.map((n) => '<td class="ctr">' + esc(c.mobile.filter((m) => m.place === p && (m.carrier || '') === n).map(value).join('、')) + '</td>').join('') + '</tr>').join('');
+      return '<table class="carrier"><colgroup><col style="width:24%">' + cols.map(() => '<col>').join('') + '</colgroup><thead><tr><th>場所</th>' + cols.map((n) => '<th>' + esc(n || '回線未選択') + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        notes.map((t, i) => '<p class="foot">※' + (i + 1) + ' ' + esc(t) + '</p>').join('');
+    };
+    // IP・Starlink・LiveU は、同じ列の1つの表にまとめる（欄の順番どおり）
+    const LINK = {
+      ip: ['IP伝送', (x) => [x.place, [x.type, x.line].filter(Boolean).join(' / '), x.up, x.down, x.judge, [ipQuality(x), x.memo]]],
+      starlink: ['Starlink', (x) => [x.place, 'Starlink', x.up, x.down, x.judge, [slQuality(x), x.memo]]],
+      liveu: ['LiveU', (x) => [x.place, x.model, x.rate, null, x.judge, [luValues({ rate: null, delay: x.delay }), luLines(x) ? '回線: ' + luLines(x) : '', x.memo]]]
+    };
+    const linkTable = () => {
+      const groups = radioOrder().filter((k) => LINK[k] && c[k].length);
+      const body = groups.map((k) => '<tr class="cat"><td colspan="6">' + LINK[k][0] + '</td></tr>' + c[k].map((x) => {
+        const [place, line, up, down, judge, notes] = LINK[k][1](x);
+        return '<tr>' + [place, line].map((v) => '<td>' + esc(v) + '</td>').join('') + [up, down, judge].map((v, i) => '<td class="ctr">' + esc(v === null ? '—' : v) + '</td>').join('') + '<td>' + esc(notes.filter(Boolean).join('　')) + '</td></tr>';
+      }).join('')).join('');
+      return '<h2>伝送（IP・Starlink・LiveU）</h2>' + (groups.length ? '<table class="link"><colgroup><col style="width:18%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col></colgroup><thead><tr>' +
+        ['場所', '回線・機器', '上り', '下り', '判定', '条件・メモ'].map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>' : '<p>記録なし</p>');
+    };
+    // FPU は1件1行。単位は見出しへ、メモは表の下の注にする
+    const fpuTable = () => {
+      if(!c.fpu.length) return '<p>記録なし</p>';
+      const notes = [], widths = [17, 17, 11, 10, 13, 8, 9, 7, 8];
+      const rows = c.fpu.map((f) => {
+        const at = f.point && f.sitePoint, d = at ? bearingDeg(f.point, f.sitePoint) : 0;
+        const cells = [f.place, f.siteName, at ? dirName(d) + ' ' + d + '°' : '—', at ? distText(distanceM(f.point, f.sitePoint)) : '—', f.band, f.level !== null ? f.level : '—', f.sight, f.judge, f.memo ? '※' + notes.push(f.memo) : ''];
+        return '<tr>' + cells.map((v, i) => '<td' + (i > 1 ? ' class="ctr"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>';
+      }).join('');
+      return '<table class="fpu"><colgroup>' + widths.map((w) => '<col style="width:' + w + '%">').join('') + '</colgroup><thead><tr>' + ['送信場所', '受信点', '方角', '距離', '帯域', 'dBm', '見通し', '判定', '注'].map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        notes.map((t, i) => '<p class="foot">※' + (i + 1) + ' ' + esc(t) + '</p>').join('');
+    };
     const radioSheet = {
-      mobile: () => '<h2>伝送（携帯）</h2>' + table(['場所', '回線', '速度', '判定', 'メモ'], c.mobile.map((m) => [m.place, m.carrier, speed(m), JUDGE[m.judge] || '', m.memo])),
-      ip: () => '<h2>伝送（IP）</h2>' + table(['場所', '回線', '速度', '遅延・損失・固定IP', '判定', 'メモ'], c.ip.map((x) => [x.place, [x.type, x.line].filter(Boolean).join(' / '), speed(x), ipQuality(x), JUDGE[x.judge] || '', x.memo])),
-      starlink: () => '<h2>伝送（Starlink）</h2>' + table(['場所', '速度', '遅延・損失・視界', '判定', 'メモ'], c.starlink.map((x) => [x.place, speed(x), slQuality(x), JUDGE[x.judge] || '', x.memo])),
-      liveu: () => '<h2>伝送（LiveU）</h2>' + table(['場所', '機種', '使う回線', 'ビットレート・遅延', '判定', 'メモ'], c.liveu.map((x) => [x.place, x.model, luLines(x), luValues(x), JUDGE[x.judge] || '', x.memo])),
-      fpu: () => '<h2>伝送（FPU）</h2>' + table(['送信場所', '受信点', '方角・距離', '帯域・レベル・見通し', '判定', 'メモ'], c.fpu.map((f) => [f.place, f.siteName, fpuDirection(f),
-        [f.band, f.level !== null ? f.level + ' dBm' : '', f.sight ? '見通し ' + f.sight : ''].filter(Boolean).join(' / '), JUDGE[f.judge] || '', f.memo])) };
+      mobile: () => '<h2>伝送（携帯）' + (c.mobile.length ? '　上り / 下り（Mbps）と判定' : '') + '</h2>' + carrierTable(),
+      fpu: () => '<h2>伝送（FPU）</h2>' + fpuTable() };
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
       '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
       '<h2>持ち物</h2>' + itemTable(c.items) +
-      radioOrder().map((k) => radioSheet[k]()).join('') +
+      radioOrder().map((k) => (LINK[k] ? (k === radioOrder().find((x) => LINK[x]) ? linkTable() : '') : radioSheet[k]())).join('') +
       '<h2>距離</h2>' + table(['経路', '地図（高低差なし）', '実測', '必要な長さ', 'メモ'], c.routes.map((r) => [r.name, r.points.length > 1 ? routeLength(r.points) + ' m' : '', r.measured !== null ? r.measured + ' m' : '', neededText(r), r.memo])) +
       '<h2>予定</h2>' + dayTables(c) +
       '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role]));
