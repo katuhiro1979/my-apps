@@ -260,6 +260,8 @@
   .sheet table.dist{ table-layout:fixed; }
   .sheet table.dist td{ overflow-wrap:anywhere; }
   .sheet table.dist td.need-m{ font-weight:700; }
+  .sheet .keep{ break-inside:avoid; }
+  .sheet table.items{ table-layout:fixed; }
 </style>
 </head>
 <body>
@@ -1273,9 +1275,20 @@
   function buildSheet(c){
     const table = (heads, rows) => (rows.length ? '<table><thead><tr>' + heads.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map((r) => '<tr>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
-    const itemTable = (items) => (items.length ? '<table><thead><tr><th>準備</th><th>名前</th></tr></thead><tbody>' + groupItems(items).map((g) =>
-      g.item ? '<tr><td>' + (g.item.done ? '✓' : '□') + '</td><td>' + esc(g.item.name) + '</td></tr>' :
-        '<tr class="' + (g.cat !== undefined ? 'cat' : 'grp') + '"><td colspan="2">' + esc(g.cat !== undefined ? '■ ' + g.cat : '　' + g.grp) + '</td></tr>').join('') + '</tbody></table>' : '<p>記録なし</p>');
+    // 持ち物は3列（左から右へ）。見出しごと1つのまとまりにして、途中で切れないようにする
+    const itemTable = (items) => {
+      if(!items.length) return '<h2>持ち物</h2><p>記録なし</p>';
+      const rows = [];
+      let cells = [];
+      const flush = () => { if(!cells.length) return; while(cells.length < 3) cells.push(''); rows.push('<tr>' + cells.map((v) => '<td>' + v + '</td>').join('') + '</tr>'); cells = []; };
+      groupItems(items).forEach((g) => {
+        if(g.item){ cells.push((g.item.done ? '✓ ' : '□ ') + esc(g.item.name)); if(cells.length === 3) flush(); return; }
+        flush();
+        rows.push('<tr class="' + (g.cat !== undefined ? 'cat' : 'grp') + '"><td colspan="3">' + esc(g.cat !== undefined ? '■ ' + g.cat : '　' + g.grp) + '</td></tr>');
+      });
+      flush();
+      return '<div class="keep"><h2>持ち物</h2><table class="items"><thead><tr><th colspan="3">持ち物：□ 未準備　✓ 準備済み</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+    };
     // 予定は日ごとに表を分け、見出し（日付の帯）を thead に入れる。ページをまたいでも、帯が次のページに出る
     const dayTables = (c) => scheduleGroups(c).filter((g) => g.list.length).map((g) => '<table class="days' + (g.main ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
       g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
@@ -1347,7 +1360,7 @@
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
       '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
-      '<h2>持ち物</h2>' + itemTable(c.items) +
+      itemTable(c.items) +
       radioOrder().map((k) => (LINK[k] ? (k === radioOrder().find((x) => LINK[x]) ? linkTable() : '') : radioSheet[k]())).join('') +
       distTable() +
       '<h2>予定</h2>' + dayTables(c) +
@@ -1373,7 +1386,14 @@
     const limit = 297 * (page.getBoundingClientRect().width / 210); // 用紙の高さ（px）
     const full = () => page.scrollHeight > limit + 1;
     let head = null; // 直前の見出し（表の1行目と離さない）
-    Array.from(src.children).forEach((el) => {
+    const place = (el) => {
+      if(el.classList.contains('keep')){
+        page.append(el);
+        if(full() && page.children.length > 1){ page = newPage(); page.append(el); }
+        if(full()){ const parts = Array.from(el.children); el.remove(); parts.forEach(place); }
+        head = null;
+        return;
+      }
       if(el.tagName !== 'TABLE'){
         page.append(el);
         if(full()){ page = newPage(); page.append(el); }
@@ -1396,7 +1416,8 @@
         table = newTable(); table.tBodies[0].append(...carry, row);
       });
       head = null;
-    });
+    };
+    Array.from(src.children).forEach(place);
     const pages = Array.from(box.children);
     pages.forEach((p, i) => p.insertAdjacentHTML('beforebegin', '<div class="pgcap">' + (i + 1) + ' / ' + pages.length + ' ページ</div>'));
   }
