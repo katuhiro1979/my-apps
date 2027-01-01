@@ -200,9 +200,18 @@
   #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   #editDlg .dfoot{ flex-wrap:wrap; }
   body.wide main{ max-width:max(var(--maxw), 960px); }
-  .stats{ display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:6px; }
-  .stats > div{ min-width:0; overflow-wrap:anywhere; } .stats span.soft{ display:block; font-size:.875rem; }
-  @media (min-width:640px){ .stats{ grid-template-columns:1fr 1fr 1fr 2fr; align-items:start; } }
+  .card.route{ padding:8px 12px; margin-bottom:6px; }
+  .rhead{ display:flex; align-items:center; gap:10px; }
+  .ends{ flex:1; min-width:0; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+  .ends span, .need span{ font-size:.75rem; font-weight:400; color:var(--ink-soft); }
+  .ends span{ margin-right:6px; }
+  .need{ flex:none; min-width:6.5em; max-width:45%; padding-right:10px; border-right:1px solid var(--line); line-height:1.25; }
+  .need span, .need b{ display:block; }
+  .need b{ font-size:1.375rem; overflow-wrap:anywhere; }
+  .rfoot{ display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .rfoot .soft{ flex:1 1 9em; min-width:0; font-size:.75rem; }
+  .card .rfoot button{ min-height:36px; min-width:0; padding:4px 8px; font-size:.8125rem; }
+  .rfoot{ column-gap:4px; }
   .check-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:0; background:none; padding:6px 8px; overflow-wrap:anywhere; }
   .check-name > span{ max-width:100%; } li.done .check-title{ color:var(--ink-soft); text-decoration:line-through; }
   @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 auto; min-width:0; padding:0 2px; font-size:min(.8125rem, 3.7vw); } }
@@ -240,6 +249,7 @@
   .sheet table.fpu{ table-layout:fixed; }
   .sheet table.fpu td{ overflow-wrap:anywhere; }
   .sheet table.fpu th, .sheet table.fpu td{ padding-left:3px; padding-right:3px; }
+  .contact{ margin-top:10px; padding-bottom:0; border-top:1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -419,7 +429,7 @@
     const name = S(x.name, 100);
     if(!name) return null;
     return { id: ID(x), name: name, date: isDate(x.date) ? x.date : '', hasPrep: !!x.hasPrep, venue: S(x.venue, 100), address: S(x.address, 100),
-      parking: S(x.parking, 100), power: S(x.power, 100), access: S(x.access, 500), memo: S(x.memo, 500), point: P(x.point),
+      person: S(x.person, 100), venuePerson: S(x.venuePerson, 100), parking: S(x.parking, 100), power: S(x.power, 100), access: S(x.access, 500), memo: S(x.memo, 500), point: P(x.point),
       items: L(x.items, sItem, 200), mobile: L(x.mobile, sMobile, 200), fpu: L(x.fpu, sFpu, 200), ip: L(x.ip, sIp, 200), starlink: L(x.starlink, sStarlink, 200), liveu: L(x.liveu, sLiveu, 200), routes: L(x.routes, sRoute, 200),
       schedule: L(x.schedule, sSched, 200), days: Array.from(new Set((Array.isArray(x.days) ? x.days : []).filter(isDate))).slice(0, 60), dayNames: dayNameMap(x.dayNames), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
   }
@@ -665,6 +675,7 @@
       { key: 'name', label: '案件名', value: c.name }, { key: 'date', label: '中継日', type: 'date', value: c.date },
       { key: 'hasPrep', label: '前日準備あり', type: 'check', value: c.hasPrep }, { key: 'venue', label: '会場名', value: c.venue },
       { key: 'address', label: '住所', value: c.address }, { key: 'point', label: '会場の地点（緯度, 経度）', value: pointText(c.point), mapPick: true },
+      { key: 'person', label: '担当者', value: c.person }, { key: 'venuePerson', label: '会場の担当者', value: c.venuePerson },
       { key: 'parking', label: '中継車の駐車位置', value: c.parking }, { key: 'power', label: '電源', value: c.power },
       { key: 'access', label: '搬入経路', type: 'textarea', value: c.access }, { key: 'memo', label: 'メモ', type: 'textarea', value: c.memo }];
   }
@@ -717,12 +728,17 @@
     parking: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
     power: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
     access: '<path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10"/>',
-    memo: '<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>'
+    memo: '<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>',
+    person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
   };
   const infoLine = (key, label, value) => '<div class="infoline"><svg viewBox="0 0 24 24" aria-hidden="true">' + INFO_ICONS[key] + '</svg><div><div class="infolabel">' + label + '</div><div class="infovalue">' + (value ? esc(value) : '－') + '</div></div></div>';
+  function contactHtml(c){
+    const rows = [['担当者', c.person], ['会場の担当者', c.venuePerson]].filter((r) => r[1]);
+    return rows.length ? '<div class="infoline contact"><svg viewBox="0 0 24 24" aria-hidden="true">' + INFO_ICONS.person + '</svg><div>' + rows.map(([label, v]) => '<div class="infovalue"><span class="infolabel">' + label + '</span>　' + esc(v) + '</div>').join('') + '</div></div>' : '';
+  }
   function renderInfo(c){
     return '<div class="card"><div class="infohead"><span class="bigdate">' + (c.date ? mmdd(c.date) + '（' + weekday(c.date) + '）' : '日付未定') + '</span>' + (c.hasPrep ? '<span class="tag">前日準備あり</span>' : '') + '</div>' +
-      '<div class="venue">' + (c.venue ? esc(c.venue) : '会場未入力') + '</div>' + (c.address ? '<div class="soft">' + esc(c.address) + '</div>' : '') + (c.point ? '<div class="soft">' + esc(pointText(c.point)) + '</div>' : '') + '</div>' +
+      '<div class="venue">' + (c.venue ? esc(c.venue) : '会場未入力') + '</div>' + (c.address ? '<div class="soft">' + esc(c.address) + '</div>' : '') + (c.point ? '<div class="soft">' + esc(pointText(c.point)) + '</div>' : '') + contactHtml(c) + '</div>' +
       '<div class="card">' + infoLine('parking', '中継車の駐車位置', c.parking) + infoLine('power', '電源', c.power) + infoLine('access', '搬入経路', c.access) + '</div>' +
       '<div class="card">' + infoLine('memo', 'メモ', c.memo) + '</div>' +
       '<div class="bar"><button type="button" class="primary" id="infoEdit">編集</button><button type="button" id="caseCopy">コピー</button><button type="button" class="danger" id="caseDel">ゴミ箱へ</button></div>';
@@ -1082,12 +1098,19 @@
   // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
   function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
   const routeName = (v) => (v.from.trim() ? v.from.trim() + '→' + v.to.trim() : v.to.trim());
-  function renderDist(c){
-    return (c.routes.length ? c.routes.map((r) => '<div class="card" data-kind="routes" data-id="' + esc(r.id) + '"><div class="ttl">' + esc(r.name.replace('→', ' → ') || '経路') + '</div>' +
-      '<div class="stats">' + [['地図（高低差なし）', r.points.length > 1 ? routeLength(r.points) + ' m' : '未なぞり'], ['実測', r.measured !== null ? r.measured + ' m' : '未入力'], ['足す長さ', r.extra ? r.extra + ' m' : '－']]
-        .map((x) => '<div><span class="soft">' + x[0] + '</span><b>' + x[1] + '</b></div>').join('') + '<div><span class="soft">必要な長さ</span><span class="big">' + neededText(r) + '</span></div></div>' +
+  // 距離のカード: 左に必要な長さ、右に出発と到着。内訳とボタンは下の1行
+  function routeCard(r){
+    const [from, to] = routeEnds(r.name), n = neededLength(r), id = esc(r.id);
+    const ends = from && to ? [['出発', from], ['到着', to]].map(([k, v]) => '<div><span>' + k + '</span>' + esc(v) + '</div>').join('') : '<div>' + esc(r.name || '経路') + '</div>';
+    const detail = ['地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
+    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead">' +
+      '<div class="need"><span>必要な長さ' + (n.from ? '（' + n.from + '）' : '') + '</span><b>' + (n.from ? n.m + ' m' : '未測定') + '</b></div><div class="ends">' + ends + '</div></div>' +
       (r.memo ? '<div class="soft pre">' + esc(r.memo) + '</div>' : '') +
-      '<div class="acts"><button type="button" data-map data-f="map-' + esc(r.id) + '">地図でなぞる</button><button type="button" data-edit data-f="edit-' + esc(r.id) + '">実測値・編集</button><button type="button" data-copy data-f="copy-' + esc(r.id) + '">コピー</button></div></div>').join('') : empty('まだ経路がありません')) +
+      '<div class="rfoot"><span class="soft">' + detail + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
+        '<button type="button" data-' + k + ' data-f="' + k + '-' + id + '" aria-label="' + label + '">' + text + '</button>').join('') + '</div></div>';
+  }
+  function renderDist(c){
+    return (c.routes.length ? c.routes.map(routeCard).join('') : empty('まだ経路がありません')) +
       '<div class="bar"><button type="button" class="primary" id="routeAdd">＋ 経路を追加</button></div>';
   }
   const byTime = (a, b) => (!a.time - !b.time) || a.time.localeCompare(b.time);
@@ -1290,7 +1313,7 @@
     const radioSheet = {
       mobile: () => '<h2>伝送（携帯）' + (c.mobile.length ? '　上り / 下り（Mbps）と判定' : '') + '</h2>' + carrierTable(),
       fpu: () => '<h2>伝送（FPU）</h2>' + fpuTable() };
-    const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)],
+    const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)], ['担当者', c.person], ['会場の担当者', c.venuePerson],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     return '<h1>下見シート　' + esc(c.name) + '</h1><table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' +
       '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
