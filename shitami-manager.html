@@ -208,7 +208,7 @@
   @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 0; min-width:0; padding:0 2px; font-size:.8125rem; } }
   .sortbar{ display:flex; justify-content:flex-end; margin-bottom:6px; }
   .sort-row{ display:flex; align-items:center; gap:6px; padding:6px 8px; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); }
-  .sort-row > span{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .sort-row > span:not(.grip){ flex:1; min-width:0; overflow-wrap:anywhere; }
   .sort-row button{ flex:none; min-width:44px; min-height:44px; padding:0; }
   .sort-row button:disabled{ opacity:.35; }
   #pgCase ul li.cat, #pgCase ul li.grp{ list-style:none; }
@@ -216,6 +216,9 @@
   .sheet table.days + table.days{ margin-top:8px; border-top:4px solid #000; }
   .sheet table.days tr.day th{ background:#6b6b6b; color:#fff; font-weight:700; }
   .sheet table.days.main tr.day th{ background:#0B5C75; }
+  .sort-row .grip{ flex:none; width:44px; min-height:44px; display:flex; align-items:center; justify-content:center; font-size:1.25rem; color:var(--ink-soft); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .sort-row.dragging{ outline:2px solid var(--accent); background:var(--tint); }
+  .sort-row.dragging .grip{ cursor:grabbing; }
 </style>
 </head>
 <body>
@@ -845,7 +848,9 @@
       if(!list.length) return '';
       const row = (x) => {
         const i = list.indexOf(x), name = sortName[kind](x);
-        return '<li class="sort-row" data-kind="' + kind + '" data-id="' + esc(x.id) + '"><span>' + esc(name) + '</span>' +
+        // data-g が同じ行どうしだけを、ドラッグで入れ替える
+        const g = kind === 'items' ? JSON.stringify([kind, x.category || '', x.group || '']) : kind;
+        return '<li class="sort-row" data-kind="' + kind + '" data-id="' + esc(x.id) + '" data-g="' + esc(g) + '"><span class="grip" aria-hidden="true">≡</span><span>' + esc(name) + '</span>' +
           [[-1, '▲', '上へ', 'up'], [1, '▼', '下へ', 'down']].map(([step, mark, label, key]) => '<button type="button" data-move="' + step + '" data-f="' + key + '-' + esc(x.id) + '" aria-label="' + label + ': ' + esc(name) + '"' + (neighbor(list, kind, i, step) < 0 ? ' disabled' : '') + '>' + mark + '</button>').join('') + '</li>';
       };
       const rows = kind === 'items' ? groupItems(list).map((g) => g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)) : list.map(row);
@@ -859,6 +864,55 @@
     const on = view.sort === k;
     return '<div class="sortbar"><button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button></div>' + (on ? renderSort(c, k) : RENDER[k](c));
   }
+  // ドラッグ: ≡ をつかんで、同じまとまりの中で行を入れ替え、離したときに保存する（キーボードは ▲▼）
+  let drag = null;
+  function dragMove(){
+    if(!drag) return;
+    if(!drag.row.isConnected){ dragEnd(); return; } // 別の端末の更新で画面が作り直されたら、やめる
+    const peers = Array.from(drag.row.parentNode.children).filter((e) => e.dataset.g === drag.row.dataset.g);
+    const at = peers.indexOf(drag.row);
+    for(let i = 0; i < peers.length; i++){
+      const r = peers[i].getBoundingClientRect(), mid = r.top + r.height / 2;
+      if(i < at && drag.y < mid){ peers[i].before(drag.row); break; }
+      if(i > at && drag.y > mid && (i === peers.length - 1 || drag.y <= peers[i + 1].getBoundingClientRect().top + peers[i + 1].offsetHeight / 2)){ peers[i].after(drag.row); break; }
+    }
+  }
+  function dragScroll(){
+    if(!drag) return;
+    const edge = 60, step = drag.y < edge ? -12 : drag.y > window.innerHeight - edge ? 12 : 0;
+    if(step){ window.scrollBy(0, step); dragMove(); }
+    if(drag) drag.frame = requestAnimationFrame(dragScroll);
+  }
+  function dragEnd(save){
+    const d = drag; if(!d) return;
+    drag = null;
+    cancelAnimationFrame(d.frame);
+    d.row.classList.remove('dragging');
+    if(!save || !d.row.isConnected) return;
+    const kind = d.row.dataset.kind;
+    const order = Array.from(d.row.parentNode.children).filter((e) => e.dataset.g === d.row.dataset.g).map((e) => e.dataset.id);
+    if(order.join() === d.start) return;
+    patchCase(view.caseId, (c) => {
+      const byId = new Map(c[kind].map((x) => [x.id, x])), moved = new Set(order);
+      const queue = order.map((id) => byId.get(id)).filter(Boolean);
+      // 動かしたまとまりが元々あった位置に、新しい順で詰め直す
+      return Object.assign({}, c, { [kind]: c[kind].map((x) => (moved.has(x.id) ? queue.shift() : x)) });
+    });
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest && e.target.closest('.grip');
+    if(!grip || drag || e.button > 0) return;
+    e.preventDefault();
+    const row = grip.closest('.sort-row');
+    drag = { row: row, y: e.clientY, id: e.pointerId,
+      start: Array.from(row.parentNode.children).filter((x) => x.dataset.g === row.dataset.g).map((x) => x.dataset.id).join() };
+    row.classList.add('dragging');
+    drag.frame = requestAnimationFrame(dragScroll);
+  });
+  document.addEventListener('pointermove', (e) => { if(drag && e.pointerId === drag.id){ drag.y = e.clientY; dragMove(); } });
+  document.addEventListener('pointerup', (e) => { if(drag && e.pointerId === drag.id) dragEnd(true); });
+  document.addEventListener('pointercancel', (e) => { if(drag && e.pointerId === drag.id){ dragEnd(); render(); } });
+
   function render(){
     const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
     const c = view.page === 'case' ? curCase() : null;
