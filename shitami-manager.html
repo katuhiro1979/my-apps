@@ -167,8 +167,8 @@
   .mapbar input{ flex:1; min-width:0; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--bg); }
   /* 下見シート（印刷・PDF保存）。紙面の体裁は、印刷とプレビューで共通 */
   .printonly{ display:none; }
-  .sheet{ font-size:10.5pt; line-height:1.5; }
-  .sheet h1{ font-size:16pt; margin:0 0 6px; overflow-wrap:anywhere; } .sheet h2{ font-size:12pt; margin:12px 0 4px; break-after:avoid; }
+  .sheet{ font-size:var(--sheet-size,10.5pt); line-height:1.5; }
+  .sheet h1{ font-size:1.5em; margin:0 0 6px; overflow-wrap:anywhere; } .sheet h2{ font-size:1.15em; margin:12px 0 4px; break-after:avoid; }
   .sheet p{ margin:0; }
   .sheet table{ width:100%; border-collapse:collapse; }
   .sheet th, .sheet td{ border:1px solid #000; padding:3px 6px; text-align:left; vertical-align:top; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -195,6 +195,9 @@
   .sheet tr.cat td, .sheet tr.grp td{ font-weight:700; break-after:avoid; }
   .sheet tr.cat td{ background:#eee; }
   #pg-items li.cat, #pg-items li.grp{ background:none; border:0; box-shadow:none; padding:0; min-height:0; display:block; }
+  #prevSizes{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0 0 8px; }
+  #prevSizes button{ flex:1 1 52px; min-height:44px; padding-left:4px; padding-right:4px; }
+  #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 </style>
 </head>
 <body>
@@ -284,6 +287,7 @@
 <dialog id="prevDlg" aria-labelledby="prevTitle">
   <h2 id="prevTitle" tabindex="-1">印刷プレビュー</h2>
   <div class="dfoot" style="margin:0 0 8px"><button type="button" id="prevClose">閉じる</button><button type="button" id="prevZoom" aria-pressed="false">拡大</button><button type="button" class="primary" id="prevPrint">印刷・PDF保存</button></div>
+  <div id="prevSizes" role="group" aria-label="印刷の文字サイズ"><span>文字</span><button type="button" data-size="9">小</button><button type="button" data-size="10.5">標準</button><button type="button" data-size="12">大</button><button type="button" data-size="14">特大</button></div>
   <div id="prevBody"></div>
   <p class="soft">ページの区切りは目安です。実際の印刷と数行ずれることがあります。</p>
 </dialog>
@@ -979,6 +983,22 @@
     const pages = Array.from(box.children);
     pages.forEach((p, i) => p.insertAdjacentHTML('beforebegin', '<div class="pgcap">' + (i + 1) + ' / ' + pages.length + ' ページ</div>'));
   }
+  // 印刷の文字サイズ（この端末だけの設定。アプリ画面の文字サイズとは別）
+  const SHEET_KEY = 'shitami-sheet-size', SHEET_SIZES = ['9', '10.5', '12', '14'];
+  function applySheetSize(v){
+    const size = SHEET_SIZES.includes(v) ? v : '10.5';
+    document.documentElement.style.setProperty('--sheet-size', size + 'pt');
+    $('#prevSizes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
+  }
+  let savedSize = '';
+  try{ savedSize = localStorage.getItem(SHEET_KEY); }catch(e){ /* 読めなければ標準 */ }
+  applySheetSize(savedSize);
+  $('#prevSizes').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if(!b) return;
+    applySheetSize(b.dataset.size);
+    try{ localStorage.setItem(SHEET_KEY, b.dataset.size); }catch(err){ /* 保存できなくても、開いている間は反映する */ }
+    renderPreview();
+  });
   let zoomed = false;
   function fitPreview(){
     const box = $('#prevBody'), pages = box.querySelectorAll('.prevpage');
