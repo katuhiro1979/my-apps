@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>価格くらべ</title>
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="価格くらべ">
+<link rel="manifest" href="price-compare-manifest.json">
+<link rel="icon" href="price-compare-icon-192.png">
+<link rel="apple-touch-icon" href="price-compare-icon-192.png">
+<script>
+  /* 保存済みの表示設定を、画面が描かれる前に反映（ちらつき防止）。 */
+  try{ var t=localStorage.getItem('price-compare-theme'); if(t==='light'||t==='dark') document.documentElement.setAttribute('data-theme',t); }catch(e){}
+  try{ var f={s:0.9,m:1,l:1.15,xl:1.3}[localStorage.getItem('price-compare-font-size')]; if(f) document.documentElement.style.setProperty('--fs',f); }catch(e){}
+</script>
+<style>
+  /* ===== デザイントークン（ライト／ダーク。ダークは端末の設定に自動で従う） =====
+     ★ダークの値は2か所（prefers-color-scheme の中と :root[data-theme="dark"]）にある。値を変えるときは、必ず両方を同じに直す */
+  :root{
+    color-scheme:light dark;
+    --bg:#F4F5F7; --paper:#FFFFFF; --surface-2:#EEF0F4;
+    --ink:#1B2333; --ink-soft:#505A6E; --line:#D7DBE3;
+    /* 主色（値札の紺色） */
+    --accent:#1F4E79; --on-accent:#FFFFFF; --tint:#E2ECF6; --focus:#1D6FD8;
+    /* 状態色: 文字色は、背景の上でコントラスト比4.5以上。背景（-bg）は、色と --paper を混ぜて自動で作る（ダークでも同じ式で追従する） */
+    --danger:#B3281C; --ok:#1A6E49; --warn:#8A5209;
+    --danger-bg:color-mix(in oklch, var(--danger) 14%, var(--paper));
+    --ok-bg:color-mix(in oklch, var(--ok) 14%, var(--paper));
+    --warn-bg:color-mix(in oklch, var(--warn) 16%, var(--paper));
+    --maxw:640px; /* 画面の幅の上限。固定ボタン・下のナビを足すときも、この値に合わせる */
+    --shadow-lg:0 8px 28px rgba(27,35,51,.22);
+    --radius:14px; --radius-s:10px;
+    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; /* 余白の刻み */
+    --font:"BIZ UDPGothic",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
+      --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440;
+      --accent:#9CC8F5; --on-accent:#0E1116; --tint:#1F2D3D; --focus:#6FA8FF;
+      --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+      --shadow-lg:0 8px 28px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="light"]{ color-scheme:light; }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0E1116; --paper:#171B22; --surface-2:#1F242C;
+    --ink:#E8ECF2; --ink-soft:#A3ADBD; --line:#2D3440;
+    --accent:#9CC8F5; --on-accent:#0E1116; --tint:#1F2D3D; --focus:#6FA8FF;
+    --danger:#FF8176; --ok:#5FD39A; --warn:#F0B45A;
+    --shadow-lg:0 8px 28px rgba(0,0,0,.6);
+  }
+  /* color-mix に対応していない古いブラウザ用の固定色（-bg の3色。ライト／ダークの3か所） */
+  @supports not (background:color-mix(in oklch, red, blue)){
+    :root{ --danger-bg:#FCEBEB; --ok-bg:#E3F3EA; --warn-bg:#F8EBD6; }
+    @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; } }
+    :root[data-theme="dark"]{ --danger-bg:#3A1C1A; --ok-bg:#16301F; --warn-bg:#3A2D15; }
+  }
+
+  /* 文字サイズの倍率（小・標準・大・特大）。文字の大きさは rem か継承で書く（px で書くと変わらない）。余白・44px は固定のまま */
+  :root{ --fs:1; }
+  html{ font-size:calc(100% * var(--fs)); }
+
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
+  main{ max-width:var(--maxw); margin:0 auto; }
+  @media (min-width:900px){ :root{ --maxw:960px; } } /* PCでは広げる。1列のままでよいアプリは、この行を消す */
+  header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
+  h1{ font-size:1.25rem; margin:0; }
+  button, input, select, textarea{ font:inherit; color:inherit; }
+  button{ min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); cursor:pointer; transition:background-color .15s, transform .1s; }
+  button.primary{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{ outline:3px solid var(--focus); outline-offset:2px; }
+  button:active{ transform:scale(.98); }
+  @media (hover:hover){ button:not(.primary):hover{ background:var(--surface-2); } button.primary:hover{ filter:brightness(1.08); } }
+  .fs{ display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px; }
+  .fs button{ min-width:44px; padding:0 10px; }
+  .fs button[aria-pressed="true"], .fs button[aria-pressed="true"]:hover{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .bar{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px; }
+  .add{ display:flex; gap:8px; margin-bottom:16px; }
+  .add input{ flex:1; min-width:0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
+  .add input:focus-visible{ border-color:var(--accent); }
+  ul{ list-style:none; margin:0; padding:0; }
+  #list > li{ display:flex; align-items:center; gap:10px; padding:8px 12px; margin-bottom:8px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
+  /* 商品カード（1件が1つの li） */
+  #list > li[data-id]{ display:block; padding:12px 14px; margin-bottom:12px; }
+  .head{ display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; }
+  .head .text{ flex:1 1 10em; min-width:0; margin:0; font-size:1.05rem; overflow-wrap:anywhere; }
+  .head .acts{ display:flex; gap:4px; margin-left:auto; }
+  button.del{ color:var(--danger); }
+  .pmemo{ margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .foot{ display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; margin-top:var(--sp-2); padding-top:var(--sp-2); border-top:1px solid var(--line); }
+  button.done-btn[aria-pressed="true"], button.done-btn[aria-pressed="true"]:hover{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  #list > li.done{ background:var(--surface-2); }
+  #list > li.done .text{ color:var(--ink-soft); }
+  .empty{ color:var(--ink-soft); text-align:center; padding:20px 16px; border:1px dashed var(--line); border-radius:var(--radius); background:var(--paper); }
+  .vh{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; } /* 読み上げだけに出す文字 */
+  /* 消えない通知（警告など。閉じるまで残る） */
+  .notice{ display:flex; align-items:flex-start; gap:8px; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--danger); border-radius:10px; background:var(--danger-bg); color:var(--danger); font-size:.9rem; }
+  .notice[hidden]{ display:none; }
+  .notice span{ flex:1; padding-top:10px; }
+  .notice button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; }
+  /* 確認画面（標準の confirm の代わり） */
+  #cfm{ margin:auto; width:min(420px,calc(100% - 32px)); max-height:none; padding:16px; border-radius:16px; }
+  #cfm p{ margin:0 0 14px; line-height:1.6; white-space:pre-line; }
+  #cfm .acts{ display:flex; gap:8px; }
+  #cfm .acts button{ flex:1; }
+  .err{ color:var(--danger); font-size:.875rem; min-height:1.2em; margin-bottom:4px; } /* 入力エラーの表示欄（部品集の showErr 用） */
+  .toast{ position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; align-items:center; gap:12px; padding:10px 14px; background:var(--ink); color:var(--bg); border-radius:12px; box-shadow:var(--shadow-lg); z-index:50; width:max-content; max-width:calc(100vw - 32px); }
+  .toast{ top:auto; right:auto; margin:0; border:0; overflow:visible; } /* popover（最前面の層）の既定の見た目を打ち消す */
+  .toast.show{ display:flex; }
+  .toast button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; flex:none; white-space:nowrap; }
+  /* 候補（サイトごとの出品） */
+  .offers{ margin-top:var(--sp-2); }
+  .offer{ display:flex; align-items:stretch; gap:6px; margin-top:6px; }
+  .offer .edit-offer{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; padding:6px 10px; text-align:left; overflow-wrap:anywhere; }
+  .offer .site{ font-weight:700; }
+  .offer .real{ margin-left:auto; font-size:1.1rem; font-weight:700; }
+  .offer .sub{ flex-basis:100%; color:var(--ink-soft); font-size:.875rem; white-space:pre-wrap; }
+  .offer a{ display:flex; align-items:center; justify-content:center; flex:none; min-width:48px; min-height:44px; border:1px solid var(--line); border-radius:var(--radius-s); color:inherit; font-size:.9rem; }
+  .offer.best-row .edit-offer{ border-color:var(--ok); background:var(--ok-bg); }
+  .offer .best{ color:var(--ok); font-weight:700; }
+  .offer .diff{ font-weight:700; }
+  .offer.excluded .edit-offer{ border-style:dashed; color:var(--ink-soft); }
+  .searches{ display:flex; flex-wrap:wrap; gap:6px; margin-top:var(--sp-2); }
+  .searches a{ display:flex; align-items:center; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-s); color:inherit; text-decoration:none; font-size:.9rem; }
+  /* 入力の画面 */
+  dialog.form{ margin:auto; width:min(480px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); }
+  dialog.form h2{ margin:0 0 8px; font-size:1.1rem; overflow-wrap:anywhere; }
+  dialog.form .f{ display:block; margin-bottom:10px; }
+  dialog.form .f[hidden]{ display:none; }
+  dialog.form .f > span{ display:block; font-size:.9rem; color:var(--ink-soft); }
+  dialog.form input:not([type=checkbox]), dialog.form select, dialog.form textarea{ width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--line); border-radius:var(--radius-s); background:var(--paper); }
+  dialog.form .chk{ display:flex; align-items:center; gap:10px; min-height:44px; }
+  dialog.form .chk input{ width:22px; height:22px; }
+  dialog.form [aria-invalid="true"]{ border-color:var(--danger); }
+  dialog.form .acts{ display:flex; gap:8px; flex-wrap:wrap; }
+  dialog.form .acts .primary{ flex:1; }
+  /* ===== 共通部品（医療管理で整えたもの。必要なものだけ使う） ===== */
+  /* 警告は、色だけに頼らない: ▲（<span aria-hidden="true">▲</span>）＋文字＋色の面 */
+  .warn{ display:inline-block; color:var(--danger); background:var(--danger-bg); font-weight:700; font-size:.9rem; line-height:1.4; padding:2px 10px; border-radius:8px; }
+  /* 状態の札。予定の注意（今日・明日）は赤い .warn にせず .tag.today。赤は異常・期限切れ専用 */
+  .tag{ display:inline-block; font-size:.875rem; line-height:1.4; padding:1px 10px; border-radius:99px; background:var(--tint); color:var(--ink); }
+  .tag.today{ background:var(--accent); color:var(--on-accent); font-weight:700; }
+  .tag.ok{ background:var(--ok-bg); color:var(--ok); }
+  .tag.caution{ background:var(--warn-bg); color:var(--warn); } /* 注意（黄）。赤の .warn より弱い */
+  /* 大きな数字は専用クラス。<b> や <strong> そのものには大きさを付けない（全部が巨大化する） */
+  .num{ font-size:1.4rem; font-weight:700; }
+  /* カードの下の操作行（情報と操作を分ける） */
+  .card{ padding:12px 14px; margin-bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
+  .card .acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-2); padding-top:var(--sp-2); border-top:1px solid var(--line); }
+  .soft{ color:var(--ink-soft); font-size:.9rem; }
+  /* 文字は、本文16px・補足でも14px（0.875rem）を下回らせない。タブなど幅が足りない所だけ360px以上で14px */
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; animation:none !important; } button:active{ transform:none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>価格くらべ</h1>
+    <button id="themeBtn" type="button" aria-label="表示の切り替え"></button>
+  </header>
+
+  <div class="fs" role="group" aria-label="文字サイズ">
+    <span class="soft">文字</span>
+    <button type="button" data-fs="s">小</button>
+    <button type="button" data-fs="m">標準</button>
+    <button type="button" data-fs="l">大</button>
+    <button type="button" data-fs="xl">特大</button>
+  </div>
+
+  <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
+
+  <div class="bar">
+    <button id="exportBtn" type="button">書き出し（JSON）</button>
+    <button id="importBtn" type="button">読み込み</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+  </div>
+
+  <form class="add" id="addForm">
+    <input id="addText" type="text" placeholder="商品名を入力" maxlength="100" autocomplete="off" aria-label="商品名">
+    <button class="primary" type="submit">追加</button>
+  </form>
+  <ul id="list"></ul>
+</main>
+
+<dialog id="cfm" aria-labelledby="cfmMsg">
+  <form method="dialog">
+    <p id="cfmMsg"></p>
+    <div class="acts"><button class="primary" id="cfmNo" value="no"></button><button id="cfmOk" value="ok"></button></div>
+  </form>
+</dialog>
+
+<dialog class="form" id="offerDlg" aria-labelledby="offerTitle">
+  <form id="offerForm" novalidate>
+    <h2 id="offerTitle">候補</h2>
+    <label class="f"><span>サイト</span><select id="oSite"><option value="mercari">メルカリ</option><option value="yfleama">Yahoo!フリマ</option><option value="yauction">ヤフオク</option></select></label>
+    <label class="f"><span>価格（円）</span><input id="oPrice" inputmode="numeric" autocomplete="off"></label>
+    <label class="f" id="fPriceType"><span>価格の種類</span><select id="oPriceType"><option value="current">現在価格</option><option value="buynow">即決価格</option></select></label>
+    <label class="f" id="fEndDate"><span>終了日（任意）</span><input id="oEndDate" type="date"></label>
+    <label class="f chk"><input id="oShipInc" type="checkbox"> 送料込み</label>
+    <label class="f" id="fShipping"><span>送料（円。分からない・着払いは空のまま）</span><input id="oShipping" inputmode="numeric" autocomplete="off"></label>
+    <label class="f"><span>クーポン値引き（円・任意）</span><input id="oCoupon" inputmode="numeric" autocomplete="off"></label>
+    <label class="f"><span>個数</span><input id="oQty" inputmode="numeric" autocomplete="off"></label>
+    <label class="f"><span>状態</span><select id="oCondition"><option value="unknown">不明</option><option value="new">未使用</option><option value="used">中古</option></select></label>
+    <label class="f"><span>URL（任意）</span><input id="oUrl" type="url" maxlength="1000" autocomplete="off"></label>
+    <label class="f"><span>メモ（任意）</span><textarea id="oMemo" rows="2" maxlength="500"></textarea></label>
+    <label class="f"><span>価格を確認した日</span><input id="oChecked" type="date"></label>
+    <label class="f chk"><input id="oGone" type="checkbox"> 売り切れ・終了</label>
+    <div class="err" id="err" role="alert"></div>
+    <div class="acts"><button class="primary" id="oSave" type="submit">保存</button><button id="oCancel" type="button">キャンセル</button><button id="oDelete" class="del" type="button">この候補を削除</button></div>
+  </form>
+</dialog>
+
+<dialog class="form" id="itemDlg" aria-labelledby="itemTitle">
+  <form id="itemForm" novalidate>
+    <h2 id="itemTitle">商品を編集</h2>
+    <label class="f"><span>商品名</span><input id="iName" maxlength="100" autocomplete="off"></label>
+    <label class="f"><span>メモ（任意）</span><textarea id="iMemo" rows="3" maxlength="500"></textarea></label>
+    <div class="err" id="iErr" role="alert"></div>
+    <div class="acts"><button class="primary" id="iSave" type="submit">保存</button><button id="iCancel" type="button">キャンセル</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" type="button">元に戻す</button><button id="toastClose" type="button" aria-label="閉じる">×</button></div>
+
+<!-- クラウド同期（右下の☁ボタンは、このスクリプトが作る）。読み込めなくても端末内だけで動く -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous" defer></script>
+<script src="cloud-sync.js" defer></script>
+<script>
+(function(){
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+
+  // 保存キー、クラウド上のアプリ名、テーマのキー
+  const STORAGE_KEY = 'price-compare-data-v1';
+  const THEME_KEY = 'price-compare-theme';
+  const FS_KEY = 'price-compare-font-size';
+  const APP_NAME = '価格くらべ'; // クラウドの app_name。他のアプリと重複させない（重複すると上書きされる）
+  const SYNC_KEY = 'data-v1';
+
+  let items = [];       // 商品の一覧（各商品が候補 offers を持つ）
+  let cloud = null;     // クラウド同期。読み込めない環境では null のまま
+  let undoFn = null;    // 直前の操作を元に戻す関数
+
+  // ---------- 日付の部品 ----------
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  function todayISO(){ const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  // 年月・日付の検証（13月や2月30日、5桁の年を通さない）。日付の欄を作るときに使う
+  const isYM = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s || '');
+  function isDate(s){
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    if(!m) return false;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+  }
+  // 数値・文字列の検証（範囲外は0／空に）。sanitizeItem で使う
+  const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), max) : 0; };
+  const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+  // ---------- 保存と読み込み ----------
+  // 読み込んだ値を検証して、壊れた項目や不正な値を取り除く（端末・クラウド・ファイルに共通）
+  // 商品1件の検証。キーの順番は固定する（同期の比較のため）
+  function sanitizeItem(x){
+    if(!x || typeof x.name !== 'string' || !x.name.trim()) return null;
+    return { id: String(x.id || Date.now() + Math.random()), name: x.name.slice(0, 100), memo: typeof x.memo === 'string' ? x.memo.slice(0, 500) : '', done: !!x.done, offers: (Array.isArray(x.offers) ? x.offers : []).map(sanitizeOffer).filter(Boolean).slice(0, MAX_OFFERS) };
+  }
+  const SITES = { mercari:'メルカリ', yfleama:'Yahoo!フリマ', yauction:'ヤフオク' };
+  const CONDITIONS = { unknown:'状態不明', new:'未使用', used:'中古' };
+  const MAX_YEN = 99999999;
+  const MAX_OFFERS = 50;
+  const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  const isUrl = (s) => /^https?:\/\//i.test(s);
+  // 候補1件の検証。サイトか価格が不正なら捨てる。キーの順番は固定する
+  function sanitizeOffer(x){
+    if(!x || !Object.hasOwn(SITES, x.site) || !isInt(x.price, 1, MAX_YEN)) return null;
+    const auction = x.site === 'yauction';
+    const inc = x.shipIncluded !== false;
+    const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    return {
+      id: String(x.id || Date.now() + Math.random()),
+      site: x.site,
+      price: x.price,
+      shipIncluded: inc,
+      shipping: !inc && isInt(x.shipping, 0, MAX_YEN) ? x.shipping : null,
+      coupon: isInt(x.coupon, 0, MAX_YEN) ? x.coupon : 0,
+      qty: isInt(x.qty, 1, 9999) ? x.qty : 1,
+      priceType: auction ? (x.priceType === 'buynow' ? 'buynow' : 'current') : '',
+      endDate: auction && isDate(x.endDate) ? x.endDate : '',
+      condition: Object.hasOwn(CONDITIONS, x.condition) ? x.condition : 'unknown',
+      url: text(x.url, 1000),
+      memo: text(x.memo, 500),
+      checkedAt: isDate(x.checkedAt) ? x.checkedAt : '',
+      gone: !!x.gone
+    };
+  }
+  // 検証して、id の重複を振り直す（重複すると片方の編集でもう片方が消えるため）。端末・クラウド・ファイルの読み込みはすべてこれを通す
+  function sanitizeList(arr){
+    const list = uniqueIds(arr.map(sanitizeItem).filter(Boolean));
+    list.forEach((it) => uniqueIds(it.offers));
+    return list;
+  }
+  function uniqueIds(list){
+    const seen = new Set();
+    return list.map((it) => {
+      let n = 2, v = it.id;
+      while(seen.has(v)) v = it.id + '_' + (n++);
+      it.id = v; seen.add(v);
+      return it;
+    });
+  }
+  // 検証で除かれる商品と候補の数、値が補正される商品の数（list は sanitizeList の結果）
+  function lossOf(d, list){
+    const count = (arr) => arr.reduce((n, x) => n + (x && Array.isArray(x.offers) ? x.offers.length : 0), 0);
+    return {
+      items: d.length - list.length,
+      offers: count(d) - count(list),
+      fixed: d.filter((x) => { const n = sanitizeItem(x); return n && Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(n[k])); }).length
+    };
+  }
+  // 別タブやクラウドから来たデータに欠けや補正があれば、元データを退避して知らせる
+  function checkIncoming(d, list, from){
+    const l = lossOf(d, list);
+    if(l.items || l.offers || l.fixed) quarantine(JSON.stringify(d), from + 'のデータの一部を読み込めないか、補正しました。');
+  }
+  let lastRaw = null;       // 最後に保存・読み込みした保存データ（古い画面の検出用）
+  let loadFailed = false;   // 保存データが壊れていて、空で起動したとき true
+  let saveLocked = false;   // 壊れたデータを退避できなかったとき true。次の保存で元データを失わないよう、保存を止める
+  // 読み込めなかった元データを別キーへ退避する（次の保存で消えないように）。日時つきで3世代まで
+  function quarantine(raw, msg){
+    try{
+      const P = STORAGE_KEY + '-corrupt';
+      const keys = Object.keys(localStorage).filter((k) => k.indexOf(P) === 0).sort();
+      let k = keys.filter((x) => localStorage.getItem(x) === raw)[0]; // 同じ内容なら書き直さない
+      if(!k){
+        k = P + '-' + Date.now();
+        localStorage.setItem(k, raw);
+        keys.concat(k).sort().slice(0, -3).forEach((x) => localStorage.removeItem(x));
+      }
+      notice(msg + '元データは「' + k + '」に退避しました。');
+    }catch(e2){
+      saveLocked = true; // 退避できないまま保存すると、元データを上書きして失う
+      notice(msg + '元データを退避できなかったため、保存を止めています。ブラウザのデータを消さず、書き出し（JSON）で控えてください。');
+    }
+  }
+  function load(){
+    let raw = null;
+    try{
+      raw = localStorage.getItem(STORAGE_KEY); lastRaw = raw;
+      const d = raw ? JSON.parse(raw) : [];
+      if(!Array.isArray(d)) throw new Error('形式が正しくありません');
+      items = sanitizeList(d);
+      // 配列は読めたが、中身が検証で落ちたとき（黙って消えて、次の保存で確定するのを防ぐ）
+      if(d.length && items.length < d.length){
+        if(!items.length) loadFailed = true;
+        quarantine(raw, '保存データの一部（' + (d.length - items.length) + '件）を読み込めませんでした。');
+      }else{
+        // 件数は同じでも、値が補正された（長い文字の切り詰め・不正な値の除去など）ときも、元データを退避して知らせる。
+        // sanitizeItem が返すキーのうち、元データにあって値が変わったものを数える（id の振り直しは数えない）
+        const fixed = d.filter((x) => { const n = sanitizeItem(x); return n && Object.keys(n).some((k) => k !== 'id' && x[k] !== undefined && JSON.stringify(x[k]) !== JSON.stringify(n[k])); }).length;
+        if(fixed) quarantine(raw, '保存データの一部（' + fixed + '件）の値を補正して読み込みました。');
+      }
+    }catch(e){
+      items = []; loadFailed = true;
+      if(raw) quarantine(raw, '保存データを読み込めませんでした。');
+    }
+  }
+  // 保存できたら true。失敗時は警告を出して false（クラウドへは知らせない）
+  function save(){
+    if(saveLocked){ notice('元データを退避できていないため、保存を止めています。書き出し（JSON）で控えてください。'); return false; }
+    try{
+      // 別のタブが先に保存していたら、上書きせずに最新を取り込む（storage イベントが届く前の短い間の上書きを防ぐ）
+      const cur = localStorage.getItem(STORAGE_KEY);
+      if(cur !== null && lastRaw !== null && cur !== lastRaw){ adoptStored(cur); return false; }
+      const s = JSON.stringify(items);
+      localStorage.setItem(STORAGE_KEY, s); lastRaw = s;
+    }catch(e){
+      notice('端末に保存できませんでした。このまま閉じると変更が失われます。書き出し（JSON）で保存してください。');
+      return false;
+    }
+    if(cloud) cloud.notifyChanged(); // 端末へ保存した直後に必ず呼ぶ
+    return true;
+  }
+
+  // 別のタブで保存されたら最新の内容に更新する（古い画面のまま上書きして消すのを防ぐ）
+  function adoptStored(raw){
+    if(raw === null) return; // 別のタブがデータを消した場合は、空のまま取り込まない
+    try{
+      const d = JSON.parse(raw);
+      if(!Array.isArray(d)) return;
+      lastRaw = raw;
+      items = sanitizeList(d);
+      checkIncoming(d, items, '別のタブ');
+      clearUndo();
+      render();
+      toast('別のタブでデータが更新されたため、最新の内容に更新しました。');
+    }catch(err){ /* 壊れた値は無視 */ }
+  }
+  window.addEventListener('storage', (e) => { if(e.key === STORAGE_KEY) adoptStored(e.newValue); });
+  // 凍結・キャッシュ復帰したタブは storage イベントを受け取れないため、戻ったときに見比べる
+  function checkStale(){
+    let cur = null;
+    try{ cur = localStorage.getItem(STORAGE_KEY); }catch(e){ return; }
+    if(cur && lastRaw !== null && cur !== lastRaw) adoptStored(cur);
+  }
+  window.addEventListener('pageshow', (e) => { if(e.persisted) checkStale(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) checkStale(); });
+
+  // ---------- 画面 ----------
+  // 消えない通知（警告など。閉じるまで残る）
+  function notice(msg){ $('#noticeMsg').textContent = msg; $('#notice').hidden = false; }
+  $('#noticeClose').addEventListener('click', () => { $('#notice').hidden = true; });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const yen = (n) => n.toLocaleString('ja-JP') + '円';
+  // 実質価格 = 価格 + 送料 - クーポン（0未満は0）。送料が分からなければ null
+  function realPrice(o){
+    if(!o.shipIncluded && o.shipping === null) return null;
+    return Math.max(0, o.price + (o.shipIncluded ? 0 : o.shipping) - o.coupon);
+  }
+  // 順位を付ける。売り切れ・終了と送料未定は、順位に入れない。個数が違う候補があれば1個あたりで比べる
+  function rankOffers(list, today){
+    const ended = [], unknown = [], live = [];
+    list.forEach((o) => {
+      if(o.gone || (o.endDate && o.endDate < today)) ended.push(o);
+      else if(realPrice(o) === null) unknown.push(o);
+      else live.push(o);
+    });
+    const perUnit = live.some((o) => o.qty !== live[0].qty);
+    const rows = live.map((o) => { const real = realPrice(o); return { o: o, real: real, value: perUnit ? real / o.qty : real }; })
+      .sort((a, b) => a.value - b.value);
+    rows.forEach((r) => {
+      const min = rows[0].value;
+      r.best = r.value === min;
+      r.diff = Math.round(r.value - min);
+      r.pct = min > 0 ? Math.round((r.value - min) / min * 100) : null;
+    });
+    return { perUnit: perUnit, ranked: rows, unknown: unknown, ended: ended };
+  }
+  const SEARCH = {
+    mercari: 'https://jp.mercari.com/search?keyword=',
+    yfleama: 'https://paypayfleamarket.yahoo.co.jp/search/',
+    yauction: 'https://auctions.yahoo.co.jp/search/search?p='
+  };
+  const searchUrl = (site, name) => SEARCH[site] + encodeURIComponent(name.toWellFormed ? name.toWellFormed() : name);
+  function searchHtml(name){
+    return '<div class="searches">' + Object.keys(SITES).map((k) =>
+      '<a class="search" href="' + esc(searchUrl(k, name)) + '" target="_blank" rel="noopener noreferrer">' + SITES[k] + 'で検索</a>').join('') + '</div>';
+  }
+  // r は順位内の行（順位外は null）。note は順位外の理由
+  function offerHtml(o, r, perUnit, note){
+    const real = realPrice(o);
+    const mark = !r ? '<span class="why">' + note + '</span>'
+      : r.best ? '<span class="best">★最安</span>'
+      : '<span class="diff">+' + yen(r.diff) + (r.pct === null ? '' : '（+' + r.pct + '%）') + '</span>';
+    const sub = [
+      real !== null && (perUnit || o.qty > 1) ? '1個あたり ' + yen(Math.round(real / o.qty)) : '',
+      o.priceType === 'current' ? '現在価格（上がる可能性）' : (o.priceType === 'buynow' ? '即決価格' : ''),
+      CONDITIONS[o.condition], o.qty > 1 ? o.qty + '個' : '',
+      o.shipIncluded ? '送料込み' : (o.shipping === null ? '' : '送料' + yen(o.shipping)),
+      o.coupon ? 'クーポン-' + yen(o.coupon) : '',
+      o.endDate ? '終了日 ' + o.endDate : '',
+      o.checkedAt ? '確認 ' + o.checkedAt : '',
+      o.memo
+    ].filter(Boolean).join('・');
+    return '<div class="offer' + (!r ? ' excluded' : (r.best ? ' best-row' : '')) + '" data-offer="' + esc(o.id) + '"><button type="button" class="edit-offer">' +
+      '<span class="site">' + SITES[o.site] + '</span>' + mark +
+      '<span class="real">' + yen(real === null ? o.price : real) + '</span><span class="sub">' + esc(sub) + '</span></button>' +
+      (isUrl(o.url) ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer">開く</a>' : '') + '</div>';
+  }
+  function offersHtml(list){
+    const k = rankOffers(list, todayISO());
+    return k.ranked.map((r) => offerHtml(r.o, r, k.perUnit)).join('') +
+      k.unknown.map((o) => offerHtml(o, null, false, '▲送料未定')).join('') +
+      k.ended.map((o) => offerHtml(o, null, false, o.gone ? '売り切れ・終了' : '終了')).join('');
+  }
+  function cardHtml(it){
+    return '<li class="' + (it.done ? 'done' : '') + '" data-id="' + esc(it.id) + '">' +
+      '<div class="head"><h2 class="text">' + esc(it.name) + '</h2>' +
+      '<div class="acts"><button class="edit" type="button" aria-label="「' + esc(it.name) + '」を編集">編集</button><button class="del" type="button" aria-label="「' + esc(it.name) + '」を削除">削除</button></div></div>' +
+      (it.memo ? '<p class="pmemo soft">' + esc(it.memo) + '</p>' : '') +
+      searchHtml(it.name) +
+      '<div class="offers">' + offersHtml(it.offers) + '</div>' +
+      '<div class="foot"><button class="add-offer" type="button">＋候補を追加</button><button class="done-btn" type="button" aria-pressed="' + it.done + '">' + (it.done ? '✓ 購入済み' : '購入済みにする') + '</button></div></li>';
+  }
+  function render(){
+    const ul = $('#list');
+    if(!items.length){ ul.innerHTML = '<li class="empty">比べたい商品名を入れて「追加」を押してください</li>'; return; }
+    // 未購入を先に、購入済みは下にまとめる
+    ul.innerHTML = items.filter((x) => !x.done).concat(items.filter((x) => x.done)).map(cardHtml).join('');
+  }
+  // 描き直しで消えたフォーカスを、同じ商品の同じボタンへ戻す
+  function focusIn(id, sel){
+    const li = Array.prototype.find.call(document.querySelectorAll('#list > li[data-id]'), (x) => x.dataset.id === id);
+    const el = li && li.querySelector(sel);
+    (el || $('#addText')).focus();
+  }
+
+  $('#addForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#addText').value.trim();
+    if(!name) return;
+    if(!setItems([{ id: String(Date.now()), name: name.slice(0, 100), memo: '', done: false, offers: [] }].concat(items))) return;
+    $('#addText').value = '';
+    render();
+  });
+  $('#list').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-id]');
+    if(!li) return;
+    const i = items.findIndex((it) => it.id === li.dataset.id);
+    if(i < 0) return;
+    const item = items[i];
+    if(e.target.closest('.del')){
+      if(!setItems(items.filter((x) => x.id !== item.id))) return;
+      render();
+      $('#addText').focus();
+      toast('削除しました', () => {
+        if(items.some((x) => x.id === item.id)) return;
+        const at = Math.min(i, items.length);
+        if(setItems(items.slice(0, at).concat(item, items.slice(at)))) render();
+      });
+    }else if(e.target.closest('.done-btn')){
+      if(!setItems(items.map((x) => (x.id === item.id ? Object.assign({}, x, { done: !x.done }) : x)))) return;
+      render();
+      focusIn(item.id, '.done-btn');
+    }else if(e.target.closest('button.edit')){
+      openItem(item.id);
+    }else if(e.target.closest('.add-offer')){
+      if(item.offers.length >= MAX_OFFERS){ toast('候補は1つの商品につき' + MAX_OFFERS + '件までです'); return; }
+      openOffer(item.id, null);
+    }else if(e.target.closest('.edit-offer')){
+      openOffer(item.id, e.target.closest('[data-offer]').dataset.offer);
+    }
+  });
+
+  // ---------- 候補の入力画面 ----------
+  let editing = null;   // { itemId, offerId（追加なら null）, base（開いた時点の入力値） }
+  const dlg = $('#offerDlg');
+  // 全角数字・カンマ・「円」を受け付ける。空や数でないものは null
+  function toInt(text){
+    const t = String(text).normalize('NFKC').replace(/[,\s円¥]/g, '');
+    return /^\d+$/.test(t) ? Number(t) : null;
+  }
+  const FIELDS = ['#oSite', '#oPrice', '#oPriceType', '#oEndDate', '#oShipInc', '#oShipping', '#oCoupon', '#oQty', '#oCondition', '#oUrl', '#oMemo', '#oChecked', '#oGone'];
+  const snapshot = (sels) => JSON.stringify(sels.map((q) => { const el = $(q); return el.type === 'checkbox' ? el.checked : el.value; }));
+  function showParts(){
+    const auction = $('#oSite').value === 'yauction';
+    $('#fPriceType').hidden = !auction;
+    $('#fEndDate').hidden = !auction;
+    $('#fShipping').hidden = $('#oShipInc').checked;
+  }
+  function clearInvalid(){
+    $('#err').textContent = '';
+    document.querySelectorAll('[aria-invalid]').forEach((el) => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+  }
+  function showErr(sel, msg){
+    $('#err').textContent = msg;
+    const el = $(sel);
+    el.closest('.f').after($('#err'));
+    el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'err'); el.focus();
+    $('#err').scrollIntoView({ block: 'nearest' });
+  }
+  function openOffer(itemId, offerId){
+    const item = items.find((x) => x.id === itemId);
+    if(!item) return;
+    const o = offerId === null ? null : item.offers.find((x) => x.id === offerId);
+    if(offerId !== null && !o) return;
+    clearInvalid();
+    $('#offerTitle').textContent = (o ? '候補を編集：' : '候補を追加：') + item.name;
+    $('#oSite').value = o ? o.site : 'mercari';
+    $('#oPrice').value = o ? o.price : '';
+    $('#oPriceType').value = o && o.priceType ? o.priceType : 'current';
+    $('#oEndDate').value = o ? o.endDate : '';
+    $('#oShipInc').checked = o ? o.shipIncluded : true;
+    $('#oShipping').value = o && o.shipping !== null ? o.shipping : '';
+    $('#oCoupon').value = o && o.coupon ? o.coupon : '';
+    $('#oQty').value = o ? o.qty : 1;
+    $('#oCondition').value = o ? o.condition : 'unknown';
+    $('#oUrl').value = o ? o.url : '';
+    $('#oMemo').value = o ? o.memo : '';
+    $('#oChecked').value = o ? o.checkedAt : todayISO();
+    $('#oGone').checked = o ? o.gone : false;
+    $('#oDelete').hidden = !o;
+    showParts();
+    editing = { itemId: itemId, offerId: offerId, base: snapshot(FIELDS), old: o };
+    dlg.showModal();
+    $('#oPrice').focus();
+  }
+  // 入力値を読む。問題があれば、その欄を示して null
+  function readForm(){
+    const price = toInt($('#oPrice').value);
+    if(!isInt(price, 1, MAX_YEN)){ showErr('#oPrice', '価格を1円以上の数字で入れてください'); return null; }
+    const inc = $('#oShipInc').checked;
+    const optional = (sel, min, max, empty, msg) => {
+      const raw = $(sel).value.trim();
+      if(!raw) return empty;
+      const n = toInt(raw);
+      if(isInt(n, min, max)) return n;
+      showErr(sel, msg); return undefined;
+    };
+    const shipping = inc ? null : optional('#oShipping', 0, MAX_YEN, null, '送料は数字で入れてください（分からなければ空のまま）');
+    if(shipping === undefined) return null;
+    const coupon = optional('#oCoupon', 0, MAX_YEN, 0, 'クーポンは0以上の数字で入れてください');
+    if(coupon === undefined) return null;
+    const qty = optional('#oQty', 1, 9999, 1, '個数は1〜9999で入れてください');
+    if(qty === undefined) return null;
+    const url = $('#oUrl').value.trim();
+    if(url && !isUrl(url)){ showErr('#oUrl', 'URL は http:// か https:// で始めてください'); return null; }
+    if($('#oSite').value === 'yauction' && $('#oEndDate').validity.badInput){ showErr('#oEndDate', '終了日が正しくありません'); return null; }
+    if($('#oChecked').validity.badInput){ showErr('#oChecked', '確認した日が正しくありません'); return null; }
+    const old = editing.old;
+    let checkedAt = $('#oChecked').value;
+    // 価格や送料を直して、確認日を触っていなければ、今日にする
+    if(old && checkedAt === old.checkedAt && (price !== old.price || shipping !== old.shipping)) checkedAt = todayISO();
+    return sanitizeOffer({ id: editing.offerId || 'o' + Date.now(), site: $('#oSite').value, price: price, shipIncluded: inc, shipping: shipping, coupon: coupon, qty: qty,
+      priceType: $('#oPriceType').value, endDate: $('#oEndDate').value, condition: $('#oCondition').value, url: url, memo: $('#oMemo').value, checkedAt: checkedAt, gone: $('#oGone').checked });
+  }
+  const withOffers = (itemId, fn) => items.map((x) => (x.id === itemId ? Object.assign({}, x, { offers: fn(x.offers) }) : x));
+  let committing = false;   // 確認を待つ間の二重押しを防ぐ
+  const askOverwrite = (what) => askConfirm('画面を開いている間に、この' + what + 'が更新されました。入力した内容で上書きしますか？', '上書きする', '入力に戻る');
+  $('#offerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if(committing) return;
+    clearInvalid();
+    const o = readForm();
+    if(!o) return;
+    const itemId = editing.itemId, offerId = editing.offerId;
+    const find = () => {
+      const item = items.find((x) => x.id === itemId);
+      return { item: item, now: item && item.offers.find((x) => x.id === offerId) };
+    };
+    let f = find();
+    if(f.now && JSON.stringify(f.now) !== JSON.stringify(editing.old)){
+      committing = true;
+      const ok = await askOverwrite('候補');
+      committing = false;
+      if(!ok) return;
+      f = find();
+    }
+    const item = f.item, has = !!f.now;
+    if(!item || (offerId !== null && !has)){ gone(dlg, item ? '候補' : '商品'); return; }
+    if(!setItems(withOffers(itemId, (list) => (has ? list.map((x) => (x.id === offerId ? o : x)) : list.concat(o))))){ $('#err').textContent = '保存できませんでした'; return; }
+    dlg.close();
+    render();
+    focusIn(itemId, '.add-offer');
+  });
+  $('#oDelete').addEventListener('click', () => {
+    const itemId = editing.itemId, offerId = editing.offerId;
+    const item = items.find((x) => x.id === itemId);
+    const at = item ? item.offers.findIndex((x) => x.id === offerId) : -1;
+    if(at < 0){ dlg.close(); return; }
+    const removed = item.offers[at];
+    if(!setItems(withOffers(itemId, (list) => list.filter((x) => x.id !== offerId)))) return;
+    dlg.close();
+    render();
+    focusIn(itemId, '.add-offer');
+    toast('候補を削除しました', () => {
+      const now = items.find((x) => x.id === itemId);
+      if(!now || now.offers.some((x) => x.id === offerId)) return;
+      if(setItems(withOffers(itemId, (list) => list.slice(0, at).concat(removed, list.slice(at))))) render();
+    });
+  });
+  $('#oSite').addEventListener('change', showParts);
+  $('#oShipInc').addEventListener('change', showParts);
+  $('#offerForm').addEventListener('input', clearInvalid);
+  // キャンセルと Esc は、入力が変わっていれば確認する
+  async function askClose(d, sels, base){
+    if(snapshot(sels) === base || await askConfirm('入力した内容は保存されません。閉じますか？', '閉じる', '入力に戻る')) d.close();
+  }
+  $('#oCancel').addEventListener('click', () => askClose(dlg, FIELDS, editing.base));
+  function guardEsc(d, sels, base){
+    const ask = () => { if(!$('#cfm').open) askClose(d, sels, base()); };
+    d.addEventListener('keydown', (e) => { if(e.key === 'Escape'){ e.preventDefault(); ask(); } });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); ask(); }); // Android の戻る操作など
+  }
+  // 確認画面の Esc も同じ。ブラウザ任せにすると、下の入力画面までまとめて閉じることがある
+  $('#cfm').addEventListener('keydown', (e) => { if(e.key === 'Escape'){ e.preventDefault(); $('#cfm').close('no'); } });
+  guardEsc(dlg, FIELDS, () => editing.base);
+
+  // 開いている間に、別のタブや同期で消えたとき
+  function gone(d, what){
+    d.close();
+    render();
+    $('#addText').focus();
+    toast('この' + what + 'は削除されたため、保存しませんでした', null, true);
+  }
+
+  // ---------- 商品の編集画面 ----------
+  const itemDlg = $('#itemDlg');
+  const ITEM_FIELDS = ['#iName', '#iMemo'];
+  let editingItem = null;   // { id, base }
+  function openItem(id){
+    const item = items.find((x) => x.id === id);
+    if(!item) return;
+    $('#iName').value = item.name; $('#iMemo').value = item.memo;
+    $('#iErr').textContent = ''; $('#iName').removeAttribute('aria-invalid');
+    editingItem = { id: id, base: snapshot(ITEM_FIELDS), old: JSON.stringify([item.name, item.memo]) };
+    itemDlg.showModal();
+    $('#iName').focus();
+  }
+  $('#itemForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if(committing) return;
+    const name = $('#iName').value.trim();
+    if(!name){ $('#iErr').textContent = '商品名を入れてください'; $('#iName').setAttribute('aria-invalid', 'true'); $('#iName').focus(); return; }
+    const id = editingItem.id;
+    const now = items.find((x) => x.id === id);
+    if(now && JSON.stringify([now.name, now.memo]) !== editingItem.old){
+      committing = true;
+      const ok = await askOverwrite('商品');
+      committing = false;
+      if(!ok) return;
+    }
+    if(!items.some((x) => x.id === id)){ gone(itemDlg, '商品'); return; }
+    if(!setItems(items.map((x) => (x.id === id ? Object.assign({}, x, { name: name.slice(0, 100), memo: $('#iMemo').value.slice(0, 500) }) : x)))){ $('#iErr').textContent = '保存できませんでした'; return; }
+    itemDlg.close();
+    render();
+    focusIn(id, 'button.edit');
+  });
+  $('#iCancel').addEventListener('click', () => askClose(itemDlg, ITEM_FIELDS, editingItem.base));
+  guardEsc(itemDlg, ITEM_FIELDS, () => editingItem.base);
+
+  // ---------- 元に戻す（トースト） ----------
+  // 保存して items を入れ替える。保存できなければ元に戻して false（警告は save() が出す）
+  function setItems(next){
+    const before = items;
+    items = next;
+    // 保存中に別タブの内容を取り込んだとき（items が入れ替わっている）は、戻さない。戻すと次の保存で別タブの変更が消える
+    if(!save()){ if(items === next) items = before; return false; }
+    loadFailed = false; // 正常に保存できたので、「破損で空になった」状態は終わり
+    return true;
+  }
+  let toastTimer = null;
+  const toastEl = $('#toast');
+  function hideToast(){
+    toastEl.classList.remove('show');
+    try{ if(toastEl.hidePopover && toastEl.matches(':popover-open')) toastEl.hidePopover(); }catch(e){}
+  }
+  // important: 警告など、読む時間が要るメッセージ（長く出す）。<dialog> を使うアプリでも隠れないよう、popover の最前面の層に出す
+  function toast(msg, undo, important){
+    $('#toastMsg').textContent = msg;
+    undoFn = undo || null;
+    $('#toastUndo').style.display = undo ? '' : 'none';
+    toastEl.classList.add('show');
+    try{ if(toastEl.showPopover && !toastEl.matches(':popover-open')) toastEl.showPopover(); }catch(e){}
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, important ? 30000 : 6000);
+  }
+  // 外部の更新（他タブ・クラウド）が入ったら、古い「元に戻す」は使えなくする
+  function clearUndo(){
+    if(undoFn){ undoFn = null; hideToast(); }
+  }
+  $('#toastUndo').addEventListener('click', () => {
+    if(undoFn) undoFn();
+    undoFn = null;
+    hideToast();
+  });
+  toastEl.addEventListener('click', (e) => { if(!e.target.closest('button')) hideToast(); });
+  $('#toastClose').addEventListener('click', () => { undoFn = null; hideToast(); });
+
+  // ---------- 確認画面（標準の confirm の代わり） ----------
+  // 押したボタンが ok なら true。安全な方（戻る）に初期フォーカスを置く
+  function askConfirm(msg, okLabel, noLabel){
+    return new Promise((resolve) => {
+      const d = $('#cfm');
+      $('#cfmMsg').textContent = msg; $('#cfmOk').textContent = okLabel; $('#cfmNo').textContent = noLabel || 'キャンセル';
+      d.returnValue = 'no';
+      d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true });
+      d.showModal(); $('#cfmNo').focus();
+    });
+  }
+
+  // ---------- 書き出し・読み込み（バックアップ用） ----------
+  function exportJson(prefix){
+    const blob = new Blob([JSON.stringify({ app: APP_NAME, items: items })], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'price-compare-' + (prefix || '') + todayISO() + '.json';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('#exportBtn').addEventListener('click', () => exportJson());
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if(!file) return;
+    try{
+      const d = JSON.parse(await file.text());
+      if(!d || !Array.isArray(d.items)) throw new Error('形式が違います');
+      // 他のアプリのバックアップや、別形式のファイルを取り込まない
+      if(d.app !== undefined && d.app !== APP_NAME) throw new Error('このアプリのバックアップではありません');
+      if(d.items.length && !d.items.some((x) => x && typeof x.name === 'string')) throw new Error('形式が違います');
+      const next = sanitizeList(d.items);
+      let msg = '現在のデータ（' + items.length + '件）を、読み込んだ ' + next.length + ' 件に置き換えます。よろしいですか？';
+      const loss = lossOf(d.items, next);
+      if(loss.items || loss.offers) msg = '【注意】読み込めない商品 ' + loss.items + ' 件・候補 ' + loss.offers + ' 件は除かれます。 ' + msg;
+      if(!next.length && items.length) msg = '【注意】ファイルは0件です。現在の' + items.length + '件がすべて消えます。 ' + msg;
+      else if(items.length >= 5 && next.length < items.length / 2) msg = '【注意】ファイルの件数が現在の半分未満です。 ' + msg;
+      if(!(await askConfirm(msg, '置き換える', 'やめる'))) return;
+      // 置き換える前のデータを退避する（日時つきで3世代まで）。あわせてJSONも自動で保存する
+      try{
+        const cur = localStorage.getItem(STORAGE_KEY);
+        if(cur){
+          localStorage.setItem(STORAGE_KEY + '-prev-' + Date.now(), cur);
+          Object.keys(localStorage).filter((k) => k.indexOf(STORAGE_KEY + '-prev-') === 0).sort().slice(0, -3).forEach((k) => localStorage.removeItem(k));
+        }
+      }catch(e2){ /* 退避できなくても、JSONの自動保存で守る */ }
+      exportJson('取り込み前-');
+      const before = items;
+      if(!setItems(next)) return;
+      render();
+      toast('読み込みました', () => { if(setItems(before)) render(); });
+    }catch(err){
+      toast('読み込めませんでした: ' + err.message);
+    }
+  });
+
+  // ---------- 文字サイズ（この端末だけの設定。同期しない） ----------
+  const FS_SCALE = { s:0.9, m:1, l:1.15, xl:1.3 };
+  function applyFontSize(t){
+    const size = Object.hasOwn(FS_SCALE, t) ? t : 'm';
+    document.documentElement.style.setProperty('--fs', String(FS_SCALE[size]));
+    document.querySelectorAll('[data-fs]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fs === size)));
+  }
+  document.querySelectorAll('[data-fs]').forEach((b) => b.addEventListener('click', () => {
+    try{ localStorage.setItem(FS_KEY, b.dataset.fs); }catch(e){ /* 保存できなくても表示は切り替える */ }
+    applyFontSize(b.dataset.fs);
+  }));
+  let savedFs = 'm';
+  try{ savedFs = localStorage.getItem(FS_KEY); }catch(e){ /* 読めないときは標準 */ }
+  applyFontSize(savedFs);
+
+  // ---------- 表示の切り替え（自動 → ライト → ダーク） ----------
+  const THEME_NEXT = { auto:'light', light:'dark', dark:'auto' };
+  const THEME_LABEL = { auto:'◐ 自動', light:'☀ ライト', dark:'☾ ダーク' };
+  function getTheme(){
+    try{ const t = localStorage.getItem(THEME_KEY); return (t === 'light' || t === 'dark') ? t : 'auto'; }
+    catch(e){ return 'auto'; }
+  }
+  function applyTheme(t){
+    if(t === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+    $('#themeBtn').textContent = THEME_LABEL[t];
+    $('#themeBtn').setAttribute('aria-label', '表示の切り替え（現在: ' + THEME_LABEL[t].slice(2) + '。押すと' + THEME_LABEL[THEME_NEXT[t]].slice(2) + '）');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      const dark = (m.getAttribute('media') || '').indexOf('dark') >= 0;
+      m.setAttribute('content', t === 'light' ? '#F4F5F7' : (t === 'dark' ? '#0E1116' : (dark ? '#0E1116' : '#F4F5F7')));
+    });
+  }
+  $('#themeBtn').addEventListener('click', () => {
+    const next = THEME_NEXT[getTheme()];
+    try{ localStorage.setItem(THEME_KEY, next); }catch(e){ /* 保存できなくても表示は切り替える */ }
+    applyTheme(next);
+  });
+  applyTheme(getTheme());
+
+  // 開いたまま日付が変わったら、終了の表示を描き直す
+  let shownDay = todayISO();
+  function redrawIfNewDay(){ if(!document.hidden && todayISO() !== shownDay){ shownDay = todayISO(); render(); } }
+  document.addEventListener('visibilitychange', redrawIfNewDay);
+  setInterval(redrawIfNewDay, 60000);
+
+  // ---------- オフライン対応（PWA） ----------
+  if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+    navigator.serviceWorker.register('price-compare-sw.js').catch(() => {});
+  }
+
+  load();
+  render();
+
+  // ---------- クラウド同期（cloud-sync.js） ----------
+  function startCloud(){
+    if(!window.CloudSync) return;
+    cloud = CloudSync.init({
+      appName: APP_NAME,
+      key: SYNC_KEY,
+      getData: function(){ return { items: items }; },
+      trustEmpty: function(){ return !loadFailed; }, // 破損で空になっただけなら、空をクラウドへ送らない
+      hasData: function(){ return items.length > 0; },
+      applyData: function(d){
+        if(!d || !Array.isArray(d.items)) throw new Error('データ形式が違います');
+        const next = sanitizeList(d.items);
+        checkIncoming(d.items, next, 'クラウド');
+        // 先に端末へ保存する。失敗したら画面も古いままにして、次回の同期でやり直す
+        try{ const s = JSON.stringify(next); localStorage.setItem(STORAGE_KEY, s); lastRaw = s; }
+        catch(e){ notice('クラウドのデータを端末に保存できませんでした。'); throw e; }
+        items = next;
+        loadFailed = false;
+        clearUndo();
+        render();
+      }
+    });
+  }
+  // 同期スクリプトは defer で後から読むため、読み込みが終わってから始める（CDNが遅くても、一覧は先に出る）
+  if(document.readyState === 'complete') startCloud(); else window.addEventListener('load', startCloud);
+})();
+</script>
+</body>
+</html>
