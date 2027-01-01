@@ -520,7 +520,8 @@
   function setState(next){
     const before = state;
     state = next;
-    if(!save()){ state = before; return false; }
+    // 保存中に別タブの内容を取り込んだときは戻さない（戻すと、次の保存で別タブの変更が消える）
+    if(!save()){ if(state === next) state = before; return false; }
     loadFailed = false; // 正常に保存できたので、「破損で空になった」状態は終わり
     return true;
   }
