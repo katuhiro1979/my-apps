@@ -407,7 +407,7 @@
   }
   const sSite = (x) => { const b = named(x); return b && { id: b.id, name: b.name, point: P(x.point) }; };
   // 伝送タブの欄。順番は全案件で共通
-  const SECTIONS = [['mobile', '携帯（映像伝送）'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']];
+  const SECTIONS = [['mobile', '携帯'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']];
   const sOrder = (v) => Array.from(new Set(Array.isArray(v) ? v : [])).filter((k) => SECTIONS.some((x) => x[0] === k));
   function sanitizeState(d){
     if(!d || typeof d !== 'object' || !Array.isArray(d.cases)) throw new Error('形式が正しくありません');
@@ -845,7 +845,7 @@
   const RENDER = { check: renderCheck, info: renderInfo, items: renderItems, radio: () => '', dist: () => '', day: () => '' };
 
   // ---------- 並べ替え ----------
-  const SORT_LISTS = { items: [['items', '']], radio: [['mobile', '携帯（映像伝送）'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']], dist: [['routes', '']], day: [['members', '']] };
+  const SORT_LISTS = { items: [['items', '']], radio: [['mobile', '携帯'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']], dist: [['routes', '']], day: [['members', '']] };
   const sortName = { items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
     fpu: (x) => (x.place || '送信場所未入力') + (x.siteName ? ' → ' + x.siteName : ''), routes: (x) => x.name.replace('→', ' → ') || '経路',
     ip: (x) => [x.place || '場所未入力', x.type].filter(Boolean).join('　'),
@@ -1034,7 +1034,7 @@
       '<div class="bar"><button type="button" id="luAdd">＋ LiveU</button></div>';
   }
   function renderMobile(c){
-    return '<h3>携帯（映像伝送）</h3>' + (c.mobile.length ? c.mobile.map((m) => card('mobile', m.id, esc([m.place || '場所未入力', m.carrier].filter(Boolean).join(' / ')), judgeHtml(m.judge), [speed(m), esc(m.memo)])).join('') : empty('まだ記録がありません')) +
+    return '<h3>携帯</h3>' + (c.mobile.length ? c.mobile.map((m) => card('mobile', m.id, esc([m.place || '場所未入力', m.carrier].filter(Boolean).join(' / ')), judgeHtml(m.judge), [speed(m), esc(m.memo)])).join('') : empty('まだ記録がありません')) +
       '<div class="bar"><button type="button" id="mobAdd">＋ キャリア</button></div>';
   }
   function renderRadio(c){
