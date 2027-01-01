@@ -670,7 +670,8 @@
   function setState(next){
     const before = st;
     st = next;
-    if(!save()){ st = before; return false; }
+    // 保存中に別タブの内容を取り込んだときは戻さない（戻すと、次の保存で別タブの変更が消える）
+    if(!save()){ if(st === next) st = before; return false; }
     loadFailed = false;
     return true;
   }
@@ -1156,7 +1157,12 @@ let nights = '', nrange = [];
       const recs = Object.assign({}, st.records); recs[dateEdit] = Object.assign({}, cur, { locked:false, unlocked:true });
       st = Object.assign({}, st, { records: recs });
     }
-    if(!patchRec(dateEdit, r)){ st = before; dErr(null, '端末に保存できませんでした。設定→書き出しで、データを保存してください。'); return; }
+    const edited = st;
+    if(!patchRec(dateEdit, r)){
+      if(st === edited){ st = before; dErr(null, '端末に保存できませんでした。設定→書き出しで、データを保存してください。'); }
+      else dErr(null, '別のタブの内容を取り込んだため、保存しませんでした。内容を確かめて、もう一度保存してください。'); // 別タブの内容は戻さない
+      return;
+    }
     closeDlg(); render();
     toast('保存しました', () => { if(setState(before)) render(); });
   });
