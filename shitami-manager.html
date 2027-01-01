@@ -175,8 +175,14 @@
   .sheet th{ background:#ddd; }
   .sheet table.kv th{ width:9em; }
   .sheet, .sheet *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  dialog#prevDlg{ width:min(860px,calc(100% - 12px)); max-height:calc(100% - 12px); padding:10px; }
-  #prevBody{ background:var(--surface-2); border-radius:var(--radius-s); padding:8px; max-height:65vh; overflow:auto; }
+  dialog#prevDlg{ width:100%; height:100%; max-width:100%; max-height:100%; margin:0; border:0; border-radius:0; padding:8px; }
+  dialog#prevDlg[open]{ display:flex; flex-direction:column; }
+  /* 題名は読み上げ用にだけ残す */
+  #prevDlg #prevTitle{ position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  #prevDlg p.soft{ margin:4px 0 0; font-size:.75rem; }
+  #prevBar{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; }
+  #prevPrint{ margin-left:auto; }
+  #prevBody{ background:var(--surface-2); border-radius:var(--radius-s); padding:8px; flex:1; min-height:0; overflow:auto; }
   .pgcap{ text-align:center; color:var(--ink-soft); font-size:.875rem; }
   .prevpage{ width:210mm; min-height:297mm; padding:12mm; margin:0 auto 10px; background:#fff; color:#000; }
   @page{ size:A4; margin:12mm; }
@@ -195,8 +201,9 @@
   .sheet tr.cat td, .sheet tr.grp td{ font-weight:700; break-after:avoid; }
   .sheet tr.cat td{ background:#eee; }
   #pg-items li.cat, #pg-items li.grp{ background:none; border:0; box-shadow:none; padding:0; min-height:0; display:block; }
-  #prevSizes{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0 0 8px; }
-  #prevSizes button{ flex:1 1 52px; min-height:44px; padding-left:4px; padding-right:4px; }
+  #prevSizes{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  #prevSizes button{ flex:1 0 52px; min-height:44px; padding-left:4px; padding-right:4px; }
+  @media (max-width:640px){ #prevSizes{ order:1; flex:1 0 100%; } }
   #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   #editDlg .dfoot{ flex-wrap:wrap; }
   body.wide main{ max-width:max(var(--maxw), 960px); }
@@ -341,8 +348,9 @@
 
 <dialog id="prevDlg" aria-labelledby="prevTitle">
   <h2 id="prevTitle" tabindex="-1">印刷プレビュー</h2>
-  <div class="dfoot" style="margin:0 0 8px"><button type="button" id="prevClose">閉じる</button><button type="button" id="prevZoom" aria-pressed="false">拡大</button><button type="button" class="primary" id="prevPrint">印刷・PDF保存</button></div>
-  <div id="prevSizes" role="group" aria-label="印刷の文字サイズ"><span>文字</span><button type="button" data-size="9">小</button><button type="button" data-size="10.5">標準</button><button type="button" data-size="12">大</button><button type="button" data-size="14">特大</button></div>
+  <div id="prevBar"><button type="button" id="prevClose">閉じる</button><button type="button" id="prevZoom" aria-pressed="false">拡大</button>
+    <div id="prevSizes" role="group" aria-label="印刷の文字サイズ"><span>文字</span><button type="button" data-size="9">小</button><button type="button" data-size="10.5">標準</button><button type="button" data-size="12">大</button><button type="button" data-size="14">特大</button></div>
+    <button type="button" class="primary" id="prevPrint">印刷・PDF保存</button></div>
   <div id="prevBody"></div>
   <p class="soft">ページの区切りは目安です。実際の印刷と数行ずれることがあります。</p>
 </dialog>
@@ -892,8 +900,8 @@
   const RENDER = { check: renderCheck, info: renderInfo, items: renderItems, radio: () => '', dist: () => '', day: () => '' };
 
   // ---------- 並べ替え ----------
-  const SORT_LISTS = { items: [['items', '']], radio: [['mobile', '携帯'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']], dist: [['routes', '']], day: [['members', '']] };
-  const sortName = { items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
+  const SORT_LISTS = { check: [['checks', '']], items: [['items', '']], radio: [['mobile', '携帯'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']], dist: [['routes', '']], day: [['members', '']] };
+  const sortName = { checks: (x) => x.content, items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
     fpu: (x) => (x.place || '送信場所未入力') + (x.siteName ? ' → ' + x.siteName : ''), routes: (x) => x.name.replace('→', ' → ') || '経路',
     ip: (x) => [x.place || '場所未入力', x.type].filter(Boolean).join('　'),
     starlink: (x) => x.place || '場所未入力', liveu: (x) => [x.place || '場所未入力', x.model].filter(Boolean).join('　'),
