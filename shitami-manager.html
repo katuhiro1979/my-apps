@@ -247,6 +247,15 @@
   </form>
 </dialog>
 
+<dialog id="kizaiDlg" aria-labelledby="kizaiTitle">
+  <h2 id="kizaiTitle" tabindex="-1">機材リストから追加</h2>
+  <label for="kizaiProj">案件を選ぶ</label>
+  <select id="kizaiProj" style="width:100%;min-width:0;min-height:44px"></select>
+  <div id="kizaiList" style="max-height:45vh;overflow:auto;margin:8px 0"></div>
+  <p class="err" id="kizaiErr" role="alert"></p>
+  <div class="dfoot"><button type="button" id="kizaiCancel">キャンセル</button><button type="button" class="primary" id="kizaiOk">追加する</button></div>
+</dialog>
+
 <dialog id="mapDlg" aria-labelledby="mapTitle">
   <h2 id="mapTitle" tabindex="-1"></h2>
   <div class="mapbar"><input id="mapSearch" type="search" placeholder="住所・施設名で移動" aria-label="住所・施設名" maxlength="100"><button type="button" id="mapSearchBtn">検索</button></div>
@@ -465,7 +474,7 @@
     $('#toastMsg').textContent = msg;
     undoFn = undo || null;
     $('#toastUndo').style.display = undo ? '' : 'none';
-    const host = ['#cfm', '#mapDlg', '#editDlg', '#mgrDlg', '#prevDlg'].map($).find((d) => d.open) || document.body;
+    const host = ['#cfm', '#mapDlg', '#editDlg', '#mgrDlg', '#prevDlg', '#kizaiDlg'].map($).find((d) => d.open) || document.body;
     if(toastEl.parentNode !== host){ hideToast(); host.append(toastEl); }
     toastEl.classList.add('show');
     try{ if(toastEl.showPopover && !toastEl.matches(':popover-open')) toastEl.showPopover(); }catch(e){}
@@ -635,7 +644,7 @@
     return (c.items.length ? '<p>' + done + '/' + c.items.length + ' 準備</p><ul>' + c.items.map((i) =>
       '<li class="item-row' + (i.done ? ' done' : '') + '" data-id="' + esc(i.id) + '"><label class="chk"><input type="checkbox" data-f="item-' + esc(i.id) + '"' + (i.done ? ' checked' : '') + ' aria-label="準備: ' + esc(i.name) + '"></label>' +
       '<button type="button" class="item-name" data-f="name-' + esc(i.id) + '">' + esc(i.name) + '</button></li>').join('') + '</ul>' : empty('まだ持ち物がありません')) +
-      '<div class="bar"><button type="button" class="primary" id="tplAdd">定番から追加</button><button type="button" id="itemAdd">＋ 追加</button><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
+      '<div class="bar"><button type="button" class="primary" id="tplAdd">定番から追加</button><button type="button" id="itemAdd">＋ 追加</button><button type="button" id="kizaiAdd">機材リストから追加</button><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
   }
   // 定番を案件へ足す。同じ名前があるものは足さない
   function addFromTemplates(caseId){
@@ -646,6 +655,63 @@
     changeCase(caseId, (x) => Object.assign({}, x, { items: x.items.concat(add) }), add.length + '件を追加しました');
     return add.length;
   }
+  // ---------- 機材リストから追加 ----------
+  // 同じサイトの「機材リスト」が端末に保存したデータを読むだけ（書き換えない）
+  let kizai = null; // 開いている間の { caseId, projects }
+  const baseName = (name) => name.replace(/ ×\d+$/, '');
+  function kizaiProjects(){
+    const arr = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+    const text = (v) => (typeof v === 'string' ? v.trim().slice(0, 100) : '');
+    try{
+      const d = JSON.parse(localStorage.getItem('kizai-data-v1'));
+      const equip = new Map(arr(d && d.equipment).filter((e) => !e.deleted).map((e) => [e.id, text(e.name)]));
+      return arr(d && d.projects).filter((p) => !p.deleted && text(p.name)).map((p, i) => {
+        const sum = new Map(); // 同じ機材が複数の行にあるときは、数量を足す
+        arr(p.lines).forEach((l) => {
+          const name = equip.get(l.equipId) || text(l.nameSnap);
+          if(name) sum.set(name, Math.min(9999, (sum.get(name) || 0) + Math.max(1, Math.floor(Number(l.qty)) || 1)));
+        });
+        return { id: String(p.id || i), name: text(p.name), date: text(p.date), lines: Array.from(sum, ([name, qty]) => ({ name: name, qty: qty })) };
+      }).sort((a, b) => b.date.localeCompare(a.date));
+    }catch(e){ return []; }
+  }
+  function renderKizaiList(){
+    const c = state.cases.find((x) => x.id === kizai.caseId);
+    const have = new Set((c ? c.items : []).map((i) => baseName(i.name)));
+    const p = kizai.projects.find((x) => x.id === $('#kizaiProj').value);
+    $('#kizaiList').innerHTML = p.lines.length ? p.lines.map((l, i) => {
+      const used = have.has(l.name);
+      return '<label style="display:flex;gap:8px;align-items:center;min-height:44px;overflow-wrap:anywhere"><input type="checkbox" value="' + i + '"' + (used ? ' disabled' : ' checked') + ' style="flex:none;width:22px;height:22px"><span>' + esc(l.name) + ' ×' + l.qty + (used ? '（追加済み）' : '') + '</span></label>';
+    }).join('') : empty('この案件には機材がありません');
+  }
+  function openKizai(){
+    const c = curCase(); if(!c) return;
+    const projects = kizaiProjects();
+    if(!projects.length){ toast('この端末には、機材リストの案件がありません。機材リストを一度開いて（☁を使う場合は同期して）ください。', null, true); return; }
+    kizai = { caseId: c.id, projects: projects };
+    $('#kizaiProj').innerHTML = projects.map((p) => '<option value="' + esc(p.id) + '">' + esc((p.date ? mmdd(p.date) + ' ' : '') + p.name) + '</option>').join('');
+    const same = projects.find((p) => c.date && p.date === c.date);
+    if(same) $('#kizaiProj').value = same.id;
+    $('#kizaiErr').textContent = '';
+    renderKizaiList();
+    $('#kizaiDlg').showModal(); $('#kizaiTitle').focus();
+  }
+  $('#kizaiProj').addEventListener('change', renderKizaiList);
+  $('#kizaiCancel').addEventListener('click', () => $('#kizaiDlg').close());
+  $('#kizaiOk').addEventListener('click', () => {
+    const c = state.cases.find((x) => x.id === kizai.caseId && !x.deleted);
+    if(!c){ $('#kizaiErr').textContent = '別の画面で案件が削除されたため、追加できません。'; return; }
+    const p = kizai.projects.find((x) => x.id === $('#kizaiProj').value);
+    const have = new Set(c.items.map((i) => baseName(i.name)));
+    const picked = Array.from($('#kizaiList').querySelectorAll('input:checked'), (b) => p.lines[Number(b.value)]).filter((l) => !have.has(l.name));
+    if(!picked.length){ $('#kizaiErr').textContent = '追加する機材を選んでください。'; return; }
+    const add = picked.slice(0, Math.max(0, 200 - c.items.length)).map((l) => sItem({ id: newId(), name: l.name + ' ×' + l.qty, done: false }));
+    const msg = add.length + '件を追加しました' + (add.length < picked.length ? '。持ち物は200件までのため、残りは追加していません' : '');
+    $('#kizaiDlg').close();
+    if(add.length) changeCase(c.id, (x) => Object.assign({}, x, { items: x.items.concat(add) }), msg);
+    else toast(msg, null, true);
+  });
+
   // 案件の中の一覧（持ち物・電波・経路・予定・スタッフ）の追加と編集
   function editRow(kind, id, spec){
     const c = curCase(); if(!c) return;
@@ -1093,7 +1159,7 @@
     }
   });
   const ACTIONS = { infoEdit: editCase, caseCopy: copyCase, caseDel: deleteCase,
-    itemAdd: () => editRow('items', null, SPECS.items), tplAdd: () => addFromTemplates(view.caseId),
+    itemAdd: () => editRow('items', null, SPECS.items), tplAdd: () => addFromTemplates(view.caseId), kizaiAdd: openKizai,
     mobAdd: () => editRow('mobile', null, SPECS.mobile), fpuAdd: () => editRow('fpu', null, SPECS.fpu), routeAdd: () => editRow('routes', null, SPECS.routes),
     schedAdd: () => editRow('schedule', null, SPECS.schedule), memberAdd: () => editRow('members', null, SPECS.members) };
   $('#pgCase').addEventListener('click', (e) => {
