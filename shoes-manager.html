@@ -964,7 +964,8 @@
     if(readOnly){ notice('元データを守るため、保存を止めています。メニューの「書き出し」で元データを保存してください。'); return false; }
     const before = items;
     items = next;
-    if(!save()){ items = before; return false; }
+    // 保存中に別タブの内容を取り込んだときは戻さない（戻すと、次の保存で別タブの変更が消える）
+    if(!save()){ if(items === next) items = before; return false; }
     loadFailed = false; // 正常に保存できたので、「破損で空になった」状態は終わり
     clearUndo();        // 新しい変更が入ったら、古い「元に戻す」は使えなくする（あとの操作を巻き込んで消さないため）
     return true;
