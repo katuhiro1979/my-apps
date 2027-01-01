@@ -250,6 +250,9 @@
   .sheet table.fpu td{ overflow-wrap:anywhere; }
   .sheet table.fpu th, .sheet table.fpu td{ padding-left:3px; padding-right:3px; }
   .contact{ margin-top:10px; padding-bottom:0; border-top:1px solid var(--line); }
+  .sheet table.dist{ table-layout:fixed; }
+  .sheet table.dist td{ overflow-wrap:anywhere; }
+  .sheet table.dist td.need-m{ font-weight:700; }
 </style>
 </head>
 <body>
@@ -1310,6 +1313,25 @@
       return '<table class="fpu"><colgroup>' + widths.map((w) => '<col style="width:' + w + '%">').join('') + '</colgroup><thead><tr>' + ['送信場所', '受信点', '方角', '距離', '帯域', 'dBm', '見通し', '判定', '注'].map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
         notes.map((t, i) => '<p class="foot">※' + (i + 1) + ' ' + esc(t) + '</p>').join('');
     };
+    // 距離は1経路1行。出発が全部同じなら見出しに書き、違えば列にする。単位は m
+    const distTable = () => {
+      const ends = c.routes.map((r) => routeEnds(r.name));
+      const start = ends.length && ends.every((e) => e[0] === ends[0][0]) ? ends[0][0] : '';
+      const head = '<h2>距離' + (start ? '（出発：' + esc(start) + '）' : '') + '</h2>';
+      if(!c.routes.length) return head + '<p>記録なし</p>';
+      const split = !start && ends.some((e) => e[0]), notes = [];
+      const heads = (split ? ['出発', '到着'] : ['到着']).concat('必要な長さ', '地図', '実測', '足す', '注');
+      const widths = (split ? [18, 29] : [47]).concat(15, 10, 10, 10, 8);
+      const rows = c.routes.map((r, i) => {
+        const n = neededLength(r), names = split ? ends[i] : [ends[i][1]];
+        const nums = [r.points.length > 1 ? routeLength(r.points) : '—', r.measured !== null ? r.measured : '—', r.extra || '—', r.memo ? '※' + notes.push(r.memo) : ''];
+        return '<tr>' + names.map((v) => '<td>' + esc(v) + '</td>').join('') + '<td class="ctr need-m">' + (n.from ? n.m + ' m' : '未測定') + '</td>' +
+          nums.map((v) => '<td class="ctr">' + esc(v) + '</td>').join('') + '</tr>';
+      }).join('');
+      return head + '<table class="dist"><colgroup>' + widths.map((w) => '<col style="width:' + w + '%">').join('') + '</colgroup><thead><tr>' + heads.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        notes.map((t, i) => '<p class="foot">※' + (i + 1) + ' ' + esc(t) + '</p>').join('') +
+        '<p class="foot">単位は m。実測があれば実測、なければ地図の値に「足す」を加えた長さです。</p>';
+    };
     const radioSheet = {
       mobile: () => '<h2>伝送（携帯）' + (c.mobile.length ? '　上り / 下り（Mbps）と判定' : '') + '</h2>' + carrierTable(),
       fpu: () => '<h2>伝送（FPU）</h2>' + fpuTable() };
@@ -1319,7 +1341,7 @@
       '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer])) +
       '<h2>持ち物</h2>' + itemTable(c.items) +
       radioOrder().map((k) => (LINK[k] ? (k === radioOrder().find((x) => LINK[x]) ? linkTable() : '') : radioSheet[k]())).join('') +
-      '<h2>距離</h2>' + table(['経路', '地図（高低差なし）', '実測', '必要な長さ', 'メモ'], c.routes.map((r) => [r.name, r.points.length > 1 ? routeLength(r.points) + ' m' : '', r.measured !== null ? r.measured + ' m' : '', neededText(r), r.memo])) +
+      distTable() +
       '<h2>予定</h2>' + dayTables(c) +
       '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role]));
   }
