@@ -272,6 +272,7 @@
   .sched-row span:first-child{ font-weight:700; }
   .sched-row span:nth-child(3){ font-size:.8125rem; color:var(--ink-soft); }
   svg.cable{ display:block; width:100%; max-width:560px; height:auto; margin:0 auto 10px; }
+  svg.cable, .card.route{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 </style>
 </head>
 <body>
@@ -442,6 +443,9 @@
   const sLiveu = (x) => Object.assign({ id: ID(x), place: S(x.place, 100), model: S(x.model, 100), rate: N(x.rate, 0, 100000), delay: N(x.delay, 0, 600), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) }, Object.fromEntries(LU_LINES.map(([k]) => [k, !!x[k]])));
   const sFpu = (x) => ({ id: ID(x), place: S(x.place, 100), point: P(x.point), siteId: S(x.siteId, 60), siteName: S(x.siteName, 100), sitePoint: P(x.sitePoint), band: S(x.band, 100), level: N(x.level, -200, 200), sight: oneOf(x.sight, SIGHT), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) });
   const sPair = (p) => Array.isArray(p) && P({ lat: p[0], lng: p[1] }) ? [p[0], p[1]] : null;
+  // ケーブルの種類: [保存する値, 名前, 線の色]
+  const CABLE_TYPES = [['opt', '光', '#1556c0'], ['camera', 'カメラ', '#b45309'], ['coax', '同軸（SDI）', '#6d28d9'], ['audio', '音声', '#15803d'], ['lan', 'LAN', '#0e7490'], ['power', '電源', '#b91c1c']];
+  const cableType = (r) => CABLE_TYPES.find((t) => t[0] === r.cableType);
   // ケーブル長は「50+100」の形。本数ごとの長さの配列にする（空や形の違うものは null）
   const cableText = (t) => String(t === null || t === undefined ? '' : t).normalize('NFKC').replace(/\s/g, '');
   function cableParts(t){
@@ -451,7 +455,8 @@
     return parts.every((n) => n <= 100000) ? parts : null;
   }
   const sRoute = (x) => Object.assign({ id: ID(x), name: S(x.name, 100), points: Array.isArray(x.points) ? x.points.map(sPair).filter(Boolean).slice(0, 200) : [], measured: N(x.measured, 0, 1000000), extra: N(x.extra, 0, 1000000) || 0, memo: S(x.memo, 500) },
-    cableParts(x.cableFar) ? { cableFar: cableParts(x.cableFar).join('+') } : {}, cableParts(x.cableNear) ? { cableNear: cableParts(x.cableNear).join('+') } : {});
+    cableParts(x.cableFar) ? { cableFar: cableParts(x.cableFar).join('+') } : {}, cableParts(x.cableNear) ? { cableNear: cableParts(x.cableNear).join('+') } : {},
+    CABLE_TYPES.some((t) => t[0] === x.cableType) ? { cableType: x.cableType } : {});
   const sSched = (x) => Object.assign({ id: ID(x), day: x.day === 'prep' ? 'prep' : 'main', time: isTime(x.time) ? x.time : '', content: S(x.content, 100), memo: S(x.memo, 500) }, isDate(x.date) ? { date: x.date } : {});
   const sCheck = (x) => ({ id: ID(x), content: S(x.content, 200), to: S(x.to, 100), answer: S(x.answer, 500), done: !!x.done });
   // 日の内容（下見・前日など）。{ 日付: 文字 }
@@ -1075,7 +1080,7 @@
     c.routes.filter(hasCable).forEach((r) => {
       const [from, to] = routeEnds(r.name), key = from || '始点未入力';
       if(!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ to: to || '行き先未入力', far: r.cableFar || '', near: r.cableNear || '' });
+      groups.get(key).push({ to: to || '行き先未入力', far: r.cableFar || '', near: r.cableNear || '', type: cableType(r) });
     });
     const cut = c.cutName || CUT_NAME, out = [];
     const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
@@ -1084,17 +1089,22 @@
     const label = (x, y, t, width, cls) => '<text' + (cls ? ' class="' + cls + '"' : '') + ' x="' + x + '" y="' + y + '" text-anchor="middle"' + fit(t, 8, width) + '>' + esc(t) + '</text>';
     groups.forEach((rows, from) => {
       for(let at = 0; at < rows.length; at += 14){
-        const list = rows.slice(at, at + 14), h = 44 + list.length * 40, anyFar = list.some((r) => r.far);
+        const list = rows.slice(at, at + 14), used = CABLE_TYPES.filter((t) => list.some((r) => r.type === t));
+        const bottom = 44 + list.length * 40, h = bottom + (used.length ? 24 : 0), anyFar = list.some((r) => r.far);
+        let lx = 10; // 凡例は、名前の長さに合わせて横に並べる
+        const legend = used.map((t) => { const x = lx; lx += 38 + t[1].length * 11;
+          return '<line x1="' + x + '" y1="' + (bottom + 8) + '" x2="' + (x + 20) + '" y2="' + (bottom + 8) + '" stroke="' + t[2] + '" stroke-width="3"/><text x="' + (x + 24) + '" y="' + (bottom + 12) + '" font-size="11">' + esc(t[1]) + '</text>'; }).join('');
         const body = list.map((r, i) => {
-          const y = 60 + i * 40, name = r.to.length > 11 ? [r.to.slice(0, 11), short(r.to.slice(11), 11)] : [r.to];
-          return '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="#000"/><rect x="8" y="' + (y - 17) + '" width="150" height="34" fill="none" stroke="#000"/>' +
+          const y = 60 + i * 40, cut2 = Math.min(11, Math.ceil(r.to.length / 2)), name = r.to.length > 11 ? [r.to.slice(0, cut2), short(r.to.slice(cut2), 11)] : [r.to]; // 2行は半分ずつに分ける
+          const named = (t) => (t && r.type ? r.type[1] + '　' + t : t), far = named(r.far), near = r.far ? r.near : named(r.near);
+          return '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="' + (r.type ? r.type[2] + '" stroke-width="3' : '#000') + '"/><rect x="8" y="' + (y - 17) + '" width="150" height="34" fill="none" stroke="#000"/>' +
             '<text class="dest" x="83" y="' + (name.length > 1 ? y - 2 : y + 5) + '" text-anchor="middle">' + name.map((t, n) => '<tspan x="83" dy="' + (n ? 15 : 0) + '">' + esc(t) + '</tspan>').join('') + '</text>' +
-            (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, r.far, 128) + (r.near ? label(373, y - 6, r.near, 136) : '') : label(303, y - 6, r.near, 270));
+            (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, far, 128) + (near ? label(373, y - 6, near, 136) : '') : label(303, y - 6, near, 270));
         }).join('');
         out.push('<svg class="cable" viewBox="0 0 520 ' + h + '" role="img" aria-label="' + esc(from + 'からのケーブル長の図') + '" font-size="13" fill="#000">' +
           '<rect width="520" height="' + h + '" fill="#fff"/><rect x="0.5" y="0.5" width="519" height="' + (h - 1) + '" fill="none" stroke="#000"/><rect x="380" y="6" width="134" height="26" fill="none" stroke="#000"/><text x="447" y="24" text-anchor="middle" font-weight="700"' + fit(from, 13, 124) + '>' + esc(from) + '</text>' +
-          '<line x1="448" y1="32" x2="448" y2="' + (h - 8) + '" stroke="#000" stroke-width="1.5"/>' +
-          (anyFar ? '<text x="300" y="24" text-anchor="middle" fill="#555" font-size="11"' + fit(cut, 11, 150) + '>' + esc(cut) + '</text>' : '') + body + '</svg>');
+          '<line x1="448" y1="32" x2="448" y2="' + (bottom - 8) + '" stroke="#000" stroke-width="1.5"/>' +
+          (anyFar ? '<text x="300" y="24" text-anchor="middle" fill="#555" font-size="11"' + fit(cut, 11, 150) + '>' + esc(cut) + '</text>' : '') + body + legend + '</svg>');
       }
     });
     return out;
@@ -1161,7 +1171,7 @@
   // 線・足す長さ・メモを引き継いで、追加の画面を開く（実測値は別の区間で誤りのもとになるので空）
   function copyRoute(id){
     const c = curCase(), r = c && c.routes.find((x) => x.id === id);
-    if(r) editRow('routes', null, SPECS.routes, Object.assign({ name: r.name, points: r.points.map((p) => p.slice()), extra: r.extra, memo: r.memo }, r.cableFar ? { cableFar: r.cableFar } : {}, r.cableNear ? { cableNear: r.cableNear } : {}));
+    if(r) editRow('routes', null, SPECS.routes, Object.assign({ name: r.name, points: r.points.map((p) => p.slice()), extra: r.extra, memo: r.memo }, r.cableFar ? { cableFar: r.cableFar } : {}, r.cableNear ? { cableNear: r.cableNear } : {}, r.cableType ? { cableType: r.cableType } : {}));
   }
   // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
   function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
@@ -1170,10 +1180,10 @@
   function routeCard(r){
     const n = neededLength(r), id = esc(r.id);
     const [from, to] = routeEnds(r.name);
-    const lead = from ? from + 'から' : '';
-    const detail = hasCable(r) ? [lead, (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '')].filter(Boolean).join('　') :
-      [lead, '地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
-    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead"><b class="ends">' + esc(to || from || '経路') + '</b>' +
+    const lead = from ? from + 'から' : '', type = cableType(r);
+    const detail = hasCable(r) ? [lead, type ? type[1] : '', (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '')].filter(Boolean).join('　') :
+      [lead, type ? type[1] : '', '地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
+    return '<div class="card route" data-kind="routes" data-id="' + id + '"' + (type ? ' style="border-left:6px solid ' + type[2] + '"' : '') + '><div class="rhead"><b class="ends">' + esc(to || from || '経路') + '</b>' +
       '<b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b></div>' +
       '<div class="rfoot"><span class="soft">' + esc(detail) + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
         '<button type="button" data-' + k + ' data-f="' + k + '-' + id + '" aria-label="' + label + '">' + text + '</button>').join('') + '</div></div>';
@@ -1292,6 +1302,7 @@
     } };
   SPECS.routes = { title: '経路', blank: () => sRoute({ id: newId() }),
     fields: (r) => [{ key: 'from', label: '出発（A地点）', value: routeEnds(r.name)[0], pair: 'start' }, { key: 'to', label: '到着（B地点）', value: routeEnds(r.name)[1], pair: 'end' },
+      { key: 'cableType', label: 'ケーブルの種類', type: 'select', value: r.cableType || '', options: [['', '指定なし']].concat(CABLE_TYPES.map((t) => [t[0], t[1]])) },
       { key: 'cableFar', label: '切り離しより先（m）例 50+100', value: r.cableFar || '', pair: 'start' }, { key: 'cableNear', label: '中継車側（m）', value: r.cableNear || '', pair: 'end' }, { key: 'measured', label: '実測値（m）', value: r.measured, numeric: true },
       { key: 'extra', label: '足す長さ（建物内・階段・余長、m）', value: r.extra || '', numeric: true }, { key: 'memo', label: 'メモ', type: 'textarea', value: r.memo }],
     validate: (v) => (!v.from.trim() && !v.to.trim() ? ['from', '出発か到着の、どちらかを入力してください。'] : null) ||
@@ -1408,7 +1419,7 @@
       const widths = cable ? (split ? [13, 18] : [31]).concat(12, 8, 8, 7, 18, 10, 6) : (split ? [18, 29] : [47]).concat(15, 10, 10, 10, 8);
       const rows = c.routes.map((r, i) => {
         const n = neededLength(r), names = split ? ends[i] : [ends[i][1]];
-        const nums = [r.points.length > 1 ? routeLength(r.points) : '—', r.measured !== null ? r.measured : '—', r.extra || '—'].concat(cable ? [hasCable(r) ? (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '') : '—', hasCable(r) ? cableSum(r) + ' m' : '—'] : [], r.memo ? '※' + notes.push(r.memo) : '');
+        const nums = [r.points.length > 1 ? routeLength(r.points) : '—', r.measured !== null ? r.measured : '—', r.extra || '—'].concat(cable ? [hasCable(r) ? (cableType(r) ? cableType(r)[1] + ' ' : '') + (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '') : '—', hasCable(r) ? cableSum(r) + ' m' : '—'] : [], r.memo ? '※' + notes.push(r.memo) : '');
         
         return '<tr>' + names.map((v) => '<td>' + esc(v) + '</td>').join('') + '<td class="ctr need-m">' + (n.from ? n.m + ' m' : '未測定') + '</td>' +
           nums.map((v) => '<td class="ctr">' + esc(v) + '</td>').join('') + '</tr>';
