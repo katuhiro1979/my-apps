@@ -1155,7 +1155,7 @@
     ['mix', /音声|卓|ミキサー/, '<rect x="2" y="3" width="20" height="18" rx="3"/><text x="12" y="16.5" font-size="12" font-weight="700" text-anchor="middle" fill="#000" stroke="none">音</text>'],
     ['pin', /(?:)/, '<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>']
   ];
-  const iconSvg = (i, x, y, cls) => '<g class="' + cls + '" data-icon="' + i[0] + '" transform="translate(' + x + ' ' + y + ') scale(0.833)" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + i[2] + '</g>';
+  const iconSvg = (i, x, y, cls, scale) => '<g class="' + cls + '" data-icon="' + i[0] + '" transform="translate(' + x + ' ' + y + ') scale(' + (scale || 0.833) + ')" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + i[2] + '</g>';
   const autoIcon = (name) => DEST_ICONS.find((x) => x[1].test(name));
   // 選んだアイコンがあればそれ、無ければ名前から。'none' は出さない
   const destIcon = (name, y, pick) => (pick === 'none' ? '' : iconSvg(DEST_ICONS.find((x) => x[0] === pick) || autoIcon(name), 12, y - 10, 'ico'));
@@ -1313,6 +1313,13 @@
   // 伝送の系統図。左右の縦線の間に回線を描き、その下に記録と信号の矢印を並べる。長いものは分ける
   // max は1枚の高さの目安（印刷用）。画面は分けない
   function txDiagrams(c, max){
+    // 回線名の枠のアイコン。LiveU と FPU は距離の図と同じ
+    const same = (id) => DEST_ICONS.find((x) => x[0] === id);
+    const TX_ICONS = {
+      mobile: ['phone', null, '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],
+      ip: same('vpn'),
+      starlink: ['starlink', null, '<path d="M3 8a10 10 0 0 0 13 13z"/><path d="M9.5 14.5l4-4"/><path d="M14 6a4 4 0 0 1 4 4M14 2a8 8 0 0 1 8 8"/>'],
+      liveu: same('liveu'), fpu: same('fpu') };
     const MAX = max || Infinity, pages = [[]];
     let used = 0;
     const off = c.txOff || [];
@@ -1325,7 +1332,7 @@
       let part = null;
       const start = () => {
         if(used && used + 50 > MAX){ pages.push([]); used = 0; }
-        part = { title: sectionTitle(k), info: [], sigs: [] };
+        part = { kind: k, title: sectionTitle(k), info: [], sigs: [] };
         pages[pages.length - 1].push(part); used += 50;
       };
       start();
@@ -1344,10 +1351,10 @@
     return pages.filter((p) => p.length).map((page) => {
       let y = 58;
       const body = page.map((link) => {
-        const lineY = y, w = link.title.length * 12 + 18;
+        const lineY = y, w = link.title.length * 12 + 38; // 20 はアイコンの分
         let out = '<line x1="126" y1="' + lineY + '" x2="394" y2="' + lineY + '" stroke="#1556c0" stroke-width="3"/>' +
           '<rect x="' + (260 - w / 2) + '" y="' + (lineY - 10) + '" width="' + w + '" height="20" rx="4" fill="#fff" stroke="#1556c0"/>' +
-          '<text class="link" x="260" y="' + (lineY + 4) + '" text-anchor="middle" font-size="12" fill="#1556c0">' + esc(link.title) + '</text>' +
+          iconSvg(TX_ICONS[link.kind], 260 - w / 2 + 6, lineY - 8, 'ico', 0.667) + '<text class="link" x="270" y="' + (lineY + 4) + '" text-anchor="middle" font-size="12" fill="#1556c0">' + esc(link.title) + '</text>' +
           link.info.map((t, i) => '<text class="info" x="260" y="' + (lineY + 24 + i * 15) + '" text-anchor="middle" font-size="11" fill="#000"' + fit(t, 11, 256) + '>' + esc(t) + '</text>').join('');
         const below = link.info.length ? link.info.length * 15 + 4 : 0; // 記録の分だけ、信号を下げる
         if(link.sigs.length) out += '<rect x="142" y="' + (lineY + 16 + below) + '" width="236" height="' + (link.sigs.length * 40 + 6) + '" fill="none" stroke="#888" stroke-dasharray="8 3 2 3"/>';
