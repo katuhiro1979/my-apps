@@ -473,7 +473,7 @@
   const named = (x) => { const name = S(x.name, 100); return name ? { id: ID(x), name: name } : null; };
   const sItem = (x) => { const b = named(x); if(!b) return b; const o = { id: b.id, name: b.name, done: !!x.done }; if(S(x.category, 20)){ o.category = S(x.category, 20); if(S(x.group, 20)) o.group = S(x.group, 20); } return o; };
   // 系統図に出さないものだけ hide を持つ。編集画面の値は show（出すか）で届く
-  const hideable = (fn) => (x) => Object.assign(fn(x), ('show' in x ? !x.show : x.hide === true) ? { hide: true } : {}, x.at === 'sub' ? { at: 'sub' } : {});
+  const hideable = (fn) => (x) => Object.assign(fn(x), ('show' in x ? !x.show : x.hide === true) ? { hide: true } : {});
   const sMobile = hideable((x) => ({ id: ID(x), place: S(x.place, 100), carrier: oneOf(x.carrier, CARRIERS), up: N(x.up, 0, 100000), down: N(x.down, 0, 100000), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) }));
   const LINE_TYPES = ['光回線', '有線LAN', 'Wi-Fi', '衛星', 'その他'];
   const sIp = hideable((x) => ({ id: ID(x), place: S(x.place, 100), type: oneOf(x.type, LINE_TYPES), line: S(x.line, 100), up: N(x.up, 0, 100000), down: N(x.down, 0, 100000), ping: N(x.ping, 0, 100000), loss: N(x.loss, 0, 100), fixed: oneOf(x.fixed, ['yes', 'no']), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) }));
@@ -483,7 +483,9 @@
   const LU_LINES = [['useCarrier', 'キャリア'], ['useWifi', 'Wi-Fi'], ['useLan', '有線LAN'], ['useStarlink', 'Starlink']];
   const sLiveu = hideable((x) => Object.assign({ id: ID(x), place: S(x.place, 100), model: S(x.model, 100), rate: N(x.rate, 0, 100000), delay: N(x.delay, 0, 600), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) }, Object.fromEntries(LU_LINES.map(([k]) => [k, !!x[k]]))));
   const SIG_DIRS = [['toHQ', '左へ（本社へ）'], ['toVan', '右へ（中継車へ）'], ['both', '双方向']];
-  const sSignal = hideable((x) => ({ id: ID(x), link: oneOf(x.link, ['mobile', 'ip', 'starlink', 'liveu', 'fpu']) || 'ip', dir: oneOf(x.dir, ['toHQ', 'toVan', 'both']) || 'toHQ', name: S(x.name, 60), van: S(x.van, 60), ...(S(x.hq, 60) ? { hq: S(x.hq, 60) } : {}) }));
+  // 接続先に作る回線と、信号。信号の回線は、本社の5つか、接続先の回線の id
+  const sSubLine = (x) => ({ id: ID(x), name: S(x.name, 12), icon: /^(fpu|van|onu|liveu|vpn|cam|mic|mix|pin|none)$/.test(x.icon) ? x.icon : '', memo: S(x.memo, 300) });
+  const sSignal = hideable((x) => ({ id: ID(x), link: /^[\w-]{1,40}$/.test(x.link) ? x.link : 'ip', dir: oneOf(x.dir, ['toHQ', 'toVan', 'both']) || 'toHQ', name: S(x.name, 60), van: S(x.van, 60), ...(S(x.hq, 60) ? { hq: S(x.hq, 60) } : {}) }));
   // 系統図で消しているもの（回線の種類、記録の内容 info、信号の矢印 sig）
   const txOffOf = (v) => ['mobile', 'ip', 'starlink', 'liveu', 'fpu', 'info', 'sig'].filter((k) => Array.isArray(v) && v.includes(k));
   // 案件ごとに付け直した回線の名前（12字まで）。無ければ null
@@ -539,7 +541,7 @@
     if(!name) return null;
     return { id: ID(x), name: name, date: isDate(x.date) ? x.date : '', hasPrep: !!x.hasPrep, venue: S(x.venue, 100), address: S(x.address, 100),
       person: S(x.person, 100), venuePerson: S(x.venuePerson, 100), ...(S(x.cutName, 30) ? { cutName: S(x.cutName, 30) } : {}), ...(S(x.txLeft, 20) ? { txLeft: S(x.txLeft, 20) } : {}), ...(S(x.txRight, 20) ? { txRight: S(x.txRight, 20) } : {}), ...(txOffOf(x.txOff).length ? { txOff: txOffOf(x.txOff) } : {}), ...(txNamesOf(x.txNames) ? { txNames: txNamesOf(x.txNames) } : {}), ...(S(x.txSub, 20) ? { txSub: S(x.txSub, 20) } : {}), ...(sUses(x.uses).length ? { uses: sUses(x.uses) } : {}), parking: S(x.parking, 100), power: S(x.power, 100), access: S(x.access, 500), memo: S(x.memo, 500), point: P(x.point),
-      items: L(x.items, sItem, 200), mobile: L(x.mobile, sMobile, 200), fpu: L(x.fpu, sFpu, 200), ip: L(x.ip, sIp, 200), starlink: L(x.starlink, sStarlink, 200), liveu: L(x.liveu, sLiveu, 200), signals: L(x.signals, sSignal, 200), routes: L(x.routes, sRoute, 200),
+      items: L(x.items, sItem, 200), mobile: L(x.mobile, sMobile, 200), fpu: L(x.fpu, sFpu, 200), ip: L(x.ip, sIp, 200), starlink: L(x.starlink, sStarlink, 200), liveu: L(x.liveu, sLiveu, 200), signals: L(x.signals, sSignal, 200), txSubLines: L(x.txSubLines, sSubLine, 20), routes: L(x.routes, sRoute, 200),
       schedule: L(x.schedule, sSched, 200), days: Array.from(new Set((Array.isArray(x.days) ? x.days : []).filter(isDate))).slice(0, 60), dayNames: dayNameMap(x.dayNames), members: L(x.members, sMember, 200), checks: L(x.checks, sCheck, 200), deleted: !!x.deleted };
   }
   const sSite = (x) => { const b = named(x); return b && { id: b.id, name: b.name, point: P(x.point) }; };
@@ -982,7 +984,7 @@
         if(ok && spec.after) spec.after(v);
         return ok;
       },
-      onDelete: old ? () => changeCase(c.id, (x) => Object.assign({}, x, { [kind]: x[kind].filter((r) => r.id !== id) }), '削除しました') : null });
+      onDelete: old ? () => changeCase(c.id, (x) => Object.assign({}, x, { [kind]: x[kind].filter((r) => r.id !== id) }, spec.drop ? spec.drop(x, id) : {}), '削除しました') : null });
   }
   const SPECS = {
     items: { title: '持ち物', blank: () => ({ id: newId(), name: '', done: false }), fields: (r) => [{ key: 'name', label: '名前', value: r.name }],
@@ -1003,7 +1005,7 @@
 
   // ---------- 並べ替え ----------
   const SORT_LISTS = { check: [['checks', '']], items: [['items', '']], radio: [['signals', '系統図の信号'], ['mobile', '携帯'], ['ip', 'IP伝送'], ['starlink', 'Starlink'], ['liveu', 'LiveU'], ['fpu', 'FPU']], dist: [['routes', '']], day: [['members', '']] };
-  const sortName = { signals: (x) => sectionTitle(x.link) + '　' + (x.name || x.van || x.hq), checks: (x) => x.content, items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
+  const sortName = { txSubLines: (x) => x.name, signals: (x) => lineName(curCase(), x.link) + '　' + (x.name || x.van || x.hq), checks: (x) => x.content, items: (x) => x.name, mobile: (x) => [x.place || '場所未入力', x.carrier].filter(Boolean).join('　'),
     fpu: (x) => (x.place || '送信場所未入力') + (x.siteName ? ' → ' + x.siteName : ''), routes: (x) => x.name.replace('→', ' → ') || '経路',
     ip: (x) => [x.place || '場所未入力', x.type].filter(Boolean).join('　'),
     starlink: (x) => x.place || '場所未入力', liveu: (x) => [x.place || '場所未入力', x.model].filter(Boolean).join('　'),
@@ -1042,7 +1044,7 @@
     if(tab === 'radio'){
       const order = radioOrder();
       head = '<h3>欄の順番</h3><ul>' + order.map((k, i) => sortRow('section', k, 'section', sectionTitle(k), i > 0, i < order.length - 1)).join('') + '</ul>';
-      lists = order.map((k) => [k, sectionTitle(k)]).concat([['signals', '系統図の信号']]);
+      lists = order.map((k) => [k, sectionTitle(k)]).concat(c.txSub ? [['txSubLines', '「' + c.txSub + '」の回線']] : [], [['signals', '系統図の信号']]);
     }
     return head + lists.map(([kind, title]) => {
       const list = c[kind];
@@ -1263,11 +1265,11 @@
   const judgeHtml = (j) => (j ? '<span class="judge">' + JUDGE[j] + '</span>' : '');
   const opts = (list, none) => [['', none]].concat(list.map((x) => [x, JUDGE[x] || x]));
   const isHidden = (kind, id) => { const c = curCase(); return !!c && Array.isArray(c[kind]) && c[kind].some((x) => x.id === id && x.hide); };
-  // 追加の接続先につなぐ記録には、その名前を出す（信号は、本社側の名前の所に出る）
-  const atSub = (c, x) => !!c.txSub && x.at === 'sub';
-  const siteNote = (kind, id) => { const c = curCase(), x = c && kind !== 'signals' && Array.isArray(c[kind]) && c[kind].find((i) => i.id === id); return x && atSub(c, x) ? '接続先: ' + esc(c.txSub) : ''; };
+  // 接続先に作った回線（接続先の名前があるときだけ使う）
+  const subLine = (c, id) => (c.txSub && c.txSubLines.find((x) => x.id === id)) || null;
+  const lineName = (c, id) => { const own = c.txSubLines.find((x) => x.id === id); return own ? own.name : SECTIONS.some((x) => x[0] === id) ? sectionTitle(id) : '回線なし'; };
   const card = (kind, id, title, right, lines) => '<div data-kind="' + kind + '" data-id="' + esc(id) + '"><button type="button" class="cardbtn" data-f="' + kind + '-' + esc(id) + '">' +
-    '<span class="row1"><span class="ttl">' + title + '</span>' + right + '</span>' + lines.concat(siteNote(kind, id), isHidden(kind, id) ? '系統図に出さない' : '').filter(Boolean).map((l) => '<span class="soft pre" style="display:block">' + l + '</span>').join('') + '</button></div>';
+    '<span class="row1"><span class="ttl">' + title + '</span>' + right + '</span>' + lines.concat(isHidden(kind, id) ? '系統図に出さない' : '').filter(Boolean).map((l) => '<span class="soft pre" style="display:block">' + l + '</span>').join('') + '</button></div>';
   const speed = (m) => [m.up !== null ? '上り ' + m.up + ' Mbps' : '', m.down !== null ? '下り ' + m.down + ' Mbps' : ''].filter(Boolean).join('　');
   // IP伝送の遅延・損失・固定IP
   const ipQuality = (x) => [x.ping !== null ? '遅延 ' + x.ping + ' ms' : '', x.loss !== null ? '損失 ' + x.loss + ' %' : '', x.fixed ? '固定IP ' + (x.fixed === 'yes' ? 'あり' : 'なし') : ''].filter(Boolean).join('　');
@@ -1293,10 +1295,12 @@
   function renderRadio(c){
     const draw = { mobile: renderMobile, ip: renderIp, starlink: renderStarlink, liveu: renderLiveu, fpu: renderFpu };
     const signals = '<h4 class="usehead">系統図の信号</h4>' + (c.signals.length ? c.signals.map((x) => card('signals', x.id, esc(x.name || x.van || x.hq), '', [
-      esc([sectionTitle(x.link), SIG_DIRS.find((d) => d[0] === x.dir)[1], x.hq ? (atSub(c, x) ? c.txSub : '本社') + '側 ' + x.hq : atSub(c, x) ? '接続先: ' + c.txSub : '', x.van].filter(Boolean).join('　'))])).join('') : empty('まだ信号がありません')) +
+      esc([lineName(c, x.link), SIG_DIRS.find((d) => d[0] === x.dir)[1], x.hq ? (subLine(c, x.link) ? c.txSub : '本社') + '側 ' + x.hq : '', x.van].filter(Boolean).join('　'))])).join('') : empty('まだ信号がありません')) +
       '<div class="bar"><button type="button" id="sigAdd">＋ 信号を追加</button></div>';
     const maps = txDiagrams(c);
-    return radioOrder().map((k) => draw[k](c)).join('') + signals + (['signals', 'mobile', 'ip', 'starlink', 'liveu', 'fpu'].some((k) => c[k].length) ? '<h4 class="usehead">系統図（伝送）</h4>' + txToggles(c) + maps.join('') : txButton(c));
+    const own = !c.txSub ? '' : '<h4 class="usehead">「' + esc(c.txSub) + '」の回線</h4>' + (c.txSubLines.length ? c.txSubLines.map((x) => card('txSubLines', x.id, esc(x.name), '', [esc(x.memo)])).join('') : empty('まだ回線がありません')) +
+      '<div class="bar"><button type="button" id="subLineAdd">＋ ' + esc(c.txSub) + 'の回線を追加</button></div>';
+    return radioOrder().map((k) => draw[k](c)).join('') + own + signals + (['signals', 'mobile', 'ip', 'starlink', 'liveu', 'fpu'].some((k) => c[k].length) || (c.txSub && c.txSubLines.length) ? '<h4 class="usehead">系統図（伝送）</h4>' + txToggles(c) + maps.join('') : txButton(c));
   }
   // 上の欄の記録を、系統図に書く1行にする
   function txInfo(k, x){
@@ -1322,18 +1326,7 @@
       '<div class="txparts">' + [['info', '記録の内容'], ['sig', '信号の矢印']].map(box).join('') + '</div>' +
       txButton(c) + '</div>';
   }
-  const txButton = (c) => '<div class="bar"><button type="button" id="txSubBtn">回線の名前・接続先' + (c.txSub ? '「' + esc(c.txSub) + '」' : '') + '</button>' +
-    (c.txSub ? '<button type="button" id="txCopyBtn">本社の信号を「' + esc(c.txSub) + '」にコピー</button>' : '') + '</div>';
-  // 本社の信号を、追加の接続先へ写す。同じ内容がもうあるものは写さない
-  function copySignals(){
-    const c = curCase(); if(!c || !c.txSub) return;
-    const key = (x) => JSON.stringify([x.link, x.dir, x.name, x.van, x.hq || '']);
-    const have = new Set(c.signals.filter((x) => x.at === 'sub').map(key));
-    const add = c.signals.filter((x) => x.at !== 'sub' && !have.has(key(x))).map((x) => Object.assign({}, x, { id: newId(), at: 'sub' }));
-    if(c.signals.length + add.length > 200){ toast('信号は200件までのため、コピーできません'); return; }
-    if(!add.length){ toast('コピーする信号はありません'); return; }
-    changeCase(c.id, (x) => Object.assign({}, x, { signals: x.signals.concat(add) }), add.length + '件をコピーしました');
-  }
+  const txButton = (c) => '<div class="bar"><button type="button" id="txSubBtn">回線の名前・接続先' + (c.txSub ? '「' + esc(c.txSub) + '」' : '') + '</button></div>';
   function editTxSub(){
     const c = curCase(); if(!c) return;
     const keys = radioOrder();
@@ -1361,20 +1354,20 @@
     const MAX = max || Infinity, pages = [[]];
     let used = 0;
     const off = c.txOff || [];
-    const parts = (c.txSub ? [false, true] : [false]).reduce((a, sub) => a.concat(radioOrder().map((k) => [k, sub])), []);
-    parts.forEach(([k, sub]) => {
-      if(off.includes(k)) return;
-      const mine = (x) => !x.hide && atSub(c, x) === sub;
-      const shown = c[k].filter(mine), linked = c.signals.filter((x) => x.link === k && mine(x));
-      if(!shown.length && !linked.length) return;
-      const info = off.includes('info') ? [] : shown.map((x) => txInfo(k, x)).filter(Boolean), sigs = off.includes('sig') ? [] : linked;
+    const parts = radioOrder().map((k) => [k, null]).concat(c.txSub ? c.txSubLines.map((x) => [x.id, x]) : []);
+    parts.forEach(([k, own]) => {
+      const sub = !!own;
+      if(!own && off.includes(k)) return;
+      const shown = own ? [] : c[k].filter((x) => !x.hide), linked = c.signals.filter((x) => x.link === k && !x.hide);
+      if(!own && !shown.length && !linked.length) return;
+      const info = off.includes('info') ? [] : own ? own.memo.split('\n').map((t) => t.trim()).filter(Boolean) : shown.map((x) => txInfo(k, x)).filter(Boolean), sigs = off.includes('sig') ? [] : linked;
       const items = info.map((text) => ({ text, h: 15 })).concat(sigs.map((sig) => ({ sig, h: 40 })));
       let part = null;
       const start = () => {
         if(used && used + 50 > MAX){ pages.push([]); used = 0; }
         const now = pages[pages.length - 1];
         if(sub && now.length && !now[now.length - 1].sub) used += 40; // 接続先の枠の分
-        part = { kind: k, sub: sub, title: sectionTitle(k), info: [], sigs: [] };
+        part = { sub: sub, title: own ? own.name : sectionTitle(k), icon: !own ? TX_ICONS[k] : own.icon === 'none' ? null : DEST_ICONS.find((x) => x[0] === own.icon) || autoIcon(own.name), info: [], sigs: [] };
         now.push(part); used += 50;
       };
       start();
@@ -1402,7 +1395,7 @@
         const lineY = y, w = link.title.length * 12 + 38; // 20 はアイコンの分
         let out = '<line x1="126" y1="' + lineY + '" x2="394" y2="' + lineY + '" stroke="#1556c0" stroke-width="3"/>' +
           '<rect x="' + (260 - w / 2) + '" y="' + (lineY - 10) + '" width="' + w + '" height="20" rx="4" fill="#fff" stroke="#1556c0"/>' +
-          iconSvg(TX_ICONS[link.kind], 260 - w / 2 + 6, lineY - 8, 'ico', 0.667) + '<text class="link" x="270" y="' + (lineY + 4) + '" text-anchor="middle" font-size="12" fill="#1556c0">' + esc(link.title) + '</text>' +
+          (link.icon ? iconSvg(link.icon, 260 - w / 2 + 6, lineY - 8, 'ico', 0.667) : '') + '<text class="link" x="270" y="' + (lineY + 4) + '" text-anchor="middle" font-size="12" fill="#1556c0">' + esc(link.title) + '</text>' +
           link.info.map((t, i) => '<text class="info" x="260" y="' + (lineY + 24 + i * 15) + '" text-anchor="middle" font-size="11" fill="#000"' + fit(t, 11, 256) + '>' + esc(t) + '</text>').join('');
         const below = link.info.length ? link.info.length * 15 + 4 : 0; // 記録の分だけ、信号を下げる
         if(link.sigs.length) out += '<rect x="142" y="' + (lineY + 16 + below) + '" width="236" height="' + (link.sigs.length * 40 + 6) + '" fill="none" stroke="#888" stroke-dasharray="8 3 2 3"/>';
@@ -1513,11 +1506,26 @@
       '<div class="bar"><button type="button" id="memberAdd">＋ スタッフ</button><button type="button" data-mgr="staff">名簿の管理</button></div>';
   }
 
+  const linkOptions = (c, own) => (own ? c.txSubLines.map((x) => [x.id, x.name]) : SECTIONS.map((x) => [x[0], sectionTitle(x[0])]));
+  const hqLabel = (c, own) => (own ? c.txSub : '本社') + '側の名前（例 主調整室 IN1）';
+  $('#fields').addEventListener('change', (e) => {
+    if(e.target.id !== 'f-at') return;
+    const c = curCase(), own = e.target.value === 'sub';
+    $('#f-link').innerHTML = linkOptions(c, own).map((o) => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('');
+    $('#f-hq').previousElementSibling.textContent = hqLabel(c, own);
+  });
+  SPECS.txSubLines = { title: '回線', blank: () => sSubLine({ id: newId() }),
+    fields: (r) => [{ key: 'name', label: '回線の名前（12字まで）', value: r.name }, { key: 'icon', label: 'アイコン', type: 'icons', value: r.icon, of: 'name', name: r.name }, { key: 'memo', label: '図に書くメモ（場所・速度など）', type: 'textarea', value: r.memo }],
+    validate: (v) => need(v, 'name', '回線の名前') || (v.name.length > 12 ? ['name', '回線の名前は12字までにしてください。'] : null),
+    fromForm: (r, v) => sSubLine(Object.assign({}, r, v)),
+    drop: (c, id) => ({ signals: c.signals.filter((x) => x.link !== id) }) };
   SPECS.signals = { title: '信号', next: ['link', 'dir'], blank: () => sSignal({ id: newId() }),
-    fields: (r) => [{ key: 'link', label: '回線', type: 'select', value: r.link, options: SECTIONS.map((x) => [x[0], sectionTitle(x[0])]) }, { key: 'dir', label: '向き', type: 'select', value: r.dir, options: SIG_DIRS },
-      { key: 'name', label: '線の名前（例 7000E、LINE WORKS）', value: r.name }, { key: 'hq', label: '本社側の名前（例 主調整室 IN1）', value: r.hq || '' },
-      { key: 'van', label: '中継車側の名前（例 LINE1、4W-1）', value: r.van }],
-    validate: (v) => (!v.name.trim() && !v.van.trim() && !v.hq.trim() ? ['name', '線の名前、本社側の名前、中継車側の名前の、どれかを入力してください。'] : null),
+    fields: (r) => { const c = curCase(), own = !!subLine(c, r.link);
+      return (c.txSub ? [{ key: 'at', label: '接続先', type: 'select', value: own ? 'sub' : '', options: [['', '本社'], ['sub', c.txSub]] }] : []).concat(
+        { key: 'link', label: '回線', type: 'select', value: r.link, options: linkOptions(c, own) }, { key: 'dir', label: '向き', type: 'select', value: r.dir, options: SIG_DIRS },
+        { key: 'name', label: '線の名前（例 7000E、LINE WORKS）', value: r.name }, { key: 'hq', label: hqLabel(c, own), value: r.hq || '' },
+        { key: 'van', label: '中継車側の名前（例 LINE1、4W-1）', value: r.van }); },
+    validate: (v) => (!v.link ? ['link', '先に、接続先の回線を追加してください。'] : !v.name.trim() && !v.van.trim() && !v.hq.trim() ? ['name', '線の名前、本社側の名前、中継車側の名前の、どれかを入力してください。'] : null),
     fromForm: (r, v) => sSignal(Object.assign({}, r, v)) };
   SPECS.mobile = { title: '携帯の記録', blank: () => sMobile({ id: newId() }),
     fields: (r) => [{ key: 'place', label: '場所', value: r.place }, { key: 'carrier', label: '回線会社', type: 'select', value: r.carrier, options: opts(CARRIERS, '未選択') },
@@ -1578,8 +1586,7 @@
     fromForm: (r, v) => sRoute(Object.assign({}, r, v, { name: routeName(v), measured: toNumber(v.measured), extra: toNumber(v.extra) })) };
   ['signals', 'mobile', 'ip', 'starlink', 'liveu', 'fpu'].forEach((kind) => {
     const fields = SPECS[kind].fields;
-    SPECS[kind].fields = (r) => { const c = curCase(), to = c && c.txSub ? [{ key: 'at', label: '接続先', type: 'select', value: r.at || '', options: [['', '本社'], ['sub', c.txSub]] }] : []; // 追加の接続先があるときだけ
-      return to.concat(fields(r), { key: 'show', label: '系統図に出す', type: 'check', value: !r.hide }); };
+    SPECS[kind].fields = (r) => fields(r).concat({ key: 'show', label: '系統図に出す', type: 'check', value: !r.hide });
   });
   ['mobile', 'ip', 'starlink', 'liveu', 'fpu'].forEach((kind) => {
     const title = SPECS[kind].title;
@@ -1643,18 +1650,17 @@
     const dayTables = (c) => scheduleGroups(c).filter((g) => g.list.length).map((g) => '<table class="days' + (g.main ? ' main' : '') + '"><colgroup><col style="width:5.5em"><col><col style="width:30%"></colgroup><thead><tr class="day"><th colspan="3">' + esc(g.label) + '</th></tr><tr><th>時刻</th><th>内容</th><th>メモ</th></tr></thead><tbody>' +
       g.list.map((x) => '<tr><td>' + esc(x.time) + '</td><td>' + esc(x.content) + '</td><td>' + esc(x.memo) + '</td></tr>').join('') + '</tbody></table>').join('') || '<p>記録なし</p>';
     // 携帯は場所ごとに1行。回線会社を横に並べ、メモは表の下に注で出す
-    const placeOf = (x) => x.place + (atSub(c, x) ? '（' + c.txSub + '）' : '');
     const carrierTable = () => {
       if(!c.mobile.length) return '<p>記録なし</p>';
       const names = CARRIERS.concat('').filter((n) => c.mobile.some((m) => (m.carrier || '') === n) || (n && !CARRIERS.includes(n)));
       const cols = names.concat(Array.from(new Set(c.mobile.map((m) => m.carrier || ''))).filter((n) => !names.includes(n)));
-      const notes = [], places = Array.from(new Set(c.mobile.map(placeOf)));
+      const notes = [], places = Array.from(new Set(c.mobile.map((m) => m.place)));
       const value = (m) => {
         const speeds = m.up === null && m.down === null ? '' : (m.up === null ? '—' : m.up) + ' / ' + (m.down === null ? '—' : m.down);
         const mark = m.memo ? '※' + notes.push(m.memo) : '';
         return [speeds, m.judge, mark].filter(Boolean).join(' ') || '記録あり';
       };
-      const rows = places.map((p) => '<tr><td>' + esc(p) + '</td>' + cols.map((n) => '<td class="ctr">' + esc(c.mobile.filter((m) => placeOf(m) === p && (m.carrier || '') === n).map(value).join('、')) + '</td>').join('') + '</tr>').join('');
+      const rows = places.map((p) => '<tr><td>' + esc(p) + '</td>' + cols.map((n) => '<td class="ctr">' + esc(c.mobile.filter((m) => m.place === p && (m.carrier || '') === n).map(value).join('、')) + '</td>').join('') + '</tr>').join('');
       return '<table class="carrier"><colgroup><col style="width:24%">' + cols.map(() => '<col>').join('') + '</colgroup><thead><tr><th>場所</th>' + cols.map((n) => '<th>' + esc(n || '回線未選択') + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
         notes.map((t, i) => '<p class="foot">※' + (i + 1) + ' ' + esc(t) + '</p>').join('');
     };
@@ -1667,7 +1673,7 @@
     const linkTable = () => {
       const groups = radioOrder().filter((k) => LINK[k] && c[k].length);
       const body = groups.map((k) => '<tr class="cat"><td colspan="6">' + esc(LINK[k][0]) + '</td></tr>' + c[k].map((x) => {
-        const [, line, up, down, judge, notes] = LINK[k][1](x), place = placeOf(x);
+        const [place, line, up, down, judge, notes] = LINK[k][1](x);
         return '<tr>' + [place, line].map((v) => '<td>' + esc(v) + '</td>').join('') + [up, down, judge].map((v, i) => '<td class="ctr">' + esc(v === null ? '—' : v) + '</td>').join('') + '<td>' + esc(notes.filter(Boolean).join('　')) + '</td></tr>';
       }).join('')).join('');
       return '<h2>伝送（' + esc([renamed('ip') || 'IP', sectionTitle('starlink'), sectionTitle('liveu')].join('・')) + '）</h2>' + (groups.length ? '<table class="link"><colgroup><col style="width:18%"><col style="width:18%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col></colgroup><thead><tr>' +
@@ -1679,7 +1685,7 @@
       const notes = [], widths = [17, 17, 11, 10, 13, 8, 9, 7, 8];
       const rows = c.fpu.map((f) => {
         const at = f.point && f.sitePoint, d = at ? bearingDeg(f.point, f.sitePoint) : 0;
-        const cells = [placeOf(f), f.siteName, at ? dirName(d) + ' ' + d + '°' : '—', at ? distText(distanceM(f.point, f.sitePoint)) : '—', f.band, f.level !== null ? f.level : '—', f.sight, f.judge, f.memo ? '※' + notes.push(f.memo) : ''];
+        const cells = [f.place, f.siteName, at ? dirName(d) + ' ' + d + '°' : '—', at ? distText(distanceM(f.point, f.sitePoint)) : '—', f.band, f.level !== null ? f.level : '—', f.sight, f.judge, f.memo ? '※' + notes.push(f.memo) : ''];
         return '<tr>' + cells.map((v, i) => '<td' + (i > 1 ? ' class="ctr"' : '') + '>' + esc(v) + '</td>').join('') + '</tr>';
       }).join('');
       return '<table class="fpu"><colgroup>' + widths.map((w) => '<col style="width:' + w + '%">').join('') + '</colgroup><thead><tr>' + ['送信場所', '受信点', '方角', '距離', '帯域', 'dBm', '見通し', '判定', '注'].map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -2156,7 +2162,7 @@
   });
   const ACTIONS = { infoEdit: editCase, caseCopy: copyCase, caseDel: deleteCase,
     useMgr: openUses, itemAdd: () => editRow('items', null, SPECS.items), tplAdd: () => addFromTemplates(view.caseId), kizaiAdd: openKizai,
-    sigAdd: () => editRow('signals', null, SPECS.signals), mobAdd: () => editRow('mobile', null, SPECS.mobile), ipAdd: () => editRow('ip', null, SPECS.ip), slAdd: () => editRow('starlink', null, SPECS.starlink), luAdd: () => editRow('liveu', null, SPECS.liveu), fpuAdd: () => editRow('fpu', null, SPECS.fpu), routeAdd: () => editRow('routes', null, SPECS.routes),
+    sigAdd: () => editRow('signals', null, SPECS.signals), subLineAdd: () => { if(curCase().txSubLines.length >= 20){ toast('接続先の回線は20本までです。', null, true); return; } editRow('txSubLines', null, SPECS.txSubLines); }, mobAdd: () => editRow('mobile', null, SPECS.mobile), ipAdd: () => editRow('ip', null, SPECS.ip), slAdd: () => editRow('starlink', null, SPECS.starlink), luAdd: () => editRow('liveu', null, SPECS.liveu), fpuAdd: () => editRow('fpu', null, SPECS.fpu), routeAdd: () => editRow('routes', null, SPECS.routes),
     checkAdd: () => editRow('checks', null, SPECS.checks),
     schedAdd: () => editRow('schedule', null, SPECS.schedule), dayAdd: addDay, memberAdd: () => editRow('members', null, SPECS.members) };
   $('#pgCase').addEventListener('click', (e) => {
@@ -2183,7 +2189,7 @@
       return next;
     });
   });
-  $('#pg-radio').addEventListener('click', (e) => { if(e.target.closest('#txSubBtn')) editTxSub(); else if(e.target.closest('#txCopyBtn')) copySignals(); });
+  $('#pg-radio').addEventListener('click', (e) => { if(e.target.closest('#txSubBtn')) editTxSub(); });
   $('#pg-check').addEventListener('change', (e) => {
     const row = e.target.closest('.check-row'); if(!row) return;
     const on = e.target.checked;
