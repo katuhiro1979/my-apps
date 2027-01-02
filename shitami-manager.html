@@ -256,9 +256,12 @@
   .sheet table.dist td{ overflow-wrap:anywhere; }
   .sheet table.dist td.need-m{ font-weight:700; }
   .sheet .keep{ break-inside:avoid; }
+  .sheet .pagebreak{ break-before:page; }
   .sheet table.items{ table-layout:fixed; }
   #prevParts{ display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin:0 0 6px; border-top:1px solid var(--line); font-size:.875rem; }
   #prevParts label{ display:flex; align-items:center; gap:4px; min-height:32px; margin:0; }
+  #prevParts #prevSplitRow{ font-weight:700; }
+  @media (max-width:359px){ #prevParts label{ min-height:28px; } } /* 狭い画面は行を詰めて、プレビューを広く保つ */
   #prevParts input{ width:18px; height:18px; min-height:0; margin:0; accent-color:var(--accent); }
   .dayblock{ background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); overflow:hidden; margin-bottom:10px; }
   .dayblock + .dayblock{ border-top:4px solid var(--ink-soft); }
@@ -391,7 +394,7 @@
   <div id="prevBar"><button type="button" id="prevClose">閉じる</button><button type="button" id="prevZoom" aria-pressed="false">拡大</button>
     <div id="prevSizes" role="group" aria-label="印刷の文字サイズ"><span>文字</span><button type="button" data-size="9">小</button><button type="button" data-size="10.5">標準</button><button type="button" data-size="12">大</button><button type="button" data-size="14">特大</button></div>
     <button type="button" class="primary" id="prevPrint">印刷・PDF保存</button></div>
-  <div id="prevParts" role="group" aria-label="印刷する項目"><span>印刷する項目</span><label><input type="checkbox" value="info" checked>概要</label><label><input type="checkbox" value="check" checked>確認</label><label><input type="checkbox" value="items" checked>持ち物</label><label><input type="checkbox" value="radio" checked>伝送</label><label><input type="checkbox" value="dist" checked>距離</label><label><input type="checkbox" value="day" checked>スケジュール</label></div>
+  <div id="prevParts" role="group" aria-label="印刷する項目"><span>印刷する項目</span><label><input type="checkbox" value="info" checked>概要</label><label><input type="checkbox" value="check" checked>確認</label><label><input type="checkbox" value="items" checked>持ち物</label><label><input type="checkbox" value="radio" checked>伝送</label><label><input type="checkbox" value="dist" checked>距離</label><label><input type="checkbox" value="day" checked>スケジュール</label><label id="prevSplitRow"><input type="checkbox" id="prevSplit">ページを分ける</label></div>
   <div id="prevBody"></div>
   <p class="soft">ページの区切りは目安です。実際の印刷と数行ずれることがあります。</p>
 </dialog>
@@ -1612,14 +1615,17 @@
     const kv = [['中継日', c.date.replace(/-/g, '/') + (c.hasPrep ? '（前日準備あり）' : '')], ['会場', c.venue], ['住所', c.address], ['会場の地点', pointText(c.point)], ['担当者', c.person], ['会場の担当者', c.venuePerson],
       ['中継車の駐車位置', c.parking], ['電源', c.power], ['搬入経路', c.access], ['メモ', c.memo]];
     const on = (key, html) => (sheetOff.has(key) ? '' : html());
-    return '<h1>下見シート　' + esc(c.name) + '</h1>' +
+    // 区切りごとの中身。ページを分けるときは、中身のある区切りの間に改ページを入れる
+    const groups = [
       on('info', () => '<table class="kv"><tbody>' + kv.map((r) => '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>') +
       on('check', () => '<h2>確認事項</h2>' + table(['済', '内容', '確認先', '回答'], c.checks.map((x) => [x.done ? '✓' : '□', x.content, x.to, x.answer]))) +
-      on('items', () => itemTable(c.items)) +
+      on('items', () => itemTable(c.items)),
       on('radio', () => radioOrder().map((k) => (LINK[k] ? (k === radioOrder().find((x) => LINK[x]) ? linkTable() : '') : radioSheet[k]())).join('') +
-        txDiagrams(c, 760).map((d, i) => '<div class="keep">' + (i ? '' : '<h2>系統図（伝送）</h2>') + d + '</div>').join('')) +
-      on('dist', distTable) +
-      on('day', () => '<h2>予定</h2>' + dayTables(c) + '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role])));
+        txDiagrams(c, 760).map((d, i) => '<div class="keep">' + (i ? '' : '<h2>系統図（伝送）</h2>') + d + '</div>').join('')),
+      on('dist', distTable),
+      on('day', () => '<h2>予定</h2>' + dayTables(c) + '<h2>スタッフ</h2>' + table(['名前', '担当'], c.members.map((m) => [m.name, m.role])))
+    ];
+    return '<h1>下見シート　' + esc(c.name) + '</h1>' + groups.filter(Boolean).join(splitPages ? '<div class="pagebreak"></div>' : '');
   }
   let pageTitle = null;
   function fillSheet(){
@@ -1642,6 +1648,7 @@
     const full = () => page.scrollHeight > limit + 1;
     let head = null; // 直前の見出し（表の1行目と離さない）
     const place = (el) => {
+      if(el.classList.contains('pagebreak')){ page = newPage(); head = null; return; }
       if(el.classList.contains('keep')){
         page.append(el);
         if(full() && page.children.length > 1){ page = newPage(); page.append(el); }
@@ -1696,10 +1703,21 @@
   const PARTS_KEY = 'shitami-sheet-off';
   const sheetOff = new Set();
   try{ JSON.parse(localStorage.getItem(PARTS_KEY) || '[]').forEach((k) => sheetOff.add(k)); }catch(e){ /* 読めなければ、すべてオン */ }
-  $('#prevParts').querySelectorAll('input').forEach((i) => { i.checked = !sheetOff.has(i.value); });
+  $('#prevParts').querySelectorAll('input[value]').forEach((i) => { i.checked = !sheetOff.has(i.value); });
   $('#prevParts').addEventListener('change', (e) => {
+    if(e.target.id === 'prevSplit') return; // ページを分けるチェックは、下で扱う
     if(e.target.checked) sheetOff.delete(e.target.value); else sheetOff.add(e.target.value);
     try{ localStorage.setItem(PARTS_KEY, JSON.stringify(Array.from(sheetOff))); }catch(err){ /* 保存できなくても、開いている間は反映する */ }
+    renderPreview();
+  });
+  // 区切りごとにページを分けるか（この端末だけの設定）
+  const SPLIT_KEY = 'shitami-sheet-split';
+  let splitPages = false;
+  try{ splitPages = localStorage.getItem(SPLIT_KEY) === '1'; }catch(e){ /* 読めなければ、分けない */ }
+  $('#prevSplit').checked = splitPages;
+  $('#prevSplit').addEventListener('change', (e) => {
+    splitPages = e.target.checked;
+    try{ localStorage.setItem(SPLIT_KEY, splitPages ? '1' : '0'); }catch(err){ /* 保存できなくても、開いている間は反映する */ }
     renderPreview();
   });
   let zoomed = false;
