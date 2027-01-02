@@ -1,7 +1,7 @@
 // 中継下見のオフライン対応。このアプリのファイルだけを扱い、他のアプリには触れない
 // ネットワーク優先のため、ファイルを更新しても通常は番号の更新は不要（古いキャッシュを捨てたいときだけ上げる）。
 var CACHE='shitami-app-v1';
-var FILES=['shitami-manager.html','cloud-sync.js','shitami-manifest.json','shitami-icon-192.png','shitami-icon-512.png'];
+var FILES=['shitami-manager.html','shitami-manager-manual.html','cloud-sync.js','shitami-manifest.json','shitami-icon-192.png','shitami-icon-512.png'];
 var WAIT_MS=3000; // 電波が弱くて応答が遅いとき、この時間を過ぎたら保存済みの版を先に出す
 
 self.addEventListener('install',function(e){

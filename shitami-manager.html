@@ -255,7 +255,10 @@
   .todobar{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
   #todoBtn[aria-pressed=true]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
   .todobar{ flex-wrap:wrap; }
-  .todobar span{ display:flex; gap:8px; margin-left:auto; }
+  .todobar span{ display:flex; gap:6px; margin-left:auto; }
+  .todobar p{ white-space:nowrap; font-size:.9rem; }
+  .todobar button{ padding-left:8px; padding-right:8px; }
+  .bar a.help{ display:inline-flex; align-items:center; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:10px; color:inherit; text-decoration:none; }
   /* 下の固定の追加ボタン。右は ☁ の場所を空ける */
   #footBar{ position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; justify-content:center; padding:8px 64px calc(12px + env(safe-area-inset-bottom)) 16px; background:var(--bg); border-top:1px solid var(--line); }
   #footBar[hidden]{ display:none; }
@@ -381,6 +384,7 @@
       <button type="button" id="colorMgr">ケーブルの管理</button>
     </div>
     <div class="bar">
+      <a class="help" href="shitami-manager-manual.html" target="_blank" rel="noopener"><span aria-hidden="true">📖&nbsp;</span>使い方</a>
       <button id="exportBtn" type="button">書き出し（JSON）</button>
       <button id="importBtn" type="button">読み込み</button>
       <input id="importFile" type="file" accept="application/json,.json" hidden>
