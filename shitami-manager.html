@@ -70,7 +70,7 @@
   html{ font-size:calc(100% * var(--fs)); }
 
   *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(88px + env(safe-area-inset-bottom)); }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.6; font-variant-numeric:tabular-nums; padding:env(safe-area-inset-top) 16px calc(max(88px, var(--foot, 0px) + 20px) + env(safe-area-inset-bottom)); }
   main{ max-width:var(--maxw); margin:0 auto; }
   @media (min-width:900px){ :root{ --maxw:960px; } } /* PCでは広げる。1列のままでよいアプリは、この行を消す */
   header{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 0 8px; }
@@ -110,7 +110,7 @@
   #cfm .acts{ display:flex; gap:8px; }
   #cfm .acts button{ flex:1; }
   .err{ color:var(--danger); font-size:.875rem; min-height:1.2em; margin-bottom:4px; } /* 入力エラーの表示欄（部品集の showErr 用） */
-  .toast{ position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; align-items:center; gap:12px; padding:10px 14px; background:var(--ink); color:var(--bg); border-radius:12px; box-shadow:var(--shadow-lg); z-index:50; width:max-content; max-width:calc(100vw - 32px); }
+  .toast{ position:fixed; left:50%; bottom:calc(max(24px, var(--foot, 0px) + 8px) + env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; align-items:center; gap:12px; padding:10px 14px; background:var(--ink); color:var(--bg); border-radius:12px; box-shadow:var(--shadow-lg); z-index:50; width:max-content; max-width:calc(100vw - 32px); }
   .toast{ top:auto; right:auto; margin:0; border:0; overflow:visible; } /* popover（最前面の層）の既定の見た目を打ち消す */
   .toast.show{ display:flex; }
   .toast button{ min-height:44px; background:transparent; color:inherit; border-color:currentColor; flex:none; white-space:nowrap; }
@@ -254,6 +254,16 @@
   @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 auto; min-width:0; padding:0 2px; font-size:min(.8125rem, 3.7vw); } }
   .todobar{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
   #todoBtn[aria-pressed=true]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .todobar{ flex-wrap:wrap; }
+  .todobar span{ display:flex; gap:8px; margin-left:auto; }
+  /* 下の固定の追加ボタン。右は ☁ の場所を空ける */
+  #footBar{ position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; justify-content:center; padding:8px 64px calc(12px + env(safe-area-inset-bottom)) 16px; background:var(--bg); border-top:1px solid var(--line); }
+  #footBar[hidden]{ display:none; }
+  #footBar > div{ display:flex; gap:6px; flex:1; max-width:var(--maxw); }
+  #footBar button{ min-height:44px; min-width:0; padding-left:8px; padding-right:8px; line-height:1.3; }
+  #footBar button.primary{ flex:1; }
+  html{ scroll-padding-bottom:var(--foot, 0px); }
+  button.fold{ min-height:44px; border:0; background:none; color:inherit; font:inherit; padding:0 8px 0 0; }
   .sortbar{ display:flex; justify-content:flex-end; margin-bottom:6px; }
   .sort-row{ display:flex; align-items:center; gap:6px; padding:6px 8px; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); }
   .sort-row > span:not(.grip){ flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -388,6 +398,7 @@
     </div>
     </div>
     <div id="pg-info"></div><div id="pg-check"></div><div id="pg-items"></div><div id="pg-radio"></div><div id="pg-dist"></div><div id="pg-day"></div>
+    <div id="footBar" hidden></div>
   </section>
 </main>
 
@@ -952,15 +963,18 @@
   }
   // 未完了だけを表示する切り替え（開いている間だけ）
   const todoBtn = (k) => '<button type="button" id="todoBtn" data-f="todo" aria-pressed="' + !!view.todo[k] + '">' + (view.todo[k] ? '☑' : '☐') + ' 未完了だけ</button>';
+  const canSortTab = (c, k) => k === 'radio' || (SORT_LISTS[k] || []).some(([kind]) => c[kind].length > 1);
+  const sortBtn = (on) => '<button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button>';
+  const todoBar = (c, k, count) => '<div class="todobar"><p>' + count + '</p><span>' + todoBtn(k) + (canSortTab(c, k) ? sortBtn(false) : '') + '</span></div>';
   function renderItems(c){
     const done = c.items.filter((i) => i.done).length;
     const row = (i) =>
       '<li class="item-row' + (i.done ? ' done' : '') + '" data-id="' + esc(i.id) + '"><label class="chk"><input type="checkbox" data-f="item-' + esc(i.id) + '"' + (i.done ? ' checked' : '') + ' aria-label="準備: ' + esc(i.name) + '"></label>' +
       '<button type="button" class="item-name" data-f="name-' + esc(i.id) + '">' + esc(i.name) + '</button></li>';
     const list = view.todo.items ? c.items.filter((i) => !i.done) : c.items;
-    return (c.items.length ? '<div class="todobar"><p>' + done + '/' + c.items.length + ' 準備</p>' + todoBtn('items') + '</div>' + (list.length ? '' : empty('すべて準備済みです')) + '<ul>' + groupItems(list).map((g) =>
+    return (c.items.length ? todoBar(c, 'items', done + '/' + c.items.length + ' 準備') + (list.length ? '' : empty('すべて準備済みです')) + '<ul>' + groupItems(list).map((g) =>
       g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)).join('') + '</ul>' : empty('まだ持ち物がありません')) +
-      '<div class="bar"><button type="button" class="primary" id="tplAdd">定番から追加</button><button type="button" id="itemAdd">＋ 追加</button><button type="button" id="kizaiAdd">機材リストから追加</button><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
+      '<div class="bar"><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
   }
   // 定番を案件へ足す。同じ名前があるものは足さない
   function addFromTemplates(caseId){
@@ -1073,11 +1087,10 @@
   function renderCheck(c){
     const done = c.checks.filter((x) => x.done).length;
     const list = view.todo.check ? c.checks.filter((x) => !x.done) : c.checks;
-    return (c.checks.length ? '<div class="todobar"><p>' + done + '/' + c.checks.length + ' 確認済み</p>' + todoBtn('check') + '</div>' + (list.length ? '' : empty('すべて確認済みです')) + '<ul>' + list.map((x) =>
+    return (c.checks.length ? todoBar(c, 'check', done + '/' + c.checks.length + ' 確認済み') + (list.length ? '' : empty('すべて確認済みです')) + '<ul>' + list.map((x) =>
       '<li class="item-row check-row' + (x.done ? ' done' : '') + '" data-kind="checks" data-id="' + esc(x.id) + '"><label class="chk"><input type="checkbox" data-f="check-' + esc(x.id) + '"' + (x.done ? ' checked' : '') + ' aria-label="確認済み: ' + esc(x.content) + '"></label>' +
       '<button type="button" class="check-name" data-f="cname-' + esc(x.id) + '"><span class="check-title">' + esc(x.content) + '</span>' +
-      (x.to ? '<span class="soft">確認先：' + esc(x.to) + '</span>' : '') + (x.answer ? '<span class="soft pre">回答：' + esc(x.answer) + '</span>' : '') + '</button></li>').join('') + '</ul>' : empty('まだ確認事項がありません')) +
-      '<div class="bar"><button type="button" class="primary" id="checkAdd">＋ 確認事項を追加</button></div>';
+      (x.to ? '<span class="soft">確認先：' + esc(x.to) + '</span>' : '') + (x.answer ? '<span class="soft pre">回答：' + esc(x.answer) + '</span>' : '') + '</button></li>').join('') + '</ul>' : empty('まだ確認事項がありません'));
   }
   const RENDER = { check: renderCheck, info: renderInfo, items: renderItems, radio: () => '', dist: () => '', day: () => '' };
 
@@ -1139,10 +1152,10 @@
   }
   function tabHtml(c, k){
     if(k === 'day') return RENDER.day(c); // 当日は予定が時刻順なので、並べ替えボタンはスタッフの見出しの横に置く
-    const canSort = k === 'radio' || (SORT_LISTS[k] || []).some(([kind]) => c[kind].length > 1);
-    if(!canSort) return RENDER[k](c);
+    if(!canSortTab(c, k)) return RENDER[k](c);
     const on = view.sort === k;
-    return '<div class="sortbar"><button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button></div>' + (on ? renderSort(c, k) : RENDER[k](c));
+    if(!on && (k === 'items' || k === 'check')) return RENDER[k](c); // 並べ替えボタンは、中の「未完了だけ」の行にある
+    return '<div class="sortbar">' + sortBtn(on) + '</div>' + (on ? renderSort(c, k) : RENDER[k](c));
   }
   // ドラッグ: ≡ をつかんで、同じまとまりの中で行を入れ替え、離したときに保存する（キーボードは ▲▼）
   let drag = null;
@@ -1194,6 +1207,17 @@
   document.addEventListener('pointerup', (e) => { if(drag && e.pointerId === drag.id) dragEnd(true); });
   document.addEventListener('pointercancel', (e) => { if(drag && e.pointerId === drag.id){ dragEnd(); render(); } });
 
+  // 画面の下に固定する追加ボタン。[id, 文字]。最初のものを主ボタンにする
+  const FOOT = { check: [['checkAdd', '＋ 確認事項を追加']], items: [['itemAdd', '＋ 追加'], ['tplAdd', '定番から'], ['kizaiAdd', '機材から']],
+    dist: [['routeAdd', '＋ 経路を追加']], day: [['schedAdd', '＋ 予定を追加'], ['dayAdd', '＋ 日を追加']] };
+  // 並べ替え中は出さない（スケジュールの並べ替えはスタッフだけなので、出したままにする）
+  function renderFoot(c){
+    const list = c && !(view.sort === view.tab && view.tab !== 'day') ? FOOT[view.tab] : null, bar = $('#footBar');
+    bar.hidden = !list;
+    bar.innerHTML = list ? '<div>' + list.map(([id, label], i) => '<button type="button"' + (i ? '' : ' class="primary"') + ' id="' + id + '" data-f="' + id + '">' + label + '</button>').join('') + '</div>' : '';
+    // 通知と本文の余白を、帯の高さに合わせる
+    document.documentElement.style.setProperty('--foot', (list ? bar.offsetHeight : 0) + 'px');
+  }
   function render(){
     const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
     const c = view.page === 'case' ? curCase() : null;
@@ -1209,6 +1233,7 @@
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === view.tab)));
       Object.keys(RENDER).forEach((k) => { const el = $('#pg-' + k); el.hidden = k !== view.tab; el.innerHTML = k === view.tab ? tabHtml(c, k) : ''; });
     }
+    renderFoot(c);
     if(focusKey){
       let el = document.querySelector('[data-f="' + CSS.escape(focusKey) + '"]');
       // 端まで動かして押せなくなったら、反対向きのボタンへ移す
@@ -1432,6 +1457,15 @@
       liveu: () => [x.place, x.model], fpu: () => [[x.place, x.siteName].filter(Boolean).join(' → ')] }[k]();
     return main.concat(x.judge).filter(Boolean).join('　');
   }
+  // 系統図の携帯は、場所ごとに1社だけ。判定（○△×の順）が良いもの、同じなら上り、下りが速いもの
+  function bestByPlace(list){
+    const rank = (x) => { const i = ['○', '△', '×'].indexOf(x.judge); return i < 0 ? 3 : i; };
+    const speed = (v) => (v === null || v === undefined ? -1 : v);
+    const better = (a, b) => (rank(a) - rank(b) || speed(b.up) - speed(a.up) || speed(b.down) - speed(a.down)) < 0;
+    const best = new Map();
+    list.forEach((x) => { if(!best.has(x.place) || better(x, best.get(x.place))) best.set(x.place, x); });
+    return Array.from(best.values());
+  }
   // 半角を半分の幅として数え、max 文字分を超えたら2行にする。空白があれば、そこで分ける
   function twoLines(t, max){
     let width = 0;
@@ -1480,7 +1514,7 @@
       if(!own && off.includes(k)) return;
       const shown = own ? [] : c[k].filter((x) => !x.hide), linked = c.signals.filter((x) => x.link === k && !x.hide);
       if(!own && !shown.length && !linked.length) return;
-      const info = off.includes('info') ? [] : own ? own.memo.split('\n').map((t) => t.trim()).filter(Boolean) : shown.map((x) => txInfo(k, x)).filter(Boolean), sigs = off.includes('sig') ? [] : linked;
+      const info = off.includes('info') ? [] : own ? own.memo.split('\n').map((t) => t.trim()).filter(Boolean) : (k === 'mobile' ? bestByPlace(shown) : shown).map((x) => txInfo(k, x)).filter(Boolean), sigs = off.includes('sig') ? [] : linked;
       const items = info.map((text) => ({ text, h: 15 })).concat(sigs.map((sig) => ({ sig, h: 40 })));
       let part = null;
       const start = () => {
@@ -1574,7 +1608,7 @@
   $('#zoomClose').addEventListener('click', () => $('#zoomDlg').close());
   function renderDist(c){
     return (c.routes.length ? useGroups(c).map((g) => (g.title ? '<h4 class="usehead listhead">' + esc(g.title) + '</h4>' : '') + g.routes.map(routeCard).join('')).join('') : empty('まだ経路がありません')) +
-      '<div class="bar"><button type="button" class="primary" id="routeAdd">＋ 経路を追加</button><button type="button" id="useMgr">使用場所の管理</button></div>' +
+      '<div class="bar"><button type="button" id="useMgr">使用場所の管理</button></div>' +
       cableDiagrams(c).map((d, i) => (i ? '' : '<h3>系統図（ケーブル長）</h3>') + zoomable(d)).join('');
   }
   const byTime = (a, b) => (!a.time - !b.time) || a.time.localeCompare(b.time);
@@ -1622,15 +1656,25 @@
   const schedRow = (x) => '<div data-kind="schedule" data-id="' + esc(x.id) + '"><button type="button" class="sched-row" data-f="schedule-' + esc(x.id) + '"><span>' + esc(x.time || '時刻未定') + '</span><span>' + esc(x.content) + '</span><span>' + esc(x.memo) + '</span></button></div>';
   function renderDay(c){
     const groups = scheduleGroups(c);
-    return '<div class="bar"><button type="button" class="primary" id="schedAdd">＋ 予定を追加</button><button type="button" id="dayAdd">＋ 日を追加</button></div>' +
-      (groups.length ? groups.map((g) => '<div class="dayblock"><div class="sorthead"><h3>' + esc(g.label) + '</h3>' + (g.date ? '<button type="button" data-dayname="' + g.date + '" data-f="dayname-' + g.date + '">内容を変更</button>' : '') + '</div>' +
+    return (groups.length ? groups.map((g) => '<div class="dayblock"><div class="sorthead"><h3>' + esc(g.label) + '</h3>' + (g.date ? '<button type="button" data-dayname="' + g.date + '" data-f="dayname-' + g.date + '">内容を変更</button>' : '') + '</div>' +
         (g.list.length ? '<div class="schedhead"><span>時刻</span><span>内容</span><span>メモ</span></div>' + g.list.map(schedRow).join('') :
           empty('まだ予定はありません') + '<div class="bar"><button type="button" data-dayadd="' + g.date + '">この日に予定を追加</button><button type="button" data-daydel="' + g.date + '">この日を削除</button></div>') + '</div>').join('') : empty('予定はありません')) +
       staffHtml(c);
   }
+  // スタッフ欄を開いたかは、この端末だけで覚える（同期しない）
+  const STAFF_KEY = 'shitami-staff-open';
+  const staffOpen = () => { try{ return localStorage.getItem(STAFF_KEY) === '1'; }catch(e){ return !!view.staffOpen; } };
+  function toggleStaff(){
+    const next = !staffOpen();
+    view.staffOpen = next;
+    try{ localStorage.setItem(STAFF_KEY, next ? '1' : ''); }catch(e){ /* 覚えられなくても、開閉はする */ }
+    if(!next && view.sort === 'day') view.sort = '';
+    render();
+  }
   function staffHtml(c){
-    const canSort = c.members.length > 1, on = canSort && view.sort === 'day';
-    const head = '<div class="sorthead"><h3>スタッフ</h3>' + (canSort ? '<button type="button" id="sortBtn" data-f="sort" aria-pressed="' + on + '">' + (on ? '完了' : '⇅ 並べ替え') + '</button>' : '') + '</div>';
+    const open = staffOpen(), canSort = open && c.members.length > 1, on = canSort && view.sort === 'day';
+    const head = '<div class="sorthead"><h3><button type="button" class="fold" id="staffToggle" data-f="staffToggle" aria-expanded="' + open + '">' + (open ? '▼' : '▶') + ' スタッフ（' + c.members.length + '人）</button></h3>' + (canSort ? sortBtn(on) : '') + '</div>';
+    if(!open) return head;
     if(on) return head + renderSort(c, 'day');
     return head +
       (c.members.length ? c.members.map((m) => card('members', m.id, esc(m.name), '<span class="soft">' + esc(m.role) + '</span>', [])).join('') : empty('まだ登録がありません')) +
@@ -2291,6 +2335,7 @@
     const b = e.target.closest('button'); if(!b) return;
     if(ACTIONS[b.id]){ ACTIONS[b.id](); return; }
     if(b.id === 'todoBtn'){ view.todo[view.tab] = !view.todo[view.tab]; render(); return; }
+    if(b.id === 'staffToggle'){ toggleStaff(); return; }
     if(b.id === 'sortBtn'){ view.sort = view.sort === view.tab ? '' : view.tab; render(); return; }
     if(b.dataset.move){ const r = b.closest('.sort-row'); moveRow(r.dataset.kind, r.dataset.id, Number(b.dataset.move)); return; }
     if(b.dataset.dayname){ editDayName(b.dataset.dayname); return; }
