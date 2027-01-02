@@ -167,6 +167,7 @@
   .dfoot .primary{ margin-left:auto; }
   .danger{ color:var(--danger); }
   .judge{ font-weight:700; white-space:nowrap; }
+  dialog .toast{ top:calc(8px + env(safe-area-inset-top)); bottom:auto; }
   .j-ok{ background:#DFF2E1; color:#14532D; }
   .j-warn{ background:#FFF1C2; color:#5C3D00; }
   .j-ng{ background:#B3261E; color:#FFFFFF; }
@@ -186,7 +187,7 @@
   dialog#zoomDlg{ width:100%; max-width:100%; height:100%; max-height:100%; padding:8px; border-radius:0; }
   dialog#zoomDlg[open]{ display:flex; flex-direction:column; gap:8px; }
   #zoomBody{ flex:1; min-height:0; overflow:auto; background:#fff; }
-  #zoomBody svg{ display:block; max-width:none; height:auto; margin:0; }
+  #zoomBody svg{ display:block; max-width:none; height:auto; margin:0 auto; }
   .zoombar{ display:flex; gap:8px; justify-content:flex-end; }
   .zoombar.foot button{ flex:1; }
   /* 地図 */
@@ -1050,7 +1051,7 @@
         if(ok && spec.after) spec.after(v);
         return ok;
       },
-      onDelete: old ? () => changeCase(c.id, (x) => Object.assign({}, x, { [kind]: x[kind].filter((r) => r.id !== id) }, spec.drop ? spec.drop(x, id) : {}), '削除しました') : null });
+      onDelete: old ? () => changeCase(c.id, (x) => Object.assign({}, x, { [kind]: x[kind].filter((r) => r.id !== id) }, spec.drop ? spec.drop(x, id) : {}), spec.dropNote ? spec.dropNote(curCase(), id) : '削除しました') : null });
   }
   const SPECS = {
     items: { title: '持ち物', blank: () => ({ id: newId(), name: '', done: false }), fields: (r) => [{ key: 'name', label: '名前', value: r.name }],
@@ -1398,15 +1399,20 @@
     const drawn = ['signals', 'mobile', 'ip', 'starlink', 'liveu', 'fpu'].some((k) => c[k].length) || ownLines(c, false).length || (c.txSub && c.txSubLines.length);
     return sites + lines.join('') + add + (drawn ? '<h4 class="usehead">系統図（伝送）</h4>' + txToggles(c) + txDiagrams(c).map(zoomable).join('') : '');
   }
+  // 入力画面に渡す、案件の一部の見張り（別の端末で変わったら確認し、案件が消えたら保存しない）
+  function watch(id, pick){
+    const live = () => state.cases.find((x) => x.id === id && !x.deleted);
+    return { current: () => { const x = live(); return x ? pick(x) : null; }, alive: () => !!live() };
+  }
   function editLineName(k){
     const c = curCase(); if(!c) return;
-    openForm({ title: defaultTitle(k) + ' の設定', fields: [{ key: 'name', label: '回線の名前（12字まで）', value: sectionTitle(k) }],
+    openForm(Object.assign(watch(c.id, (x) => ({ name: (x.txNames || {})[k] || '' })), { title: defaultTitle(k) + ' の設定', fields: [{ key: 'name', label: '回線の名前（12字まで）', value: sectionTitle(k) }],
       validate: (v) => (v.name.length > 12 ? ['name', '回線の名前は12字までにしてください。'] : null),
       onSave: (v) => patchCase(c.id, (x) => {
         const names = Object.assign({}, x.txNames);
         if(v.name === defaultTitle(k)) delete names[k]; else names[k] = v.name;
         return sCase(Object.assign({}, x, { txNames: names }));
-      }) });
+      }) }));
   }
   // 上の欄の記録を、系統図に書く1行にする
   function txInfo(k, x){
@@ -1432,7 +1438,7 @@
   }
   function editTxSub(){
     const c = curCase(); if(!c) return;
-    openForm({ title: '接続先の設定', fields: [{ key: 'name', label: '接続先の名前（空にすると、なくなります）', value: c.txSub || '' }],
+    openForm(Object.assign(watch(c.id, (x) => ({ name: x.txSub || '' })), { title: '接続先の設定', fields: [{ key: 'name', label: '接続先の名前（空にすると、なくなります）', value: c.txSub || '' }],
       ask: (v) => {
         const now = curCase(), lines = now && now.txSub && !v.name.trim() ? ownLines(now, true) : [];
         if(!lines.length) return null;
@@ -1443,7 +1449,7 @@
         const ok = patchCase(c.id, (x) => { const next = Object.assign({}, x, { txSub: v.name }); if(!v.name) delete next.txSub; return sCase(next); });
         if(ok){ view.site = v.name.trim() ? 'sub' : ''; render(); }
         return ok;
-      } });
+      } }));
   }
   // 伝送の系統図。左右の縦線の間に回線を描き、その下に記録と信号の矢印を並べる。長いものは分ける
   // max は1枚の高さの目安（印刷用）。画面は分けない
@@ -1548,11 +1554,13 @@
   // 画面の系統図は、タップで大きく開ける（印刷には付けない）
   const zoomable = (svg) => '<div class="zoomable">' + svg + '<button type="button" class="zoombtn">⤢ タップで拡大</button></div>';
   let zoom = 1;
-  function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); const el = $('#zoomBody svg'); if(el) el.style.width = (zoom * 100) + '%'; $('#zoomOut').disabled = zoom <= 1; $('#zoomIn').disabled = zoom >= 4; }
+  // 倍率は画面の幅が1。「全体」は、縦に長い図も全部が入る倍率（これより小さくはしない）
+  function fitZoom(){ const body = $('#zoomBody'), el = body.querySelector('svg'), box = el.viewBox.baseVal; return Math.min(1, body.clientHeight / (body.clientWidth * box.height / box.width)); }
+  function setZoom(z){ const min = fitZoom(); zoom = Math.max(min, Math.min(4, z)); $('#zoomBody svg').style.width = (zoom * 100) + '%'; $('#zoomOut').disabled = zoom <= min; $('#zoomIn').disabled = zoom >= 4; }
   function openZoom(svg){ $('#zoomBody').innerHTML = svg.outerHTML; $('#zoomDlg').showModal(); setZoom(1); $('#zoomBody').scrollTo(0, 0); }
   $('#zoomIn').addEventListener('click', () => setZoom(zoom * 1.5));
   $('#zoomOut').addEventListener('click', () => setZoom(zoom / 1.5));
-  $('#zoomFit').addEventListener('click', () => setZoom(1));
+  $('#zoomFit').addEventListener('click', () => setZoom(fitZoom()));
   $('#zoomClose').addEventListener('click', () => $('#zoomDlg').close());
   function renderDist(c){
     return (c.routes.length ? useGroups(c).map((g) => (g.title ? '<h4 class="usehead listhead">' + esc(g.title) + '</h4>' : '') + g.routes.map(routeCard).join('')).join('') : empty('まだ経路がありません')) +
@@ -1626,7 +1634,8 @@
     fields: (r) => [{ key: 'name', label: '回線の名前（12字まで）', value: r.name }, { key: 'icon', label: 'アイコン', type: 'icons', value: r.icon, of: 'name', name: r.name }, { key: 'memo', label: '図に書くメモ（場所・速度など）', type: 'textarea', value: r.memo }],
     validate: (v) => need(v, 'name', '回線の名前') || (v.name.length > 12 ? ['name', '回線の名前は12字までにしてください。'] : null),
     fromForm: (r, v) => sSubLine(Object.assign({}, r, v)),
-    drop: (c, id) => ({ signals: c.signals.filter((x) => x.link !== id) }) };
+    drop: (c, id) => ({ signals: c.signals.filter((x) => x.link !== id) }),
+    dropNote: (c, id) => { const count = c.signals.filter((x) => x.link === id).length; return count ? '回線と信号' + count + '件を削除しました' : '削除しました'; } };
   SPECS.signals = { title: '信号', next: ['link', 'dir'], blank: () => sSignal({ id: newId() }),
     fields: (r) => { const c = curCase(), own = !!subLine(c, r.link);
       return [{ key: 'link', label: '回線', type: 'select', value: r.link, options: linkOptions(c, own) }, { key: 'dir', label: '向き', type: 'select', value: r.dir, options: SIG_DIRS },
