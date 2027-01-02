@@ -304,6 +304,13 @@
   .line .ln-eqnote, .line .ln-notebtn, .subhead{ font-size:.875rem; }
   #equipList .cardbtn .tags{ min-width:0; }
   #equipList .cardbtn .tags .tag{ max-width:100%; overflow:hidden; text-overflow:ellipsis; } /* 長い名前は「…」で省く */
+  /* 広い画面: 使用中・カテゴリ・グループ・保管場所の欄の幅を固定し、縦にそろえる（値が無い欄は空ける） */
+  @media (min-width:900px){
+    #equipList .cardbtn .tags, #equipList .cardbtn:has([data-inuse]) .tags{ display:grid; grid-template-columns:7.5rem 7rem 6.5rem 6rem; gap:6px; align-items:center; }
+    #equipList .cardbtn .tags .tag{ grid-row:1; text-align:center; }
+    #equipList .cardbtn .t-use{ grid-column:1; } #equipList .cardbtn .t-cat{ grid-column:2; }
+    #equipList .cardbtn .t-grp{ grid-column:3; } #equipList .cardbtn .t-place{ grid-column:4; }
+  }
   /* 絞り込み: 丸い形。選んだものは、薄い青の地と「✓」（色だけで区別しない） */
   .chip{ border-radius:99px; }
   .chip[aria-pressed="true"]{ background:var(--tint); color:var(--accent); border-color:var(--accent); }
@@ -1266,7 +1273,7 @@
       const u = used[e.id], sub = [e.maker, e.model].filter(Boolean).join(' ') + (u ? (e.maker || e.model ? ' ・ ' : '') + '使用中: ' + u.names.join('、') : '');
       return '<button type="button" class="card cardbtn" data-eq="' + esc(e.id) + '" data-fk="e-' + esc(e.id) + '"><div class="row1"><span class="ttl">' + esc(e.name) + '</span><span class="qty">×' + e.qty + '</span></div>' +
         (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') +
-        '<div class="tags">' + (u ? '<span class="tag caution" data-inuse>使用中 ' + u.qty + '/' + e.qty + '</span>' : '') + (e.category ? '<span class="tag">' + esc(e.category) + '</span>' : '') + (e.group ? '<span class="tag">' + esc(e.group) + '</span>' : '') + (e.place ? '<span class="tag gone">' + esc(e.place) + '</span>' : '') + '</div></button>';
+        '<div class="tags">' + (u ? '<span class="tag caution t-use" data-inuse>使用中 ' + u.qty + '/' + e.qty + '</span>' : '') + (e.category ? '<span class="tag t-cat">' + esc(e.category) + '</span>' : '') + (e.group ? '<span class="tag t-grp">' + esc(e.group) + '</span>' : '') + (e.place ? '<span class="tag gone t-place">' + esc(e.place) + '</span>' : '') + '</div></button>';
     };
     // カテゴリを選んでいて、グループがあれば、グループの見出しで区切る
     if(gl.length && !view.group){
