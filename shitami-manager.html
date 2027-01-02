@@ -208,9 +208,8 @@
   #editDlg .dfoot{ flex-wrap:wrap; }
   body.wide main{ max-width:max(var(--maxw), 960px); }
   .card.route{ padding:6px 10px; margin-bottom:6px; border-radius:var(--radius-s); }
-  .rhead{ display:flex; align-items:baseline; gap:10px; }
-  .need{ flex:none; min-width:4em; max-width:45%; font-size:1.125rem; overflow-wrap:anywhere; }
-  .ends{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .rhead{ display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px; font-size:1.125rem; }
+  .ends, .need{ min-width:0; overflow-wrap:anywhere; }
   .rfoot{ display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .rfoot .soft{ flex:1 1 9em; min-width:0; font-size:.75rem; }
   .card .rfoot button{ min-height:36px; min-width:0; padding:4px 8px; font-size:.8125rem; }
@@ -1170,10 +1169,12 @@
   // 距離のカードは2行。1行目は長さと経路、2行目は内訳とボタン（メモは編集と下見シートで見る）
   function routeCard(r){
     const n = neededLength(r), id = esc(r.id);
-    const detail = hasCable(r) ? (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '') :
-      ['地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
-    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead"><b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b>' +
-      '<span class="ends">' + esc(r.name.replace('→', ' → ') || '経路') + '</span></div>' +
+    const [from, to] = routeEnds(r.name);
+    const lead = from ? from + 'から' : '';
+    const detail = hasCable(r) ? [lead, (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '')].filter(Boolean).join('　') :
+      [lead, '地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
+    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead"><b class="ends">' + esc(to || from || '経路') + '</b>' +
+      '<b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b></div>' +
       '<div class="rfoot"><span class="soft">' + esc(detail) + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
         '<button type="button" data-' + k + ' data-f="' + k + '-' + id + '" aria-label="' + label + '">' + text + '</button>').join('') + '</div></div>';
   }
