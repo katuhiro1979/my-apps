@@ -444,7 +444,7 @@
   const sFpu = (x) => ({ id: ID(x), place: S(x.place, 100), point: P(x.point), siteId: S(x.siteId, 60), siteName: S(x.siteName, 100), sitePoint: P(x.sitePoint), band: S(x.band, 100), level: N(x.level, -200, 200), sight: oneOf(x.sight, SIGHT), judge: oneOf(x.judge, Object.keys(JUDGE)), memo: S(x.memo, 500) });
   const sPair = (p) => Array.isArray(p) && P({ lat: p[0], lng: p[1] }) ? [p[0], p[1]] : null;
   // ケーブルの種類: [保存する値, 名前, 線の色]
-  const CABLE_TYPES = [['opt', '光', '#1556c0'], ['camera', 'カメラ', '#b45309'], ['coax', '同軸（SDI）', '#6d28d9'], ['audio', '音声', '#15803d'], ['lan', 'LAN', '#0e7490'], ['power', '電源', '#b91c1c']];
+  const CABLE_TYPES = [['opt', '光', '#1556c0'], ['camera', 'カメラ', '#b45309'], ['coax', '同軸（SDI）', '#6d28d9'], ['ifc', 'IF', '#be185d'], ['audio', '音声', '#15803d'], ['lan', 'LAN', '#0e7490'], ['power', '電源', '#b91c1c']];
   const cableType = (r) => CABLE_TYPES.find((t) => t[0] === r.cableType);
   // ケーブル長は「50+100」の形。本数ごとの長さの配列にする（空や形の違うものは null）
   const cableText = (t) => String(t === null || t === undefined ? '' : t).normalize('NFKC').replace(/\s/g, '');
