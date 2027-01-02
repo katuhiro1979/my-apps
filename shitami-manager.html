@@ -141,6 +141,13 @@
   .row1 > .judge, .row1 > .soft{ flex:none; max-width:45%; }
   .pre{ white-space:pre-wrap; overflow-wrap:anywhere; }
   button.cardbtn{ display:block; width:100%; text-align:left; padding:10px 14px; margin-bottom:10px; border-radius:var(--radius); }
+  #caseHead{ position:sticky; top:env(safe-area-inset-top); z-index:20; background:var(--bg); margin:0 -16px; padding:0 16px; }
+  #caseHead .tabs{ margin:0; }
+  #caseHead{ padding-bottom:8px; margin-bottom:4px; }
+  #stickName{ visibility:hidden; font-size:.8rem; line-height:1.4; padding:2px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #caseHead.stuck{ border-bottom:1px solid var(--line); }
+  #caseHead.stuck #stickName{ visibility:visible; }
+  #caseHead.stuck::before{ content:''; position:absolute; left:0; right:0; bottom:100%; height:env(safe-area-inset-top); background:var(--bg); }
   .tabs{ display:flex; gap:4px; padding:4px; background:var(--surface-2); border-radius:99px; margin:8px 0 12px; overflow-x:auto; scrollbar-width:none; }
   .tabs button{ flex:1 0 auto; border:0; border-radius:99px; background:none; padding:0 6px; font-size:.875rem; white-space:nowrap; }
   .tabs button[aria-pressed="true"], .tabs button[aria-pressed="true"]:hover{ background:var(--accent); color:var(--on-accent); font-weight:700; }
@@ -160,6 +167,28 @@
   .dfoot .primary{ margin-left:auto; }
   .danger{ color:var(--danger); }
   .judge{ font-weight:700; white-space:nowrap; }
+  .j-ok{ background:#DFF2E1; color:#14532D; }
+  .j-warn{ background:#FFF1C2; color:#5C3D00; }
+  .j-ng{ background:#B3261E; color:#FFFFFF; }
+  .judge[class*=j-]{ border-radius:8px; padding:2px 10px; }
+  .spd{ color:var(--ink); font-size:1.05em; }
+  button.cardbtn:has(.j-ng){ border-left:5px solid #B3261E; }
+  /* 携帯の表 */
+  .mwrap{ overflow-x:auto; }
+  table.mtable{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:.8rem; text-align:center; }
+  table.mtable th, table.mtable td{ border:1px solid var(--line); padding:2px; overflow-wrap:anywhere; vertical-align:middle; }
+  table.mtable tbody th, table.mtable thead th:first-child{ text-align:left; }
+  table.mtable thead th{ font-size:.7rem; }
+  .mcell{ display:block; width:100%; min-height:44px; padding:2px 0; border:0; border-radius:6px; line-height:1.3; font-size:inherit; }
+  /* 図の拡大 */
+  .zoomable svg{ cursor:zoom-in; }
+  .zoombtn{ display:block; margin:4px 0 12px auto; }
+  dialog#zoomDlg{ width:100%; max-width:100%; height:100%; max-height:100%; padding:8px; border-radius:0; }
+  dialog#zoomDlg[open]{ display:flex; flex-direction:column; gap:8px; }
+  #zoomBody{ flex:1; min-height:0; overflow:auto; background:#fff; }
+  #zoomBody svg{ display:block; max-width:none; height:auto; margin:0; }
+  .zoombar{ display:flex; gap:8px; justify-content:flex-end; }
+  .zoombar.foot button{ flex:1; }
   /* 地図 */
   dialog#mapDlg{ width:min(900px,calc(100% - 12px)); max-height:calc(100% - 12px); padding:10px; }
   #mapCanvas{ height:max(180px, min(52vh, calc(100vh - 430px))); border-radius:var(--radius-s); background:var(--surface-2); }
@@ -207,7 +236,12 @@
   #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   #editDlg .dfoot{ flex-wrap:wrap; }
   body.wide main{ max-width:max(var(--maxw), 960px); }
-  .card.route{ padding:6px 10px; margin-bottom:6px; border-radius:var(--radius-s); }
+  .card.route{ display:flex; align-items:center; gap:10px; padding:6px 10px; margin-bottom:6px; border-radius:var(--radius-s); }
+  .rmain{ flex:1; min-width:0; display:block; text-align:left; border:0; background:none; padding:0; }
+  .rmain .rhead, .rmain .rfoot{ display:flex; flex-wrap:wrap; align-items:baseline; column-gap:12px; }
+  .rmain .need{ font-size:1.2rem; }
+  .rbtns{ display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; }
+  .rbtns button{ min-height:44px; }
   .rhead{ display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px; font-size:1.125rem; }
   .ends, .need{ min-width:0; overflow-wrap:anywhere; }
   .rfoot{ display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:4px; }
@@ -217,6 +251,8 @@
   .check-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:0; background:none; padding:6px 8px; overflow-wrap:anywhere; }
   .check-name > span{ max-width:100%; } li.done .check-title{ color:var(--ink-soft); text-decoration:line-through; }
   @media (max-width:420px){ .tabs{ gap:0; padding:3px; } .tabs button{ flex:1 1 auto; min-width:0; padding:0 2px; font-size:min(.8125rem, 3.7vw); } }
+  .todobar{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #todoBtn[aria-pressed=true]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
   .sortbar{ display:flex; justify-content:flex-end; margin-bottom:6px; }
   .sort-row{ display:flex; align-items:center; gap:6px; padding:6px 8px; margin-bottom:6px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-s); }
   .sort-row > span:not(.grip){ flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -287,8 +323,11 @@
   .txsites [aria-pressed=true]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
   .txline{ background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:8px 10px; margin-bottom:8px; }
   .txline .bar{ margin:8px 0 0; }
-  .txhead{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .txhead .txopen{ flex:1; min-width:0; text-align:left; font-weight:700; border:0; background:none; overflow-wrap:anywhere; }
+  .txhead{ display:flex; align-items:center; gap:10px; }
+  .txname{ flex:1; min-width:0; }
+  .txname .txopen{ display:block; width:100%; text-align:left; font-weight:700; border:0; background:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:0; }
+  .txcount{ display:block; font-size:.8em; }
+  @media (max-width:420px){ .txlong{ display:none; } }
   .txshow{ display:flex; align-items:center; gap:4px; font-size:.9em; }
   .txsub{ margin:10px 0 4px; font-size:.85em; opacity:.7; }
   h4.usehead{ margin:10px 0 6px; border-bottom:2px solid var(--line); overflow-wrap:anywhere; }
@@ -340,8 +379,11 @@
     <div class="bar"><button type="button" id="backBtn">‹ 案件一覧</button><button type="button" id="casePrint">印刷（PDF保存）</button></div>
     <h2 id="caseTitle"></h2>
     <div class="soft" id="caseSub"></div>
+    <div id="caseHead">
+    <div id="stickName" aria-hidden="true"></div>
     <div class="tabs" role="group" aria-label="表示する内容">
       <button type="button" data-tab="info">概要</button><button type="button" data-tab="check">確認</button><button type="button" data-tab="items">持ち物</button><button type="button" data-tab="radio">伝送</button><button type="button" data-tab="dist">距離</button><button type="button" data-tab="day">スケジュール</button>
+    </div>
     </div>
     <div id="pg-info"></div><div id="pg-check"></div><div id="pg-items"></div><div id="pg-radio"></div><div id="pg-dist"></div><div id="pg-day"></div>
   </section>
@@ -399,6 +441,11 @@
   <div class="dfoot"><button type="button" id="mapCancel">やめる</button><button type="button" class="primary" id="mapDone">決定</button></div>
 </dialog>
 
+<dialog id="zoomDlg" aria-label="系統図の拡大">
+  <div class="zoombar"><button type="button" id="zoomClose">× 閉じる</button></div>
+  <div id="zoomBody"></div>
+  <div class="zoombar foot"><button type="button" id="zoomOut" aria-label="縮小">−</button><button type="button" id="zoomFit">全体</button><button type="button" id="zoomIn" aria-label="拡大">＋</button></div>
+</dialog>
 <dialog id="cfm" aria-labelledby="cfmMsg">
   <form method="dialog">
     <p id="cfmMsg"></p>
@@ -440,7 +487,7 @@
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
-  const view = { page: 'list', caseId: null, tab: 'info', trash: false, site: '', open: {} };
+  const view = { page: 'list', caseId: null, tab: 'info', trash: false, site: '', open: {}, todo: {} };
 
   // ---------- 部品 ----------
   const pad = (n) => (n < 10 ? '0' : '') + n;
@@ -493,7 +540,7 @@
   const SIG_DIRS = [['toHQ', '左へ（本社へ）'], ['toVan', '右へ（中継車へ）'], ['both', '双方向']];
   // 接続先に作る回線と、信号。信号の回線は、本社の5つか、接続先の回線の id
   const sSubLine = (x) => ({ id: ID(x), name: S(x.name, 12), icon: /^(fpu|van|onu|liveu|vpn|cam|mic|mix|pin|none)$/.test(x.icon) ? x.icon : '', memo: S(x.memo, 300), ...(x.main ? { main: true } : {}) });
-  const sSignal = hideable((x) => ({ id: ID(x), link: /^[\w-]{1,40}$/.test(x.link) ? x.link : 'ip', dir: oneOf(x.dir, ['toHQ', 'toVan', 'both']) || 'toHQ', name: S(x.name, 60), van: S(x.van, 60), ...(S(x.hq, 60) ? { hq: S(x.hq, 60) } : {}) }));
+  const sSignal = hideable((x) => ({ id: ID(x), link: typeof x.link === 'string' && /^[\w-]{1,40}$/.test(x.link) ? x.link : 'ip', dir: oneOf(x.dir, ['toHQ', 'toVan', 'both']) || 'toHQ', name: S(x.name, 60), van: S(x.van, 60), ...(S(x.hq, 60) ? { hq: S(x.hq, 60) } : {}) }));
   // 系統図で消しているもの（回線の種類、記録の内容 info、信号の矢印 sig）
   const txOffOf = (v) => ['mobile', 'ip', 'starlink', 'liveu', 'fpu', 'info', 'sig'].filter((k) => Array.isArray(v) && v.includes(k));
   // 案件ごとに付け直した回線の名前（12字まで）。無ければ null
@@ -738,13 +785,19 @@
     $('#fErr').textContent = '';
     $('#fDel').hidden = !opt.onDelete;
     $('#fNext').hidden = !opt.next;
-    form = { fields: opt.fields, opt: opt, orig: '', base: opt.current ? JSON.stringify(opt.current()) : null };
+    const from = document.activeElement && document.activeElement.dataset.f; // 開いたボタンは、保存すると作り直される
+    form = { fields: opt.fields, opt: opt, from: from, orig: '', base: opt.current ? JSON.stringify(opt.current()) : null };
     form.orig = JSON.stringify(readForm());
     $('#editDlg').showModal();
     $('#editTitle').focus();
   }
   // 候補のボタンを押すと、その文字を欄に入れる
   $('#fields').addEventListener('click', (e) => { const b = e.target.closest('[data-chip]'); if(b) document.getElementById(b.dataset.chip).value = b.textContent; });
+  function backTo(key){
+    const el = key && document.querySelector('[data-f="' + CSS.escape(key) + '"]');
+    const a = document.activeElement; // 閉じた直後は、隠れた画面の欄に残っていることがある
+    if(el && (a === document.body || $('#editDlg').contains(a))) el.focus();
+  }
   function closeForm(){ form = null; $('#editDlg').close(); }
   async function askClose(){
     if(form && JSON.stringify(readForm()) !== form.orig && !(await askConfirm('入力した内容を捨てて閉じますか？', '捨てて閉じる', '入力に戻る'))) return;
@@ -776,8 +829,10 @@
         if(!now){ $('#fErr').textContent = '別の画面で削除されたため、保存できません。'; return; }
         if(JSON.stringify(now) !== f.base && !(await askConfirm('編集中に、別の画面や端末で更新されました。上書きしますか？', '上書きする', '入力に戻る'))) return;
       }
+      const q = f.opt.ask && f.opt.ask(v);
+      if(q && !(await askConfirm(q[0], q[1], '入力に戻る'))) return;
       $('#noticeMsg').textContent = '';
-      if(f.opt.onSave(v) !== false){ closeForm(); if(more && f.opt.next) f.opt.next(v); }
+      if(f.opt.onSave(v) !== false){ closeForm(); backTo(f.from); if(more && f.opt.next) f.opt.next(v); }
       else $('#fErr').textContent = $('#noticeMsg').textContent || '保存できませんでした。入力は残っています。';
     }finally{ committing = false; }
   });
@@ -884,12 +939,15 @@
     });
     return out;
   }
+  // 未完了だけを表示する切り替え（開いている間だけ）
+  const todoBtn = (k) => '<button type="button" id="todoBtn" data-f="todo" aria-pressed="' + !!view.todo[k] + '">' + (view.todo[k] ? '☑' : '☐') + ' 未完了だけ</button>';
   function renderItems(c){
     const done = c.items.filter((i) => i.done).length;
     const row = (i) =>
       '<li class="item-row' + (i.done ? ' done' : '') + '" data-id="' + esc(i.id) + '"><label class="chk"><input type="checkbox" data-f="item-' + esc(i.id) + '"' + (i.done ? ' checked' : '') + ' aria-label="準備: ' + esc(i.name) + '"></label>' +
       '<button type="button" class="item-name" data-f="name-' + esc(i.id) + '">' + esc(i.name) + '</button></li>';
-    return (c.items.length ? '<p>' + done + '/' + c.items.length + ' 準備</p><ul>' + groupItems(c.items).map((g) =>
+    const list = view.todo.items ? c.items.filter((i) => !i.done) : c.items;
+    return (c.items.length ? '<div class="todobar"><p>' + done + '/' + c.items.length + ' 準備</p>' + todoBtn('items') + '</div>' + (list.length ? '' : empty('すべて準備済みです')) + '<ul>' + groupItems(list).map((g) =>
       g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)).join('') + '</ul>' : empty('まだ持ち物がありません')) +
       '<div class="bar"><button type="button" class="primary" id="tplAdd">定番から追加</button><button type="button" id="itemAdd">＋ 追加</button><button type="button" id="kizaiAdd">機材リストから追加</button><button type="button" id="tplMgr" data-mgr="templates">定番の管理</button></div>';
   }
@@ -1003,7 +1061,8 @@
     validate: (v) => need(v, 'content', '内容'), fromForm: (r, v) => sCheck(Object.assign({}, r, v)) };
   function renderCheck(c){
     const done = c.checks.filter((x) => x.done).length;
-    return (c.checks.length ? '<p>' + done + '/' + c.checks.length + ' 確認済み</p><ul>' + c.checks.map((x) =>
+    const list = view.todo.check ? c.checks.filter((x) => !x.done) : c.checks;
+    return (c.checks.length ? '<div class="todobar"><p>' + done + '/' + c.checks.length + ' 確認済み</p>' + todoBtn('check') + '</div>' + (list.length ? '' : empty('すべて確認済みです')) + '<ul>' + list.map((x) =>
       '<li class="item-row check-row' + (x.done ? ' done' : '') + '" data-kind="checks" data-id="' + esc(x.id) + '"><label class="chk"><input type="checkbox" data-f="check-' + esc(x.id) + '"' + (x.done ? ' checked' : '') + ' aria-label="確認済み: ' + esc(x.content) + '"></label>' +
       '<button type="button" class="check-name" data-f="cname-' + esc(x.id) + '"><span class="check-title">' + esc(x.content) + '</span>' +
       (x.to ? '<span class="soft">確認先：' + esc(x.to) + '</span>' : '') + (x.answer ? '<span class="soft pre">回答：' + esc(x.answer) + '</span>' : '') + '</button></li>').join('') + '</ul>' : empty('まだ確認事項がありません')) +
@@ -1060,7 +1119,7 @@
       const row = (x) => {
         const i = list.indexOf(x);
         // data-g が同じ行どうしだけを、ドラッグで入れ替える
-        const g = kind === 'items' ? JSON.stringify([kind, x.category || '', x.group || '']) : kind === 'routes' ? JSON.stringify([kind, x.use || '']) : kind;
+        const g = kind === 'items' ? JSON.stringify([kind, x.category || '', x.group || '']) : kind === 'routes' ? JSON.stringify([kind, x.use || '']) : kind === 'txSubLines' ? JSON.stringify([kind, !x.main]) : kind;
         return sortRow(kind, x.id, g, sortName[kind](x), neighbor(list, kind, i, -1) >= 0, neighbor(list, kind, i, 1) >= 0);
       };
       const rows = kind === 'items' ? groupItems(list).map((g) => g.cat !== undefined ? '<li class="cat">■ ' + esc(g.cat) + '</li>' : g.grp !== undefined ? '<li class="grp">' + esc(g.grp) + '</li>' : row(g.item)) : kind === 'routes' ? useGroups(c).reduce((a, g) => a.concat(g.title ? '<li class="cat">■ ' + esc(g.title) + '</li>' : [], g.routes.map(row)), []) : list.map(row);
@@ -1134,6 +1193,7 @@
     if(!c) renderList();
     else{
       $('#caseTitle').textContent = c.name;
+      $('#stickName').textContent = c.name;
       $('#caseSub').textContent = mmdd(c.date) + (c.venue ? '　' + c.venue : '');
       document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === view.tab)));
       Object.keys(RENDER).forEach((k) => { const el = $('#pg-' + k); el.hidden = k !== view.tab; el.innerHTML = k === view.tab ? tabHtml(c, k) : ''; });
@@ -1270,7 +1330,8 @@
   const fpuDirection = (f) => { if(!f.point || !f.sitePoint) return '地点を登録すると表示します'; const d = bearingDeg(f.point, f.sitePoint); return dirName(d) + ' ' + d + '°・直線 ' + distText(distanceM(f.point, f.sitePoint)); };
 
   // ---------- 電波・距離・当日の画面 ----------
-  const judgeHtml = (j) => (j ? '<span class="judge">' + JUDGE[j] + '</span>' : '');
+  const JCLASS = { '○': 'j-ok', '△': 'j-warn', '×': 'j-ng' };
+  const judgeHtml = (j) => (j ? '<span class="judge ' + JCLASS[j] + '">' + JUDGE[j] + '</span>' : '');
   const opts = (list, none) => [['', none]].concat(list.map((x) => [x, JUDGE[x] || x]));
   const isHidden = (kind, id) => { const c = curCase(); return !!c && Array.isArray(c[kind]) && c[kind].some((x) => x.id === id && x.hide); };
   // 接続先に作った回線（接続先の名前があるときだけ使う）
@@ -1279,7 +1340,7 @@
   const lineName = (c, id) => { const own = c.txSubLines.find((x) => x.id === id); return own ? own.name : SECTIONS.some((x) => x[0] === id) ? sectionTitle(id) : '回線なし'; };
   const card = (kind, id, title, right, lines) => '<div data-kind="' + kind + '" data-id="' + esc(id) + '"><button type="button" class="cardbtn" data-f="' + kind + '-' + esc(id) + '">' +
     '<span class="row1"><span class="ttl">' + title + '</span>' + right + '</span>' + lines.concat(isHidden(kind, id) ? '系統図に出さない' : '').filter(Boolean).map((l) => '<span class="soft pre" style="display:block">' + l + '</span>').join('') + '</button></div>';
-  const speed = (m) => [m.up !== null ? '上り ' + m.up + ' Mbps' : '', m.down !== null ? '下り ' + m.down + ' Mbps' : ''].filter(Boolean).join('　');
+  const speed = (m) => { const t = [m.up !== null ? '上り ' + m.up + ' Mbps' : '', m.down !== null ? '下り ' + m.down + ' Mbps' : ''].filter(Boolean).join('　'); return t && '<span class="spd">' + t + '</span>'; };
   // IP伝送の遅延・損失・固定IP
   const ipQuality = (x) => [x.ping !== null ? '遅延 ' + x.ping + ' ms' : '', x.loss !== null ? '損失 ' + x.loss + ' %' : '', x.fixed ? '固定IP ' + (x.fixed === 'yes' ? 'あり' : 'なし') : ''].filter(Boolean).join('　');
   function renderIp(c){
@@ -1294,23 +1355,35 @@
   function renderLiveu(c){
     return (c.liveu.length ? c.liveu.map((x) => card('liveu', x.id, esc([x.place || '場所未入力', x.model].filter(Boolean).join(' / ')), judgeHtml(x.judge), [luValues(x), luLines(x) ? '回線: ' + luLines(x) : '', esc(x.memo)])).join('') : '');
   }
-  function renderMobile(c){
-    return (c.mobile.length ? c.mobile.map((m) => card('mobile', m.id, esc([m.place || '場所未入力', m.carrier].filter(Boolean).join(' / ')), judgeHtml(m.judge), [speed(m), esc(m.memo)])).join('') : '');
+  // 携帯の記録は、場所（行）とキャリア（列）の表にする。記号と上り/下りを出し、メモは表の下に書く
+  function mobileTable(c){
+    const places = Array.from(new Set(c.mobile.map((m) => m.place)));
+    const carriers = CARRIERS.concat('').filter((k) => c.mobile.some((m) => m.carrier === k));
+    const cell = (m) => {
+      const name = [m.place || '場所未入力', m.carrier || '会社未選択'].join(' ');
+      const rate = m.up === null && m.down === null ? '' : (m.up === null ? '—' : m.up) + '/' + (m.down === null ? '—' : m.down);
+      const marks = (m.memo ? '※' : '') + (m.hide ? '（図外）' : '');
+      return '<div data-kind="mobile" data-id="' + esc(m.id) + '"><button type="button" class="mcell ' + (JCLASS[m.judge] || '') + '" data-f="mobile-' + esc(m.id) + '" aria-label="' +
+        esc([name, m.judge ? JUDGE[m.judge] : '', rate ? '上り/下り ' + rate : ''].filter(Boolean).join(' ')) + '">' + (m.judge || '－') + marks + (rate ? '<br>' + rate : '') + '</button></div>';
+    };
+    const rows = places.map((p) => '<tr><th scope="row">' + esc(p || '場所未入力') + '</th>' + carriers.map((k) => '<td>' + c.mobile.filter((m) => m.place === p && m.carrier === k).map(cell).join('') + '</td>').join('') + '</tr>').join('');
+    const memos = c.mobile.filter((m) => m.memo).map((m) => '<div class="soft pre">※' + esc([m.place || '場所未入力', m.carrier].filter(Boolean).join(' ') + '：' + m.memo) + '</div>').join('');
+    return '<div class="soft">上り/下り（Mbps）。マスを押すと編集できます。</div><div class="mwrap"><table class="mtable"><thead><tr><th>場所</th>' + carriers.map((k) => '<th scope="col">' + esc(k || '未選択') + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' + memos;
   }
   const ADD_ID = { mobile: 'mobAdd', ip: 'ipAdd', starlink: 'slAdd', liveu: 'luAdd', fpu: 'fpuAdd' };
   const sigCard = (c, x) => card('signals', x.id, esc(x.name || x.van || x.hq), '', [
     esc([SIG_DIRS.find((d) => d[0] === x.dir)[1], x.hq ? (subLine(c, x.link) ? c.txSub : '本社') + '側 ' + x.hq : '', x.van].filter(Boolean).join('　'))]);
   // 回線1本の枠。own は追加した回線（本社の5回線では null）
   function lineFrame(c, k, own){
-    const draw = { mobile: renderMobile, ip: renderIp, starlink: renderStarlink, liveu: renderLiveu, fpu: renderFpu };
+    const draw = { ip: renderIp, starlink: renderStarlink, liveu: renderLiveu, fpu: renderFpu };
     const name = own ? own.name : sectionTitle(k), records = own ? [] : c[k], sigs = c.signals.filter((x) => x.link === k);
     const open = k in view.open ? view.open[k] : !!(own || records.length || sigs.length);
     const edit = '<button type="button" class="txedit" data-edit="' + esc(k) + '" data-f="ed-' + esc(k) + '" aria-label="' + esc(name) + ' の設定">✎</button>';
-    const head = '<div class="txhead"><button type="button" class="txopen" data-open="' + esc(k) + '" data-f="op-' + esc(k) + '" aria-expanded="' + open + '">' + (open ? '▼ ' : '▶ ') + esc(name) + '</button>' +
-      (open ? '' : '<span class="soft">' + [own ? '' : '記録' + records.length, '信号' + sigs.length].filter(Boolean).join('・') + '</span>') +
+    const head = '<div class="txhead"><div class="txname"><button type="button" class="txopen" data-open="' + esc(k) + '" data-f="op-' + esc(k) + '" aria-expanded="' + open + '">' + (open ? '▼ ' : '▶ ') + esc(name) + '</button>' +
+      (open ? '' : '<span class="soft txcount">' + [own ? '' : '記録' + records.length, '信号' + sigs.length].filter(Boolean).join('・') + '</span>') + '</div>' +
       (own ? '<span data-kind="txSubLines" data-id="' + esc(k) + '"><button type="button" class="txedit" data-f="ed-' + esc(k) + '" aria-label="' + esc(name) + ' の設定">✎</button></span>'
-        : '<label class="txshow"><input type="checkbox" data-tx="' + k + '" data-f="tx-' + k + '"' + ((c.txOff || []).includes(k) ? '' : ' checked') + '>図に出す</label>' + edit) + '</div>';
-    const body = !open ? '' : (own ? (own.memo ? '<p class="soft pre">' + esc(own.memo) + '</p>' : '') : (records.length ? '<div class="txsub">記録</div>' + draw[k](c) : '')) +
+        : '<label class="txshow"><input type="checkbox" data-tx="' + k + '" data-f="tx-' + k + '"' + ((c.txOff || []).includes(k) ? '' : ' checked') + '>図<span class="txlong">に出す</span></label>' + edit) + '</div>';
+    const body = !open ? '' : (own ? (own.memo ? '<p class="soft pre">' + esc(own.memo) + '</p>' : '') : (records.length ? '<div class="txsub">記録</div>' + (k === 'mobile' ? mobileTable(c) : draw[k](c)) : '')) +
       (sigs.length ? '<div class="txsub">信号</div>' + sigs.map((x) => sigCard(c, x)).join('') : '') +
       '<div class="bar">' + (own ? '' : '<button type="button" id="' + ADD_ID[k] + '">＋ 記録</button>') + '<button type="button" data-sigadd="' + esc(k) + '" data-f="sa-' + esc(k) + '">＋ 信号</button></div>';
     return '<section class="txline" data-line="' + esc(k) + '">' + head + body + '</section>';
@@ -1323,7 +1396,7 @@
     const lines = (sub ? [] : radioOrder().map((k) => lineFrame(c, k, null))).concat(ownLines(c, sub).map((x) => lineFrame(c, x.id, x)));
     const add = '<div class="bar"><button type="button" id="subLineAdd">＋ 回線を追加</button></div>';
     const drawn = ['signals', 'mobile', 'ip', 'starlink', 'liveu', 'fpu'].some((k) => c[k].length) || ownLines(c, false).length || (c.txSub && c.txSubLines.length);
-    return sites + lines.join('') + add + (drawn ? '<h4 class="usehead">系統図（伝送）</h4>' + txToggles(c) + txDiagrams(c).join('') : '');
+    return sites + lines.join('') + add + (drawn ? '<h4 class="usehead">系統図（伝送）</h4>' + txToggles(c) + txDiagrams(c).map(zoomable).join('') : '');
   }
   function editLineName(k){
     const c = curCase(); if(!c) return;
@@ -1360,6 +1433,12 @@
   function editTxSub(){
     const c = curCase(); if(!c) return;
     openForm({ title: '接続先の設定', fields: [{ key: 'name', label: '接続先の名前（空にすると、なくなります）', value: c.txSub || '' }],
+      ask: (v) => {
+        const now = curCase(), lines = now && now.txSub && !v.name.trim() ? ownLines(now, true) : [];
+        if(!lines.length) return null;
+        const n = now.signals.filter((x) => lines.some((l) => l.id === x.link)).length;
+        return ['「' + now.txSub + '」の回線' + lines.length + '本と信号' + n + '件が、画面と系統図から消えます（名前を入れ直すと戻ります）。', '接続先をなくす'];
+      },
       onSave: (v) => {
         const ok = patchCase(c.id, (x) => { const next = Object.assign({}, x, { txSub: v.name }); if(!v.name) delete next.txSub; return sCase(next); });
         if(ok){ view.site = v.name.trim() ? 'sub' : ''; render(); }
@@ -1459,16 +1538,26 @@
     const [from, to] = routeEnds(r.name);
     const lead = from ? from + 'から' : '', type = cableType(r);
     const detail = hasCable(r) ? [lead, type ? type[1] : '', (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '')].filter(Boolean).join('　') :
-      [lead, type ? type[1] : '', '地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
-    return '<div class="card route" data-kind="routes" data-id="' + id + '"' + (type ? ' style="border-left:6px solid ' + type[2] + '"' : '') + '><div class="rhead"><b class="ends">' + esc(to || from || '経路') + '</b>' +
-      '<b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b></div>' +
-      '<div class="rfoot"><span class="soft">' + esc(detail) + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
+      [lead, type ? type[1] : '', r.points.length > 1 ? '地図 ' + routeLength(r.points) + ' m' : '', '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
+    return '<div class="card route" data-kind="routes" data-id="' + id + '"' + (type ? ' style="border-left:6px solid ' + type[2] + '"' : '') + '>' +
+      '<button type="button" class="rmain" data-edit data-f="edit-' + id + '" title="タップで編集"><span class="rhead"><b class="ends">' + esc(to || from || '経路') + '</b>' +
+      '<b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b></span><span class="rfoot"><span class="soft">' + esc(detail) + '</span></span></button>' +
+      '<div class="rbtns">' + [['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
         '<button type="button" data-' + k + ' data-f="' + k + '-' + id + '" aria-label="' + label + '">' + text + '</button>').join('') + '</div></div>';
   }
+  // 画面の系統図は、タップで大きく開ける（印刷には付けない）
+  const zoomable = (svg) => '<div class="zoomable">' + svg + '<button type="button" class="zoombtn">⤢ タップで拡大</button></div>';
+  let zoom = 1;
+  function setZoom(z){ zoom = Math.max(1, Math.min(4, z)); const el = $('#zoomBody svg'); if(el) el.style.width = (zoom * 100) + '%'; $('#zoomOut').disabled = zoom <= 1; $('#zoomIn').disabled = zoom >= 4; }
+  function openZoom(svg){ $('#zoomBody').innerHTML = svg.outerHTML; $('#zoomDlg').showModal(); setZoom(1); $('#zoomBody').scrollTo(0, 0); }
+  $('#zoomIn').addEventListener('click', () => setZoom(zoom * 1.5));
+  $('#zoomOut').addEventListener('click', () => setZoom(zoom / 1.5));
+  $('#zoomFit').addEventListener('click', () => setZoom(1));
+  $('#zoomClose').addEventListener('click', () => $('#zoomDlg').close());
   function renderDist(c){
     return (c.routes.length ? useGroups(c).map((g) => (g.title ? '<h4 class="usehead listhead">' + esc(g.title) + '</h4>' : '') + g.routes.map(routeCard).join('')).join('') : empty('まだ経路がありません')) +
       '<div class="bar"><button type="button" class="primary" id="routeAdd">＋ 経路を追加</button><button type="button" id="useMgr">使用場所の管理</button></div>' +
-      cableDiagrams(c).map((d, i) => (i ? '' : '<h3>系統図（ケーブル長）</h3>') + d).join('');
+      cableDiagrams(c).map((d, i) => (i ? '' : '<h3>系統図（ケーブル長）</h3>') + zoomable(d)).join('');
   }
   const byTime = (a, b) => (!a.time - !b.time) || a.time.localeCompare(b.time);
   // 予定の日付。日付を持たない予定は、中継日（前日は、その前の日）とする。中継日も無ければ空
@@ -1531,6 +1620,7 @@
   }
 
   const linkOptions = (c, own) => (own ? ownLines(c, true) : SECTIONS.map((x) => ({ id: x[0], name: sectionTitle(x[0]) })).concat(ownLines(c, false))).map((x) => [x.id, x.name]);
+  const linkAlive = (id) => { const c = curCase(); return !!c && linkOptions(c, false).concat(c.txSub ? linkOptions(c, true) : []).some((o) => o[0] === id); };
   const hqLabel = (c, own) => (own ? c.txSub : '本社') + '側の名前（例 主調整室 IN1）';
   SPECS.txSubLines = { title: '回線', blank: () => sSubLine({ id: newId() }),
     fields: (r) => [{ key: 'name', label: '回線の名前（12字まで）', value: r.name }, { key: 'icon', label: 'アイコン', type: 'icons', value: r.icon, of: 'name', name: r.name }, { key: 'memo', label: '図に書くメモ（場所・速度など）', type: 'textarea', value: r.memo }],
@@ -1542,7 +1632,7 @@
       return [{ key: 'link', label: '回線', type: 'select', value: r.link, options: linkOptions(c, own) }, { key: 'dir', label: '向き', type: 'select', value: r.dir, options: SIG_DIRS },
         { key: 'name', label: '線の名前（例 7000E、LINE WORKS）', value: r.name }, { key: 'hq', label: hqLabel(c, own), value: r.hq || '' },
         { key: 'van', label: '中継車側の名前（例 LINE1、4W-1）', value: r.van }]; },
-    validate: (v) => (!v.name.trim() && !v.van.trim() && !v.hq.trim() ? ['name', '線の名前、本社側の名前、中継車側の名前の、どれかを入力してください。'] : null),
+    validate: (v) => (!linkAlive(v.link) ? ['link', 'この回線は削除されました。回線を選び直してください。'] : !v.name.trim() && !v.van.trim() && !v.hq.trim() ? ['name', '線の名前、本社側の名前、中継車側の名前の、どれかを入力してください。'] : null),
     fromForm: (r, v) => sSignal(Object.assign({}, r, v)) };
   SPECS.mobile = { title: '携帯の記録', blank: () => sMobile({ id: newId() }),
     fields: (r) => [{ key: 'place', label: '場所', value: r.place }, { key: 'carrier', label: '回線会社', type: 'select', value: r.carrier, options: opts(CARRIERS, '未選択') },
@@ -2004,20 +2094,6 @@
     const points = await openMap({ mode: 'point', points: now ? [[now.lat, now.lng]] : [], center: c && c.point });
     if(points && points.length) input.value = points[0].join(', ');
   }
-  async function traceRoute(id){
-    const c = curCase(); if(!c) return;
-    const r = c.routes.find((x) => x.id === id); if(!r) return;
-    const before = JSON.stringify(r.points);
-    const now = () => { const x = state.cases.find((y) => y.id === c.id && !y.deleted); return x ? x.routes.find((y) => y.id === id) || null : null; };
-    await openMap({ mode: 'route', points: r.points, center: c.point, save: async (points) => {
-      const cur = now();
-      if(!cur){ mapMsg('別の画面で削除されたため、保存できません。'); return false; }
-      if(JSON.stringify(cur.points) !== before && !(await askConfirm('なぞっている間に、別の画面や端末でこの経路が更新されました。上書きしますか？', '上書きする', '地図に戻る'))) return false;
-      const ok = patchCase(c.id, (x) => Object.assign({}, x, { routes: x.routes.map((y) => (y.id === id ? Object.assign({}, y, { points: points }) : y)) }));
-      if(!ok) mapMsg('保存できませんでした。なぞった点は残っています。');
-      return ok;
-    } });
-  }
 
   // ---------- 共通の管理（定番・受信点・名簿） ----------
   const MGR = {
@@ -2166,10 +2242,18 @@
   // ---------- 操作 ----------
   $('#backBtn').addEventListener('click', () => { view.page = 'list'; view.trash = false; render(); });
   $('#trashBtn').addEventListener('click', () => { view.trash = !view.trash; render(); });
-  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => { view.tab = b.dataset.tab; view.sort = ''; render(); }));
+  document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
+    view.tab = b.dataset.tab; view.sort = ''; render();
+    // タブを固定した位置より下にいたら、内容の先頭へ戻す
+    const start = $('#caseSub').getBoundingClientRect().bottom + window.scrollY;
+    if(window.scrollY > start) window.scrollTo(0, start);
+  }));
+  // 案件名は、タブが上に固定されたときだけ出す（場所は空けたままにして、内容がずれないようにする）
+  function markStuck(){ const h = $('#caseHead'); h.classList.toggle('stuck', !!h.offsetParent && h.getBoundingClientRect().top <= parseFloat(getComputedStyle(h).top) + 0.5); }
+  window.addEventListener('scroll', markStuck, { passive: true });
   $('#caseList').addEventListener('click', async (e) => {
     const row = e.target.closest('.case-row');
-    if(row){ view.page = 'case'; view.caseId = row.dataset.id; view.tab = 'info'; view.sort = ''; view.site = ''; view.open = {}; render(); window.scrollTo(0, 0); return; }
+    if(row){ view.page = 'case'; view.caseId = row.dataset.id; view.tab = 'info'; view.sort = ''; view.site = ''; view.open = {}; view.todo = {}; render(); window.scrollTo(0, 0); return; }
     const r = e.target.closest('[data-restore]');
     if(r){ if(!state.cases.some((c) => c.deleted && c.id !== r.dataset.restore)) view.trash = false; patchCase(r.dataset.restore, (c) => Object.assign({}, c, { deleted: false })); return; }
     const p = e.target.closest('[data-purge]');
@@ -2183,8 +2267,11 @@
     checkAdd: () => editRow('checks', null, SPECS.checks),
     schedAdd: () => editRow('schedule', null, SPECS.schedule), dayAdd: addDay, memberAdd: () => editRow('members', null, SPECS.members) };
   $('#pgCase').addEventListener('click', (e) => {
+    const z = e.target.closest('.zoomable');
+    if(z && e.target.closest('svg, .zoombtn')){ openZoom(z.querySelector('svg')); return; }
     const b = e.target.closest('button'); if(!b) return;
     if(ACTIONS[b.id]){ ACTIONS[b.id](); return; }
+    if(b.id === 'todoBtn'){ view.todo[view.tab] = !view.todo[view.tab]; render(); return; }
     if(b.id === 'sortBtn'){ view.sort = view.sort === view.tab ? '' : view.tab; render(); return; }
     if(b.dataset.move){ const r = b.closest('.sort-row'); moveRow(r.dataset.kind, r.dataset.id, Number(b.dataset.move)); return; }
     if(b.dataset.dayname){ editDayName(b.dataset.dayname); return; }
@@ -2193,8 +2280,7 @@
     const item = b.closest('.item-row');
     if(item && b.classList.contains('item-name')) editRow('items', item.dataset.id, SPECS.items);
     const row = b.closest('[data-kind]');
-    if(row && b.hasAttribute('data-map')) traceRoute(row.dataset.id);
-    else if(row && b.hasAttribute('data-copy')) copyRoute(row.dataset.id);
+    if(row && b.hasAttribute('data-copy')) copyRoute(row.dataset.id);
     else if(row) editRow(row.dataset.kind, row.dataset.id, SPECS[row.dataset.kind]);
   });
   $('#pg-radio').addEventListener('change', (e) => {
