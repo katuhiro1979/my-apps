@@ -1121,33 +1121,27 @@
   // 系統図。右に出発（中継車）、左に行き先。出発ごとに分け、長いものは14行ずつにする
   // 系統図は出発ごとに1枚。max は、1枚に入れる行数（印刷はページに収まる数で分ける）
   function cableDiagrams(c, max){
-    const groups = new Map(); // 使用場所と出発ごと
+    const groups = new Map(); // 出発ごと。中の並びは、使用場所ごと
     useGroups(c).forEach((g) => g.routes.filter(hasCable).forEach((r) => {
       const [from, to] = routeEnds(r.name), key = from || '始点未入力';
-      if(!groups.has(key)) groups.set(key, new Map());
-      const dests = groups.get(key), name = to || '行き先未入力', at = JSON.stringify([g.title, name]);
-      if(!dests.has(at)) dests.set(at, { title: g.title, to: name, cables: [] });
-      dests.get(at).cables.push({ far: r.cableFar || '', near: r.cableNear || '', type: cableType(r) });
+      if(!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ title: g.title, to: to || '行き先未入力', far: r.cableFar || '', near: r.cableNear || '', type: cableType(r) });
     }));
     const cut = c.cutName || CUT_NAME, out = [];
     const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
     // 枠に入らない長さの文字は、詰めて収める
     const fit = (t, size, width) => (t.length * size > width ? ' textLength="' + width + '" lengthAdjust="spacingAndGlyphs"' : '');
     const label = (x, y, t, width, cls) => '<text' + (cls ? ' class="' + cls + '"' : '') + ' x="' + x + '" y="' + y + '" text-anchor="middle"' + fit(t, 8, width) + '>' + esc(t) + '</text>';
-    groups.forEach((dests, from) => {
-      // 同じ行き先は、なるべく同じ図に入れる。場所の名前の行も1行と数える
+    groups.forEach((rows, from) => {
+      // 場所の名前の行も1行と数える
       const pages = [[]]; let count = 0, placed = '';
-      dests.forEach(({ title, to, cables }) => {
-        const size = max ? max - 1 : cables.length;
-        for(let at = 0; at < cables.length; at += size){
-          const part = cables.slice(at, at + size), rows = part.length + (title && title !== placed ? 1 : 0);
-          if(max && count && count + rows > max){ pages.push([]); count = 0; placed = ''; }
-          count += part.length + (title && title !== placed ? 1 : 0); placed = title;
-          pages[pages.length - 1].push({ title, to, cables: part });
-        }
+      rows.forEach((r) => {
+        if(max && count && count + (r.title && r.title !== placed ? 2 : 1) > max){ pages.push([]); count = 0; placed = ''; }
+        count += r.title && r.title !== placed ? 2 : 1; placed = r.title;
+        pages[pages.length - 1].push(r);
       });
       pages.forEach((page) => {
-        const list = page.reduce((a, d) => a.concat(d.cables), []), used = typeList().filter((t) => list.some((r) => r.type && r.type[0] === t[0]));
+        const list = page, used = typeList().filter((t) => list.some((r) => r.type && r.type[0] === t[0]));
         const anyFar = list.some((r) => r.far);
         const places = page.filter((d, n) => d.title && (!n || d.title !== page[n - 1].title)).length;
         const bottom = 44 + list.length * 40 + places * 24;
@@ -1158,26 +1152,21 @@
           return '<line x1="' + x + '" y1="' + (ly + 8) + '" x2="' + (x + 20) + '" y2="' + (ly + 8) + '" stroke="' + t[2] + '" stroke-width="3"/><text x="' + (x + 24) + '" y="' + (ly + 12) + '" font-size="11">' + esc(t[1]) + '</text>'; }).join('');
         const h = used.length ? ly + 24 : bottom;
         let next = 60, place = ''; // next は次の行の高さ
-        const body = page.map((d, n) => {
+        const body = list.map((r, n) => {
           let head = '';
-          if(d.title && d.title !== place){ // 場所の名前の行
-            place = d.title;
+          if(r.title && r.title !== place){ // 場所の名前の行
+            place = r.title;
             head = (n ? '<line x1="8" y1="' + (next - 20) + '" x2="512" y2="' + (next - 20) + '" stroke="#555"/>' : '') +
               '<text class="place" x="10" y="' + (next - 2) + '" font-weight="700"' + fit(place, 13, 280) + '>' + esc(place) + '</text>';
             next += 24;
           }
-          const top = next, last = top + (d.cables.length - 1) * 40, mid = (top + last) / 2;
-          next = last + 40;
-          const cut2 = Math.min(11, Math.ceil(d.to.length / 2)), name = d.to.length > 11 ? [d.to.slice(0, cut2), short(d.to.slice(cut2), 11)] : [d.to]; // 2行は半分ずつに分ける
-          return head + (n && !head ? '<line class="sep" x1="8" y1="' + (top - 20) + '" x2="512" y2="' + (top - 20) + '" stroke="#888" stroke-dasharray="1 3"/>' : '') +
-            '<rect class="destbox" x="8" y="' + (top - 17) + '" width="150" height="' + (last - top + 34) + '" fill="none" stroke="#000"/>' +
-            '<text class="dest" x="83" y="' + (name.length > 1 ? mid - 2 : mid + 5) + '" text-anchor="middle">' + name.map((t, k) => '<tspan x="83" dy="' + (k ? 15 : 0) + '">' + esc(t) + '</tspan>').join('') + '</text>' +
-            d.cables.map((r, k) => {
-              const y = top + k * 40;
-              const named = (t) => (t && r.type ? r.type[1] + '　' + t : t), far = named(r.far), near = r.far ? r.near : named(r.near);
-              return '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="' + (r.type ? r.type[2] + '" stroke-width="3' : '#000') + '"/>' +
-                (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, far, 128) + (near ? label(373, y - 6, near, 136) : '') : label(303, y - 6, near, 270));
-            }).join('');
+          const y = next; next += 40;
+          const cut2 = Math.min(11, Math.ceil(r.to.length / 2)), name = r.to.length > 11 ? [r.to.slice(0, cut2), short(r.to.slice(cut2), 11)] : [r.to]; // 2行は半分ずつに分ける
+          const named = (t) => (t && r.type ? r.type[1] + '　' + t : t), far = named(r.far), near = r.far ? r.near : named(r.near);
+          return head + '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="' + (r.type ? r.type[2] + '" stroke-width="3' : '#000') + '"/>' +
+            '<rect class="destbox" x="8" y="' + (y - 17) + '" width="150" height="34" fill="none" stroke="#000"/>' +
+            '<text class="dest" x="83" y="' + (name.length > 1 ? y - 2 : y + 5) + '" text-anchor="middle">' + name.map((t, k) => '<tspan x="83" dy="' + (k ? 15 : 0) + '">' + esc(t) + '</tspan>').join('') + '</text>' +
+            (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, far, 128) + (near ? label(373, y - 6, near, 136) : '') : label(303, y - 6, near, 270));
         }).join('');
         out.push('<svg class="cable" viewBox="0 0 520 ' + h + '" role="img" aria-label="' + esc(from + 'からのケーブル長の図') + '" font-size="13" fill="#000">' +
           '<rect width="520" height="' + h + '" fill="#fff"/><rect x="0.5" y="0.5" width="519" height="' + (h - 1) + '" fill="none" stroke="#000"/><rect x="380" y="6" width="134" height="26" fill="none" stroke="#000"/><text x="447" y="24" text-anchor="middle" font-weight="700"' + fit(from, 13, 124) + '>' + esc(from) + '</text>' +
