@@ -285,6 +285,15 @@
   .cablerow input[type=color]{ flex:none; width:40px; height:36px; padding:2px; }
   h4.usehead{ margin:10px 0 6px; border-bottom:2px solid var(--line); overflow-wrap:anywhere; }
   table.dist tr.usehead th{ text-align:left; overflow-wrap:anywhere; }
+  /* 経路のアイコンの選択欄 */
+  .icons{ border:0; padding:0; margin-inline:0; min-width:0; }
+  .icons .tiles{ display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:var(--sp-1); }
+  .icons .tiles label{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:52px; margin:0; border:1px solid var(--line); border-radius:var(--radius-s); font-size:11px; color:var(--ink); cursor:pointer; overflow:hidden; white-space:nowrap; }
+  .icons .tiles label:has(:checked){ border:2px solid var(--accent); background:var(--tint); }
+  .icons .tiles label:has(:focus-visible){ outline:2px solid var(--focus); outline-offset:1px; }
+  .icons .tiles input{ position:absolute; opacity:0; width:1px; height:1px; min-height:0; }
+  .icons .tiles g{ stroke:currentColor; }
+  .icons .tiles text{ fill:currentColor; stroke:none; }
 </style>
 </head>
 <body>
@@ -511,7 +520,8 @@
   }
   const sRoute = (x) => Object.assign({ id: ID(x), name: S(x.name, 100), points: Array.isArray(x.points) ? x.points.map(sPair).filter(Boolean).slice(0, 200) : [], measured: N(x.measured, 0, 1000000), extra: N(x.extra, 0, 1000000) || 0, memo: S(x.memo, 500) },
     cableParts(x.cableFar) ? { cableFar: cableParts(x.cableFar).join('+') } : {}, cableParts(x.cableNear) ? { cableNear: cableParts(x.cableNear).join('+') } : {},
-    /^[\w-]{1,40}$/.test(x.cableType) ? { cableType: x.cableType } : {}, S(x.use, 30) ? { use: S(x.use, 30) } : {});
+    /^[\w-]{1,40}$/.test(x.cableType) ? { cableType: x.cableType } : {}, S(x.use, 30) ? { use: S(x.use, 30) } : {},
+    /^(fpu|van|onu|liveu|vpn|cam|mic|mix|pin|none)$/.test(x.icon) ? { icon: x.icon } : {});
   const sSched = (x) => Object.assign({ id: ID(x), day: x.day === 'prep' ? 'prep' : 'main', time: isTime(x.time) ? x.time : '', content: S(x.content, 100), memo: S(x.memo, 500) }, isDate(x.date) ? { date: x.date } : {});
   const sCheck = (x) => ({ id: ID(x), content: S(x.content, 200), to: S(x.to, 100), answer: S(x.answer, 500), done: !!x.done });
   // 日の内容（下見・前日など）。{ 日付: 文字 }
@@ -689,13 +699,14 @@
   let form = null; // { fields, opt, orig }
   function readForm(){
     const v = {};
-    form.fields.forEach((f) => { const el = $('#f-' + f.key); v[f.key] = f.type === 'check' ? el.checked : el.value.trim(); });
+    form.fields.forEach((f) => { const el = $('#f-' + f.key); v[f.key] = f.type === 'check' ? el.checked : f.type === 'icons' ? el.querySelector('input:checked').value : el.value.trim(); });
     return v;
   }
   function openForm(opt){
     const html = opt.fields.map((f) => {
       const id = 'f-' + f.key, val = f.value === undefined || f.value === null ? '' : f.value;
       if(f.type === 'check') return '<label class="field check"><input type="checkbox" id="' + id + '"' + (val ? ' checked' : '') + '><span>' + esc(f.label) + '</span></label>';
+      if(f.type === 'icons') return iconPicker(f, val);
       let input;
       if(f.type === 'select') input = '<select id="' + id + '">' + f.options.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
       else if(f.type === 'textarea') input = '<textarea id="' + id + '" rows="3" maxlength="500">' + esc(val) + '</textarea>';
@@ -1145,14 +1156,26 @@
     ['pin', /(?:)/, '<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>']
   ];
   const iconSvg = (i, x, y, cls) => '<g class="' + cls + '" data-icon="' + i[0] + '" transform="translate(' + x + ' ' + y + ') scale(0.833)" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + i[2] + '</g>';
-  const destIcon = (name, y) => iconSvg(DEST_ICONS.find((x) => x[1].test(name)), 12, y - 10, 'ico');
+  const autoIcon = (name) => DEST_ICONS.find((x) => x[1].test(name));
+  // 選んだアイコンがあればそれ、無ければ名前から。'none' は出さない
+  const destIcon = (name, y, pick) => (pick === 'none' ? '' : iconSvg(DEST_ICONS.find((x) => x[0] === pick) || autoIcon(name), 12, y - 10, 'ico'));
+  // 編集画面の選択欄。絵と名前のタイルから1つ選ぶ
+  const ICON_NAMES = [['', '自動'], ['cam', 'カメラ'], ['fpu', 'FPU'], ['mix', '音声卓'], ['mic', 'マイク'], ['van', '中継車'], ['onu', 'ONU'], ['liveu', 'LiveU'], ['vpn', 'VPN'], ['pin', '地点'], ['none', 'なし']];
+  const tileSvg = (i) => '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">' + (i ? iconSvg(i, 0, 0, 'tile').replace(' scale(0.833)', '') : '<line x1="6" y1="12" x2="18" y2="12" stroke="currentColor" stroke-width="1.8"/>') + '</svg>';
+  function iconPicker(f, val){
+    return '<fieldset class="field icons" id="f-' + f.key + '" data-of="' + f.of + '"><legend>' + esc(f.label) + '</legend><div class="tiles">' + ICON_NAMES.map((o) =>
+      '<label><input type="radio" name="f-' + f.key + '" value="' + o[0] + '"' + (o[0] === val ? ' checked' : '') + '>' +
+      tileSvg(o[0] === 'none' ? null : o[0] ? DEST_ICONS.find((x) => x[0] === o[0]) : autoIcon(f.name)) + '<span>' + o[1] + '</span></label>').join('') + '</div></fieldset>';
+  }
+  // 「自動」の絵は、到着の名前に合わせて変える
+  $('#fields').addEventListener('input', (e) => { const box = $('#fields .icons'); if(box && e.target.id === 'f-' + box.dataset.of) box.querySelector('svg').outerHTML = tileSvg(autoIcon(e.target.value)); });
   // 系統図は出発ごとに1枚。max は、1枚に入れる行数（印刷はページに収まる数で分ける）
   function cableDiagrams(c, max){
     const groups = new Map(); // 出発ごと。中の並びは、使用場所ごと
     useGroups(c).forEach((g) => g.routes.filter(hasCable).forEach((r) => {
       const [from, to] = routeEnds(r.name), key = from || '始点未入力';
       if(!groups.has(key)) groups.set(key, []);
-      groups.get(key).push({ title: g.title, to: to || '行き先未入力', far: r.cableFar || '', near: r.cableNear || '', type: cableType(r) });
+      groups.get(key).push({ title: g.title, to: to || '行き先未入力', far: r.cableFar || '', near: r.cableNear || '', type: cableType(r), icon: r.icon });
     }));
     const cut = c.cutName || CUT_NAME, out = [];
     const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
@@ -1194,7 +1217,7 @@
           const named = (t) => (t && r.type ? r.type[1] + '　' + t : t), far = named(r.far), near = r.far ? r.near : named(r.near);
           return head + '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="' + (r.type ? r.type[2] + '" stroke-width="3' : '#000') + '"/>' +
             '<rect class="destbox" x="8" y="' + (y - 17) + '" width="150" height="34" fill="none" stroke="#000"/>' +
-            destIcon(r.to, y) + '<text class="dest" x="95" y="' + (name.length > 1 ? y - 2 : y + 5) + '" text-anchor="middle">' + name.map((t, k) => '<tspan x="95" dy="' + (k ? 15 : 0) + '"' + fitName(t) + '>' + esc(t) + '</tspan>').join('') + '</text>' +
+            destIcon(r.to, y, r.icon) + '<text class="dest" x="95" y="' + (name.length > 1 ? y - 2 : y + 5) + '" text-anchor="middle">' + name.map((t, k) => '<tspan x="95" dy="' + (k ? 15 : 0) + '"' + fitName(t) + '>' + esc(t) + '</tspan>').join('') + '</text>' +
             (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, far, 128) + (near ? label(373, y - 6, near, 136) : '') : label(303, y - 6, near, 270));
         }).join('');
         out.push('<svg class="cable" viewBox="0 0 520 ' + h + '" role="img" aria-label="' + esc(from + 'からのケーブル長の図') + '" font-size="13" fill="#000">' +
@@ -1355,7 +1378,7 @@
   // 線・足す長さ・メモを引き継いで、追加の画面を開く（実測値は別の区間で誤りのもとになるので空）
   function copyRoute(id){
     const c = curCase(), r = c && c.routes.find((x) => x.id === id);
-    if(r) editRow('routes', null, SPECS.routes, Object.assign({ name: r.name, points: r.points.map((p) => p.slice()), extra: r.extra, memo: r.memo }, r.cableFar ? { cableFar: r.cableFar } : {}, r.cableNear ? { cableNear: r.cableNear } : {}, r.cableType ? { cableType: r.cableType } : {}, r.use ? { use: r.use } : {}));
+    if(r) editRow('routes', null, SPECS.routes, Object.assign({ name: r.name, points: r.points.map((p) => p.slice()), extra: r.extra, memo: r.memo }, r.cableFar ? { cableFar: r.cableFar } : {}, r.cableNear ? { cableNear: r.cableNear } : {}, r.cableType ? { cableType: r.cableType } : {}, r.use ? { use: r.use } : {}, r.icon ? { icon: r.icon } : {}));
   }
   // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
   function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
@@ -1492,6 +1515,7 @@
     } };
   SPECS.routes = { title: '経路', blank: () => sRoute({ id: newId() }),
     fields: (r) => [{ key: 'from', label: '出発（A地点）', value: routeEnds(r.name)[0], pair: 'start' }, { key: 'to', label: '到着（B地点）', value: routeEnds(r.name)[1], pair: 'end' },
+      { key: 'icon', label: '到着のアイコン', type: 'icons', value: r.icon || '', of: 'to', name: routeEnds(r.name)[1] },
       { key: 'use', label: useList(curCase()).length ? '使用場所' : '使用場所（距離タブの「使用場所の管理」で登録）', type: 'select', value: r.use || '', options: [['', '（なし）']].concat(useList(curCase()).map((u) => [u, u])) },
       { key: 'cableType', label: 'ケーブルの種類', type: 'select', value: r.cableType || '', options: [['', '指定なし']].concat(typeList().map((t) => [t[0], t[1]])) },
       { key: 'cableFar', label: '切り離しより先（m）例 50+100', value: r.cableFar || '', pair: 'start' }, { key: 'cableNear', label: '中継車側（m）', value: r.cableNear || '', pair: 'end' }, { key: 'measured', label: '実測値（m）', value: r.measured, numeric: true },
