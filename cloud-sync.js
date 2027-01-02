@@ -9,6 +9,8 @@
 //     applyData: (obj) => { ... },      // クラウドのデータを画面と端末内の保存先へ反映する
 //     hasData: () => true/false,        // 端末に記録があるか(空の端末でクラウドを上書きしないため)
 //     trustEmpty: () => true/false,     // (任意)今の空の状態が、読み込み失敗ではなく本当に空か。false なら空をクラウドへ送らない
+//     isNewer: (obj) => true/false,      // (任意)クラウドのデータが、このアプリより新しい版か。true なら送らず取り込まない
+//     onNewer: () => {},                 // (任意)新しい版を見つけたときの通知
 //   });
 //   // 端末内へ保存した直後に sync.notifyChanged() を呼ぶ
 // supabase-js を読み込めない場合(オフライン等)は何もせず、アプリは従来どおり端末内だけで動く。
@@ -117,6 +119,15 @@
         const { data: remote, error } = await pull();
         if (error) throw error;
         forgetIfRemoved(); // 通信中に消された場合
+        // 新しい版のデータは、古いアプリで上書きしない（読めない値は、従来どおりの扱いにする）
+        let newer = false;
+        if (remote && opts.isNewer) { try { newer = opts.isNewer(JSON.parse(remote.value)); } catch (e) { newer = false; } }
+        if (newer) {
+          hold = true; conflict = null;
+          if (opts.onNewer) opts.onNewer();
+          setStatus("同期を止めています(アプリが古いため。再読み込みしてください)");
+          return;
+        }
         const localJson = JSON.stringify(getData());
         const lh = hash(localJson);
         const has = hasData();

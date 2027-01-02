@@ -358,6 +358,7 @@
     <button type="button" data-fs="xl">特大</button>
   </div>
   <div class="notice" id="notice" role="alert" hidden><span id="noticeMsg"></span><button type="button" id="noticeClose" aria-label="この通知を閉じる">閉じる</button></div>
+  <div class="notice" id="oldApp" role="alert" hidden><span>新しい版のデータがあります。このアプリは古いため、保存と同期を止めています。</span><button type="button" id="reloadBtn">再読み込み</button></div>
 
   <section id="pgList">
     <div class="bar"><button type="button" class="primary" id="caseAdd">＋ 案件を追加</button><button type="button" id="trashBtn" aria-pressed="false">ゴミ箱</button></div>
@@ -484,7 +485,10 @@
   const JUDGE = { '○': '○ 良', '△': '△ 要注意', '×': '× 不可' };
   const SIGHT = ['あり', '一部', 'なし'];
 
-  const emptyState = () => ({ v: 1, cases: [], templates: [], sites: [], staff: [] });
+  // データの版番号。保存する項目を足したら必ず1つ上げる（古いアプリが、足した項目を落として上書きしないように）
+  const DATA_VERSION = 1;
+  const isNewer = (d) => !!d && Number(d.v) > DATA_VERSION;
+  const emptyState = () => ({ v: DATA_VERSION, cases: [], templates: [], sites: [], staff: [] });
   let state = emptyState();
   let cloud = null;
   let undoFn = null;
@@ -608,7 +612,7 @@
     if(!d || typeof d !== 'object' || !Array.isArray(d.cases)) throw new Error('形式が正しくありません');
     for(const k of ['templates', 'sites', 'staff']) if(d[k] !== undefined && !Array.isArray(d[k])) throw new Error('形式が正しくありません');
     const order = sOrder(d.radioOrder);
-    return Object.assign({ v: 1, cases: L(d.cases, sCase, 500), templates: L(d.templates, named, 200), sites: L(d.sites, sSite, 200), staff: L(d.staff, named, 200) }, order.length ? { radioOrder: order } : {},
+    return Object.assign({ v: DATA_VERSION, cases: L(d.cases, sCase, 500), templates: L(d.templates, named, 200), sites: L(d.sites, sSite, 200), staff: L(d.staff, named, 200) }, order.length ? { radioOrder: order } : {},
       Array.isArray(d.cableTypes) ? { cableTypes: sTypes(d.cableTypes) } : {});
   }
   // 元データにある値が、検証で変わった・落ちたか（後から足した欄が無いだけなら false）
@@ -621,7 +625,9 @@
   // ---------- 保存と読み込み ----------
   let lastRaw = null;
   let loadFailed = false;
-  let saveLocked = false;
+  let saveLocked = false; // true: 元データを退避できない／'newer': 新しい版のデータがある
+  const NEWER_MSG = 'このアプリが古いため、保存と同期を止めています。再読み込みしてください。';
+  function lockNewer(){ saveLocked = 'newer'; $('#oldApp').hidden = false; }
   // 読み込めなかった元データを別キーへ退避する（次の保存で消えないように）。日時つきで3世代まで
   function quarantine(raw, msg){
     try{
@@ -648,6 +654,7 @@
       if(!raw){ forgetSync(); return; }
       const d = JSON.parse(raw);
       state = sanitizeState(d);
+      if(isNewer(d)){ lockNewer(); return; }
       if(differs(d, state)) quarantine(raw, '保存データの一部を補正して読み込みました。');
     }catch(e){
       state = emptyState(); loadFailed = true;
@@ -656,6 +663,7 @@
     }
   }
   function save(){
+    if(saveLocked === 'newer'){ notice(NEWER_MSG); return false; }
     if(saveLocked){ notice('元データを退避できていないため、保存を止めています。書き出し（JSON）で控えてください。'); return false; }
     try{
       const cur = localStorage.getItem(STORAGE_KEY);
@@ -680,7 +688,8 @@
   function adoptStored(raw){
     if(raw === null) return;
     try{
-      const next = sanitizeState(JSON.parse(raw));
+      const d = JSON.parse(raw), next = sanitizeState(d);
+      if(isNewer(d)) lockNewer();
       lastRaw = raw; state = next;
       clearUndo(); render();
       toast('別のタブでデータが更新されたため、最新の内容に更新しました。');
@@ -708,6 +717,7 @@
 
   // ---------- 通知 ----------
   function notice(msg){ $('#noticeMsg').textContent = msg; $('#notice').hidden = false; }
+  $('#reloadBtn').addEventListener('click', () => location.reload());
   $('#noticeClose').addEventListener('click', () => { $('#notice').hidden = true; });
   let toastTimer = null;
   const toastEl = $('#toast');
@@ -2323,7 +2333,8 @@
 
   // ---------- 書き出し・読み込み ----------
   function exportJson(prefix){
-    const blob = new Blob([JSON.stringify({ app: APP_NAME, state: state })], { type: 'application/json' });
+    // 古いアプリのときは、足された項目を落とさないように、保存されているまま書き出す
+    const blob = new Blob([JSON.stringify({ app: APP_NAME, state: saveLocked === 'newer' ? JSON.parse(lastRaw || 'null') || state : state })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'shitami-' + (prefix || '') + todayISO() + '.json';
@@ -2339,6 +2350,7 @@
     try{
       const d = JSON.parse(await file.text());
       if(!d || (d.app !== APP_NAME && !(d.app === undefined && d.state))) throw new Error('このアプリのバックアップではありません');
+      if(isNewer(d.state)) throw new Error('新しい版のアプリで書き出したファイルです。再読み込みしてから読み込んでください');
       const next = sanitizeState(d.state);
       const sum = (s) => '案件' + s.cases.length + '・定番' + s.templates.length + '・受信点' + s.sites.length + '・名簿' + s.staff.length;
       let msg = '現在のデータ（' + sum(state) + '）を、読み込んだ内容（' + sum(next) + '）に置き換えます。よろしいですか？';
@@ -2414,6 +2426,8 @@
       getData: function(){ return { state: state }; },
       trustEmpty: function(){ return !loadFailed; },
       hasData: hasAny,
+      isNewer: function(d){ return isNewer(d && d.state); },
+      onNewer: lockNewer,
       applyData: function(d){
         if(saveLocked) throw new Error('壊れた元データを退避できていないため、同期を止めています');
         const next = sanitizeState(d && d.state);
