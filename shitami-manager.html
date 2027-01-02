@@ -207,14 +207,10 @@
   #prevSizes button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
   #editDlg .dfoot{ flex-wrap:wrap; }
   body.wide main{ max-width:max(var(--maxw), 960px); }
-  .card.route{ padding:8px 12px; margin-bottom:6px; }
-  .rhead{ display:flex; align-items:center; gap:10px; }
-  .ends{ flex:1; min-width:0; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
-  .ends span, .need span{ font-size:.75rem; font-weight:400; color:var(--ink-soft); }
-  .ends span{ margin-right:6px; }
-  .need{ flex:none; min-width:6.5em; max-width:45%; padding-right:10px; border-right:1px solid var(--line); line-height:1.25; }
-  .need span, .need b{ display:block; }
-  .need b{ font-size:1.375rem; overflow-wrap:anywhere; }
+  .card.route{ padding:6px 10px; margin-bottom:6px; border-radius:var(--radius-s); }
+  .rhead{ display:flex; align-items:baseline; gap:10px; }
+  .need{ flex:none; min-width:4em; max-width:45%; font-size:1.125rem; overflow-wrap:anywhere; }
+  .ends{ flex:1; min-width:0; overflow-wrap:anywhere; }
   .rfoot{ display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .rfoot .soft{ flex:1 1 9em; min-width:0; font-size:.75rem; }
   .card .rfoot button{ min-height:36px; min-width:0; padding:4px 8px; font-size:.8125rem; }
@@ -276,7 +272,7 @@
   .dayblock .sched-row{ width:100%; min-height:44px; align-items:start; padding-top:10px; padding-bottom:10px; border:0; border-top:1px solid var(--line); border-radius:0; background:none; color:inherit; text-align:left; white-space:pre-wrap; }
   .sched-row span:first-child{ font-weight:700; }
   .sched-row span:nth-child(3){ font-size:.8125rem; color:var(--ink-soft); }
-  svg.cable{ display:block; width:100%; max-width:560px; height:auto; margin:0 auto 10px; border-radius:var(--radius-s); }
+  svg.cable{ display:block; width:100%; max-width:560px; height:auto; margin:0 auto 10px; }
 </style>
 </head>
 <body>
@@ -1092,14 +1088,14 @@
         const list = rows.slice(at, at + 14), h = 44 + list.length * 40, anyFar = list.some((r) => r.far);
         const body = list.map((r, i) => {
           const y = 60 + i * 40, name = r.to.length > 11 ? [r.to.slice(0, 11), short(r.to.slice(11), 11)] : [r.to];
-          return '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="#0018b8" stroke-width="3"/><rect x="8" y="' + (y - 17) + '" width="150" height="34" fill="#eee"/>' +
+          return '<line x1="160" y1="' + y + '" x2="446" y2="' + y + '" stroke="#000"/><rect x="8" y="' + (y - 17) + '" width="150" height="34" fill="none" stroke="#000"/>' +
             '<text class="dest" x="83" y="' + (name.length > 1 ? y - 2 : y + 5) + '" text-anchor="middle">' + name.map((t, n) => '<tspan x="83" dy="' + (n ? 15 : 0) + '">' + esc(t) + '</tspan>').join('') + '</text>' +
-            (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#c00" stroke-width="1" stroke-dasharray="5 4"/>' + label(230, y - 6, r.far, 128) + (r.near ? label(373, y - 6, r.near, 136) : '') : label(303, y - 6, r.near, 270));
+            (r.far ? '<line class="cut" x1="300" y1="' + (y - 20) + '" x2="300" y2="' + (y + 20) + '" stroke="#888" stroke-dasharray="3 3"/>' + label(230, y - 6, r.far, 128) + (r.near ? label(373, y - 6, r.near, 136) : '') : label(303, y - 6, r.near, 270));
         }).join('');
         out.push('<svg class="cable" viewBox="0 0 520 ' + h + '" role="img" aria-label="' + esc(from + 'からのケーブル長の図') + '" font-size="13" fill="#000">' +
-          '<rect width="520" height="' + h + '" fill="#fff"/><rect x="380" y="6" width="134" height="26" rx="4" fill="#333"/><text x="447" y="24" text-anchor="middle" fill="#fff"' + fit(from, 13, 124) + '>' + esc(from) + '</text>' +
-          '<line x1="448" y1="32" x2="448" y2="' + h + '" stroke="#333" stroke-width="4"/>' +
-          (anyFar ? '<text x="300" y="24" text-anchor="middle" fill="#c00" font-size="12"' + fit(cut, 12, 150) + '>' + esc(cut) + '</text>' : '') + body + '</svg>');
+          '<rect width="520" height="' + h + '" fill="#fff"/><rect x="0.5" y="0.5" width="519" height="' + (h - 1) + '" fill="none" stroke="#000"/><rect x="380" y="6" width="134" height="26" fill="none" stroke="#000"/><text x="447" y="24" text-anchor="middle" font-weight="700"' + fit(from, 13, 124) + '>' + esc(from) + '</text>' +
+          '<line x1="448" y1="32" x2="448" y2="' + (h - 8) + '" stroke="#000" stroke-width="1.5"/>' +
+          (anyFar ? '<text x="300" y="24" text-anchor="middle" fill="#555" font-size="11"' + fit(cut, 11, 150) + '>' + esc(cut) + '</text>' : '') + body + '</svg>');
       }
     });
     return out;
@@ -1171,15 +1167,14 @@
   // 経路の名前は「出発→到着」の1つの文字列で持つ（保存と同期の形は変えない）。「→」の無い古い名前は、到着の欄に出す
   function routeEnds(name){ const i = name.indexOf('→'); return i < 0 ? ['', name] : [name.slice(0, i), name.slice(i + 1)]; }
   const routeName = (v) => (v.from.trim() ? v.from.trim() + '→' + v.to.trim() : v.to.trim());
-  // 距離のカード: 左に必要な長さ、右に出発と到着。内訳とボタンは下の1行
+  // 距離のカードは2行。1行目は長さと経路、2行目は内訳とボタン（メモは編集と下見シートで見る）
   function routeCard(r){
-    const [from, to] = routeEnds(r.name), n = neededLength(r), id = esc(r.id);
-    const ends = from && to ? [['出発', from], ['到着', to]].map(([k, v]) => '<div><span>' + k + '</span>' + esc(v) + '</div>').join('') : '<div>' + esc(r.name || '経路') + '</div>';
-    const detail = [hasCable(r) ? 'ケーブル ' + (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '') : '', hasCable(r) && n.from ? '必要 ' + n.m + ' m' : '', '地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
-    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead">' +
-      '<div class="need"><span>' + (hasCable(r) ? 'ケーブル合計' : '必要な長さ' + (n.from ? '（' + n.from + '）' : '')) + '</span><b>' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b></div><div class="ends">' + ends + '</div></div>' +
-      (r.memo ? '<div class="soft pre">' + esc(r.memo) + '</div>' : '') +
-      '<div class="rfoot"><span class="soft">' + detail + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
+    const n = neededLength(r), id = esc(r.id);
+    const detail = hasCable(r) ? (r.cableFar ? r.cableFar + '｜' : '') + (r.cableNear || '') :
+      ['地図 ' + (r.points.length > 1 ? routeLength(r.points) + ' m' : '—'), '実測 ' + (r.measured !== null ? r.measured + ' m' : '—'), r.extra ? '＋' + r.extra + ' m' : ''].filter(Boolean).join('　');
+    return '<div class="card route" data-kind="routes" data-id="' + id + '"><div class="rhead"><b class="need">' + (hasCable(r) ? cableSum(r) + ' m' : n.from ? n.m + ' m' : '未測定') + '</b>' +
+      '<span class="ends">' + esc(r.name.replace('→', ' → ') || '経路') + '</span></div>' +
+      '<div class="rfoot"><span class="soft">' + esc(detail) + '</span>' + [['map', '地図', '地図でなぞる'], ['edit', '編集', '実測値・編集'], ['copy', 'コピー', 'コピー']].map(([k, text, label]) =>
         '<button type="button" data-' + k + ' data-f="' + k + '-' + id + '" aria-label="' + label + '">' + text + '</button>').join('') + '</div></div>';
   }
   function renderDist(c){
